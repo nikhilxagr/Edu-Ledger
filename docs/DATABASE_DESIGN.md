@@ -374,7 +374,18 @@ interface IAppSetting {
 3. Attempting to post a non-zero `fixedMessFee` while mode is `'per_meal'` triggers a validation rejection.
 4. Switching modes requires an explicit admin confirmation, triggering an audit log entry and a full period recalculation.
 
-### Rule 4: Currency Representation & Precision
-- All monetary amounts are stored as non-negative floating numbers rounded strictly to 2 decimal places or as whole numbers (e.g., `2600.00`, `35.50`).
-- Rounding uses standard half-up rounding (`Math.round((num + Number.EPSILON) * 100) / 100`) to eliminate IEEE 754 floating-point inaccuracies.
-- Formatting for output always uses the standard Indian locale (`en-IN`).
+### Rule 4: Currency Representation & Integer Paise Precision Standard
+- **Integer Paise Representation**: All monetary quantities in database documents, indexes, and calculations are stored strictly as non-negative integer **PAISE** (`1 INR = 100 Paise`).
+  - Baseline monthly hostel fee: ₹2,600.00 = `260000` paise.
+  - Per-meal charges: ₹35.00 = `3500` paise, ₹70.00 = `7000` paise.
+  - Outside expense: ₹45.50 = `4550` paise.
+- **Zero Floating-Point Drift**: Floating-point numbers are strictly prohibited for financial amounts in MongoDB. This eliminates IEEE 754 precision artifacts.
+- **Conversion Utilities**: Centralized in `server/src/utils/money.ts`:
+  - `rupeesToPaise(rupees)`: Converts Rupee input to exact integer paise using half-up epsilon rounding.
+  - `paiseToRupees(paise)`: Converts paise back to standard decimal Rupees.
+  - `formatPaiseToINR(paise)`: Formats paise to `en-IN` currency strings (e.g., `₹2,600.00`).
+- **Distinction Between Charges, Expenses, and Payments**:
+  - A **Charge** is an assessed liability (e.g. `HostelFeeRecord` for the period).
+  - An **Expense** is consumption incurred during the billing cycle.
+  - A **Payment** is the settlement transaction for an assessed charge. Recording a payment MUST NEVER be treated as an additional expense to prevent double-counting.
+

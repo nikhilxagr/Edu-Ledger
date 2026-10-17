@@ -74,6 +74,66 @@
 
 ## 3. Detailed Endpoint Contracts
 
+### 3.0 System Health & Readiness Probes
+
+#### `GET /api/health` (and `/health`)
+- **Description**: Process liveness probe confirming that the Express event loop and HTTP server are active.
+- **Permission**: Public / Monitoring Probes
+- **Response (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": {
+      "status": "pass",
+      "timestamp": "2026-10-18T03:22:00.000Z",
+      "uptimeSeconds": 350,
+      "environment": "development",
+      "service": "student-spend-tracker-backend",
+      "version": "1.0.0"
+    }
+  }
+  ```
+
+#### `GET /api/health/ready`
+- **Description**: Dependency readiness probe verifying that required persistent data stores (MongoDB) are connected. Does not leak connection strings or infrastructure secrets.
+- **Permission**: Public / Orchestrator Readiness Check
+- **Response (200 OK when connected)**:
+  ```json
+  {
+    "success": true,
+    "data": {
+      "status": "pass",
+      "database": {
+        "status": "connected"
+      },
+      "timestamp": "2026-10-18T03:22:00.000Z"
+    }
+  }
+  ```
+- **Response (503 Service Unavailable when disconnected)**:
+  ```json
+  {
+    "success": false,
+    "error": {
+      "code": "SERVICE_UNAVAILABLE",
+      "message": "Required dependency (MongoDB) is not ready",
+      "details": [
+        {
+          "field": "database",
+          "issue": "Database connection state is 'disconnected'"
+        }
+      ]
+    },
+    "data": {
+      "status": "fail",
+      "database": {
+        "status": "disconnected"
+      },
+      "timestamp": "2026-10-18T03:22:00.000Z"
+    }
+  }
+  ```
+
 ### 3.1 Authentication Endpoints
 
 #### `POST /api/v1/auth/signup`

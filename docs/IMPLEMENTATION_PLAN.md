@@ -50,17 +50,42 @@ flowchart TD
 
 ---
 
-### Phase 2: Database Models, Seeders & Core Security Middleware
-- **Objective**: Implement Mongoose schemas in `server/src/models/`, configure Argon2id password hashing, JWT session cookies, rate-limiters, and create the Super Admin CLI seeder.
+### Phase 2: Backend Foundation, Database Schemas & Health Probes
+- **Status**: Completed & Verified (Commit `b7a1e05`)
+- **Objective**: Establish the enterprise-grade Node.js/Express/TypeScript backend foundation with MongoDB Atlas Mongoose models, strict environment validation, integer paise currency precision, security middlewares, and automated health/readiness probes.
 - **Deliverables**:
-  - Mongoose models with compound indexes: `User`, `HostelFeeSchedule`, `MonthlyBillingPeriod`, `MessDailyLog`, `OutsideExpense`, `Budget`, `AuditLog`, `AppSetting`.
-  - Authentication service: `hashPassword(pwd)`, `verifyPassword(hash, pwd)`, `generateToken(payload)`, `verifyToken(token)`.
-  - Middleware: `authGuard`, `requireSuperAdmin`, `rateLimiter`, `validate(schema)`.
-  - CLI Seeder: `server/src/scripts/seedSuperAdmin.ts` reading `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` from environment.
-- **Acceptance Criteria**:
-  - Running `npm run seed:admin` creates an active Super Admin with Argon2id hash.
-  - Public registration strictly rejects or ignores requests claiming `role: 'super_admin'`.
-  - Unit tests verify password hashing, token generation, and role authorization.
+  - **Environment & Database Configuration**:
+    - `server/src/config/env.ts`: Strict Zod schema validating `NODE_ENV`, `PORT`, `MONGODB_URI`, `CLIENT_ORIGIN`, `LOG_LEVEL`, `DEFAULT_HOSTEL_FEE_PAISE`.
+    - `server/src/config/database.ts`: Connection manager handling initial connection failures, connection state observers, and graceful cleanup on `SIGINT`/`SIGTERM`.
+    - `server/src/config/cors.ts` & `server/src/config/rateLimit.ts`: Whitelist-based CORS and IP rate limiting (300 req/15 min).
+  - **Integer Paise Financial Foundation (`server/src/utils/money.ts`)**:
+    - Centralized representation storing all currency amounts in integer paise (`1 INR = 100 Paise`), eliminating floating-point drift.
+    - Zero double-counting rule: Fixed mess fee vs per-meal billing mutually exclusive charge rules; payments strictly settle charges without generating duplicate expenses.
+    - Conversion and formatting helpers: `rupeesToPaise`, `paiseToRupees`, `paiseToRupeesString`, `formatPaiseToINR`.
+  - **8 Production Mongoose Models (`server/src/models/`)**:
+    - `User`: Unique email, Argon2id hash storage, role enum (`super_admin` vs `public_user`), safe projection `toSafeJSON()`.
+    - `HostelFeeRecord`: Baseline ₹2,600 (`260000` paise) preservation, unique `billingPeriod`.
+    - `MessBillingPeriod`: Mutually exclusive billing modes (`fixed` vs `per_meal`), positive fixed fee constraint.
+    - `MealRecord`: Attendance and rate tracking in paise, compound unique index `{ billingPeriod: 1, date: 1, mealType: 1 }`.
+    - `OutsideExpense`: 7 categorized spend types, positive paise validation, compound index `{ billingPeriod: 1, date: -1, category: 1 }`.
+    - `MonthlyBudget`: Overall and category limits in paise with non-negative constraints.
+    - `PublishedReport`: Controlled public snapshot in paise, compound index `{ isPublished: 1, billingPeriod: -1 }`.
+    - `AuditLog`: Immutable change history without sensitive secrets, indexed by timestamp and entity type.
+  - **Express Application & Middleware**:
+    - Clean separation of Express app configuration (`server/src/app.ts`) from network listener (`server/src/server.ts`).
+    - Middlewares: `requestId` (UUIDv4 header), `requestLogger` (structured timing), `validateRequest` (Zod), `notFound` (404), and `errorHandler` (safe production responses).
+  - **Probes**:
+    - `GET /api/health` (liveness) -> HTTP 200 with runtime statistics.
+    - `GET /api/health/ready` (readiness) -> HTTP 200 when MongoDB is connected, HTTP 503 when disconnected, without leaking infrastructure secrets.
+  - **Frontend Client Preparation**:
+    - `client/src/services/apiClient.ts` configured with `VITE_API_BASE_URL` without displacing Phase 1 mock data.
+- **Verification Commands Executed**:
+  ```bash
+  npm run test --workspace=server    # 50/50 backend tests passed (4 test files)
+  npm run build --workspace=server   # TypeScript compile cleanly passed
+  npm run test --workspace=client    # 10/10 frontend tests passed
+  npm run build --workspace=client   # Production bundle built in 5.11s
+  ```
 
 ---
 

@@ -1,19 +1,103 @@
+import { Server } from 'node:http';
 import { app } from './app.js';
 import { env } from './config/env.js';
+import { connectDatabase, disconnectDatabase } from './config/database.js';
+import { logger } from './utils/logger.js';
 
-const server = app.listen(env.PORT, () => {
-  console.log(`🚀 Student Spend Tracker API listening on http://localhost:${env.PORT}`);
-  console.log(`🔒 Environment: ${env.NODE_ENV} | Baseline Hostel Fee: ₹${env.DEFAULT_HOSTEL_FEE}`);
-});
+let server: Server | null = null;
+let isShuttingDown = false;
 
-// Graceful Shutdown Handlers
-const handleShutdown = (signal: string) => {
-  console.log(`Received ${signal}. Gracefully terminating HTTP server...`);
-  server.close(() => {
-    console.log('HTTP server closed. Exiting process.');
-    process.exit(0);
+export const startServer = async (): Promise<Server> => {
+  logger.info('Starting Student Spend Tracker Backend...', {
+    nodeEnv: env.NODE_ENV,
+    port: env.PORT,
+    clientOrigin: env.CLIENT_ORIGIN,
   });
+
+  // Attempt Database Connection
+  try {
+    await connectDatabase(env.MONGODB_URI);
+  } catch (error: any) {
+    logger.error('Failed to connect to MongoDB during startup', {
+      error: error.message,
+      environment: env.NODE_ENV,
+    });
+
+    if (env.NODE_ENV === 'production') {
+      logger.error('Fatal: Cannot start production server without an active database connection.');
+      process.exit(1);
+    } else {
+      logger.warn(
+        '⚠️ Development mode: Server starting with disconnected database. Readiness checks (/api/health/ready) will return 503 until MongoDB is accessible.'
+      );
+    }
+  }
+
+  // Start HTTP Listener
+  server = app.listen(env.PORT, () => {
+    logger.info(`🚀 Student Spend Tracker API listening on http://localhost:${env.PORT}`);
+    logger.info(`🔍 Health: http://localhost:${env.PORT}/api/health`);
+    logger.info(`🔍 Readiness: http://localhost:${env.PORT}/api/health/ready`);
+  });
+
+  return server;
 };
 
-process.on('SIGTERM', () => handleShutdown('SIGTERM'));
-process.on('SIGINT', () => handleShutdown('SIGINT'));
+// Graceful Shutdown Handler
+export const gracefulShutdown = async (signal: string): Promise<void> => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
+  logger.info(`Received ${signal}. Starting graceful shutdown...`);
+
+  // Stop accepting new HTTP requests
+  if (server) {
+    server.close(async () => {
+      logger.info('HTTP server closed successfully.');
+      try {
+        await disconnectDatabase();
+        logger.info('Cleanup complete. Process exiting gracefully.');
+        process.exit(0);
+      } catch (err: any) {
+        logger.error('Error disconnecting database during shutdown', { error: err.message });
+        process.exit(1);
+      }
+    });
+
+    // Force exit if graceful shutdown takes longer than 10 seconds
+    setTimeout(() => {
+      logger.error('Graceful shutdown timed out. Forcing process termination.');
+      process.exit(1);
+    }, 10000).unref();
+  } else {
+    await disconnectDatabase();
+    process.exit(0);
+  }
+};
+
+// Register Process Signal Handlers
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+process.on('unhandledRejection', (reason: any) => {
+  logger.error('Unhandled Promise Rejection', {
+    reason: reason?.message || String(reason),
+    stack: reason?.stack,
+  });
+});
+
+process.on('uncaughtException', (error: Error) => {
+  logger.error('Uncaught Exception thrown', {
+    error: error.message,
+    stack: error.stack,
+  });
+  gracefulShutdown('uncaughtException');
+});
+
+// Auto-start server only when executed directly (not when imported in tests)
+if (process.env.NODE_ENV !== 'test') {
+  startServer().catch((err) => {
+    logger.error('Fatal error during startup', { error: err.message });
+    process.exit(1);
+  });
+}

@@ -1,70 +1,48 @@
-import express, { Request, Response, NextFunction } from 'express';
+import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import { env } from './config/env.js';
+import { corsOptions } from './config/cors.js';
+import { globalRateLimiter } from './config/rateLimit.js';
+import { requestId } from './middleware/requestId.js';
+import { requestLogger } from './middleware/requestLogger.js';
+import { notFound } from './middleware/notFound.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { apiRoutes } from './routes/index.js';
+import { healthRoutes } from './routes/health.routes.js';
 
 export const app = express();
 
-// Security Middlewares
+// 1. Security Headers via Helmet
 app.use(helmet());
-app.use(
-  cors({
-    origin: env.CLIENT_ORIGIN,
-    credentials: true,
-  })
-);
 
-// Body Parsing & Cookies
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(cookieParser(env.COOKIE_SECRET));
+// 2. Strict CORS Configuration
+app.use(cors(corsOptions));
 
-// Health Check Endpoint (For Render, monitoring, and verification)
-app.get('/health', (_req: Request, res: Response) => {
-  res.status(200).json({
-    status: 'ok',
-    timestamp: new Date().toISOString(),
-    environment: env.NODE_ENV,
-    currency: env.DEFAULT_CURRENCY,
-    defaultHostelFeeINR: env.DEFAULT_HOSTEL_FEE,
-  });
-});
+// 3. Request Tracing ID
+app.use(requestId);
 
-// Root API Welcome / Gateway
-app.get('/api/v1', (_req: Request, res: Response) => {
-  res.status(200).json({
-    success: true,
-    data: {
-      message: 'Student Spend Tracker API v1',
-      documentation: '/docs',
-      status: 'active',
-    },
-  });
-});
+// 4. Structured HTTP Request Logging
+app.use(requestLogger);
 
-// 404 Catch-All Handler
-app.use((_req: Request, res: Response) => {
-  res.status(404).json({
-    success: false,
-    error: {
-      code: 'ROUTE_NOT_FOUND',
-      message: 'The requested API route does not exist.',
-    },
-  });
-});
+// 5. Global Rate Limiter
+app.use(globalRateLimiter);
 
-// Centralized Error Handling Middleware
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  console.error('Unhandled Server Error:', err);
-  
-  res.status(500).json({
-    success: false,
-    error: {
-      code: 'INTERNAL_SERVER_ERROR',
-      message: env.NODE_ENV === 'production' 
-        ? 'An unexpected internal error occurred.' 
-        : err.message,
-    },
-  });
-});
+// 6. Request Body Parsing with strict size limits
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+app.use(cookieParser());
+
+// 7. Route Mounting
+// Root /health alias for container / ingress health checks
+app.use('/health', healthRoutes);
+
+// Consistent API Mount points
+app.use('/api', apiRoutes);
+app.use('/api/v1', apiRoutes);
+
+// 8. 404 Route Catch-All
+app.use(notFound);
+
+// 9. Centralized Error Handler (must be last middleware)
+app.use(errorHandler);

@@ -1,28 +1,56 @@
 import dotenv from 'dotenv';
 import { z } from 'zod';
+import { logger } from '../utils/logger.js';
 
 dotenv.config();
 
-const envSchema = z.object({
+export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  PORT: z.string().default('5000').transform((v) => parseInt(v, 10)),
-  MONGODB_URI: z.string().default('mongodb://127.0.0.1:27017/student_spend_tracker'),
-  JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters long').default('development_jwt_secret_must_change_in_production'),
-  JWT_EXPIRES_IN: z.string().default('7d'),
-  COOKIE_SECRET: z.string().min(16, 'COOKIE_SECRET must be at least 16 characters long').default('development_cookie_secret_must_change_in_prod'),
-  CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
-  SUPER_ADMIN_EMAIL: z.string().email().default('admin@studenttracker.local'),
-  SUPER_ADMIN_PASSWORD: z.string().min(8).default('ChangeThisPassword123!'),
-  SUPER_ADMIN_NAME: z.string().default('System Super Admin'),
-  DEFAULT_HOSTEL_FEE: z.string().default('2600').transform((v) => parseFloat(v)),
-  DEFAULT_CURRENCY: z.string().default('INR'),
+  PORT: z
+    .string()
+    .default('5000')
+    .transform((val) => parseInt(val, 10))
+    .pipe(z.number().int().positive().max(65535)),
+  MONGODB_URI: z
+    .string()
+    .min(1, 'MONGODB_URI is required')
+    .refine(
+      (uri) => uri.startsWith('mongodb://') || uri.startsWith('mongodb+srv://'),
+      'MONGODB_URI must be a valid MongoDB connection string starting with mongodb:// or mongodb+srv://'
+    )
+    .default('mongodb://127.0.0.1:27017/student_spend_tracker'),
+  CLIENT_ORIGIN: z.string().url('CLIENT_ORIGIN must be a valid URL').default('http://localhost:5173'),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  DEFAULT_HOSTEL_FEE_PAISE: z
+    .string()
+    .default('260000')
+    .transform((val) => parseInt(val, 10))
+    .pipe(z.number().int().nonnegative()),
 });
 
-const parsedEnv = envSchema.safeParse(process.env);
+export type EnvConfig = z.infer<typeof envSchema>;
 
-if (!parsedEnv.success) {
-  console.error('❌ Invalid server environment configuration:', parsedEnv.error.format());
-  process.exit(1);
-}
+export const validateEnv = (inputEnv: Record<string, string | undefined>): EnvConfig => {
+  const result = envSchema.safeParse(inputEnv);
+  if (!result.success) {
+    const formatted = result.error.format();
+    logger.error('Invalid environment configuration', { errors: formatted });
+    throw new Error(`Environment validation failed: ${JSON.stringify(formatted)}`);
+  }
+  return result.data;
+};
 
-export const env = parsedEnv.data;
+export const env: EnvConfig = (() => {
+  try {
+    const validated = validateEnv(process.env);
+    logger.setLevel(validated.LOG_LEVEL);
+    return validated;
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.error('Fatal environment configuration error:', error);
+      process.exit(1);
+    }
+    // Safe fallback for isolated unit testing
+    return envSchema.parse({});
+  }
+})();

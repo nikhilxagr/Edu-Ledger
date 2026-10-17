@@ -1,0 +1,24 @@
+import { CorsOptions } from 'cors';
+import { env } from './env.js';
+import { logger } from '../utils/logger.js';
+
+export const corsOptions: CorsOptions = {
+  origin: (origin, callback) => {
+    // Allow requests with no origin (such as mobile apps, server-to-server curl, or same-origin)
+    if (!origin) {
+      return callback(null, true);
+    }
+
+    if (origin === env.CLIENT_ORIGIN || env.NODE_ENV === 'test') {
+      return callback(null, true);
+    }
+
+    logger.warn('CORS request rejected from unauthorized origin', { rejectedOrigin: origin });
+    return callback(new Error(`Origin '${origin}' not allowed by CORS policy`), false);
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+  exposedHeaders: ['X-Request-Id'],
+  maxAge: 86400, // 24 hours pre-flight caching
+};
