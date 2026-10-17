@@ -1,0 +1,31 @@
+{
+  "name": "student-spend-tracker-monorepo",
+  "version": "1.0.0",
+  "description": "Production-oriented MERN Student Spend Tracker application",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces",
+    "build": "npm run build --workspaces",
+    "test": "npm run test --workspaces",
+    "lint": "npm run lint --workspaces",
+    "clean": "npm run clean --workspaces --if-present"
+  },
+  "keywords": [
+    "student-expense-tracker",
+    "hostel-management",
+    "mern",
+    "typescript",
+    "recharts",
+    "inr-currency"
+  ],
+  "author": "Student Spend Tracker Engineering Team",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}
