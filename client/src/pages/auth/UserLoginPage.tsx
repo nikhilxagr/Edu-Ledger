@@ -32,7 +32,7 @@ export const UserLoginPage: React.FC = () => {
 
     try {
       setIsLoading(true);
-      await loginAsStudent(email);
+      await loginAsStudent(email, password);
       navigate('/dashboard');
     } catch (err: any) {
       setError(err.message || 'Login failed. Please check credentials.');

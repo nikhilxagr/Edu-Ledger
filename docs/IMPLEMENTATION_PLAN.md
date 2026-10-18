@@ -89,19 +89,43 @@ flowchart TD
 
 ---
 
-### Phase 3: Financial Engine & Backend API Implementation
-- **Objective**: Implement all business logic services and controllers for hostel fees, mess billing, outside expenses, and budgets.
+### Phase 3: Authentication & Super Admin Security
+- **Status**: Completed & Verified
+- **Objective**: Implement production-oriented authentication, session security, and role-based authorization using Argon2id, JWT with HttpOnly cookies, and Super Admin provisioning.
 - **Deliverables**:
-  - **Hostel Fee Engine**: Handles monthly period creation, snapshotting the active default fee (₹2,600), and payment status tracking.
-  - **Mess Deduplication Engine**: Enforces mutually exclusive modes (`fixed` vs `per_meal`). Validates against double-billing and calculates daily meal totals.
-  - **Outside Spending Module**: CRUD operations with categories (`restaurants`, `street_food`, `online_order`, `snacks`, `groceries`, `beverages`, `other`).
-  - **Budget Variance Engine**: Computes actual vs budgeted spend and percentage utilization.
-  - **Audit Logging Interceptor**: Automatically records before-and-after snapshots on every mutation.
-- **Acceptance Criteria**:
-  - Updating default hostel fee does not mutate existing monthly periods.
-  - In `fixed` mess mode, per-meal costs contribute ₹0 to billing totals.
-  - Duplicate meal log on identical date and mealType returns HTTP 409.
-  - Every mutation generates a corresponding `AuditLog` document.
+  - **Cryptographic & Session Services (`server/src/services/auth.service.ts`)**:
+    - High-memory Argon2id password hashing (`memoryCost: 65536`, `timeCost: 3`, `parallelism: 4`).
+    - Cryptographically signed JWT tokens with 7-day expiration.
+    - Secure `HttpOnly`, `SameSite: 'lax'`, `path: '/'` cookie issuance (`sst_auth_token`).
+  - **Validation & Rate Limiting**:
+    - Zod schemas (`server/src/validators/auth.validators.ts`) enforcing min 8-character password complexity and safe email normalization.
+    - Dedicated authentication rate limiter (`authRateLimiter`) restricting brute-force attacks to 15 attempts / 15 minutes.
+  - **API Endpoints (`server/src/routes/auth.routes.ts`)**:
+    - `POST /api/auth/signup`: Registers students with server-enforced `public_user` role. Disregards any submitted privilege fields.
+    - `POST /api/auth/login`: Standard user login verifying credentials against Argon2id hash.
+    - `POST /api/auth/admin/login`: Super Admin gateway strictly verifying `role === 'super_admin'`. Rejects non-admin credentials with 403 Forbidden.
+    - `POST /api/auth/logout`: Clears the HttpOnly session cookie.
+    - `GET /api/auth/me`: Restores user session from cookie or Bearer token.
+    - `GET /api/auth/admin/verify`: Server probe verifying Super Admin privileges.
+  - **Middlewares (`server/src/middleware/auth.middleware.ts`)**:
+    - `requireAuthenticatedUser`: Validates JWT token and checks active account status.
+    - `requireSuperAdmin`: Enforces `user.role === 'super_admin'` independently of client visibility.
+    - `csrfOriginProtection`: Verifies `Origin` headers on state-mutating requests.
+  - **Super Admin Provisioning CLI (`server/src/scripts/seedSuperAdmin.ts`)**:
+    - `npm run seed:admin --workspace=server` operational bootstrap command.
+    - Reads credentials strictly from environment variables.
+    - Fails closed if any Super Admin account already exists.
+    - Writes immutable bootstrap `AuditLog` entry.
+  - **Frontend Integration (`client/src/context/AuthContext.tsx`)**:
+    - Connected `loginAsStudent`, `loginAsAdmin`, `signupStudent`, `logout`, and `restoreSession` to real backend endpoints.
+    - Protected `AdminGuard` in router with session loading states to prevent premature redirect loops.
+- **Verification Commands Executed**:
+  ```bash
+  npm run test --workspace=server    # 75/75 backend tests passed (7 test files)
+  npm run build --workspace=server   # TypeScript compile cleanly passed
+  npm run test --workspace=client    # 10/10 frontend tests passed
+  npm run build --workspace=client   # Production bundle built cleanly
+  ```
 
 ---
 

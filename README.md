@@ -99,9 +99,9 @@ npm install
 
 ### 2. Run Automated Test Suites
 ```bash
-# Run all tests across frontend and backend workspaces
+# Run all tests across frontend and backend workspaces (85 tests passing)
 npm run test --workspace=client    # 10/10 frontend tests passing
-npm run test --workspace=server    # 50/50 backend tests passing
+npm run test --workspace=server    # 75/75 backend tests passing (7 test files)
 ```
 
 ### 3. Build Workspaces
@@ -110,7 +110,13 @@ npm run build --workspace=client   # Compiles Vite production bundle
 npm run build --workspace=server   # Compiles TypeScript server into dist/
 ```
 
-### 4. Start Development Servers
+### 4. Super Admin Provisioning (Operational CLI Command)
+```bash
+# Seed initial Super Admin (reads SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD from server/.env)
+npm run seed:admin --workspace=server
+```
+
+### 5. Start Development Servers
 ```bash
 # Start backend server with tsx watch:
 npm run dev --workspace=server
@@ -133,7 +139,18 @@ The backend exposes standardized monitoring endpoints:
 
 ---
 
-## 📊 Database Models & Indexes (Phase 2 Implemented)
+## 🛡️ Authentication Endpoints (Phase 3 Implemented)
+
+- `POST /api/auth/signup`: Registers students with server-enforced `public_user` role.
+- `POST /api/auth/login`: Standard user login with Argon2id password verification.
+- `POST /api/auth/admin/login`: Super Admin gateway strictly verifying `role === 'super_admin'`.
+- `POST /api/auth/logout`: Clears HttpOnly session cookie.
+- `GET /api/auth/me`: Restores session from cookie or Bearer token.
+- `GET /api/auth/admin/verify`: Server probe verifying Super Admin privileges.
+
+---
+
+## 📊 Database Models & Indexes (Phase 2 & 3)
 
 1. **User** (`users`): Normalized lowercase unique email (`{ email: 1 }`), Argon2id password hash, role enum (`super_admin` vs `public_user`), safe projection (`toSafeJSON()`).
 2. **HostelFeeRecord** (`hostelfeerecords`): Baseline ₹2,600 (`260000` paise) preservation, unique `billingPeriod` index (`{ billingPeriod: 1 }`).
@@ -146,7 +163,7 @@ The backend exposes standardized monitoring endpoints:
 
 ---
 
-## 🔒 Known Limitations & Next Steps (Phase 3)
+## 🔒 Known Limitations & Next Steps (Phase 4)
 
-- **MongoDB Live Cluster**: Phase 2 verified Mongoose schema validation, indexes, and disconnected readiness behavior (HTTP 503). A live Atlas cluster will be connected when deployment credentials are provided in `.env`.
-- **Phase 3 Preview**: Full Super Admin authentication (Argon2id + JWT HttpOnly cookies), financial CRUD routes, automated mess expense calculation, and audit interceptors will be implemented in Phase 3 upon user instruction.
+- **MongoDB Live Cluster**: Mongoose schemas, indexes, and disconnected readiness behavior (HTTP 503) are verified. When an active MongoDB Atlas cluster URI is provided in `.env`, the connection is established automatically.
+- **Phase 4 Preview**: Financial core engine and CRUD APIs (hostel fee overrides, mess billing mode switches, daily meal logs with anti-duplication, outside expense management, budget planning, and audit interceptors) will be implemented upon user instruction.

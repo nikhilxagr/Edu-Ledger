@@ -1,92 +1,122 @@
 # Security Architecture & Safeguards: Student Spend Tracker
 
-This document outlines the security policies, defenses, and architectural safeguards implemented in the **Student Spend Tracker** backend and database foundation.
+This document outlines the security policies, cryptographic standards, defenses, and architectural safeguards implemented in the **Student Spend Tracker** application.
 
 ---
 
-## 1. Threat Model & Roles
+## 1. Threat Model & Three-Tier Role-Based Access Control (RBAC)
 
-The system enforces strict multi-tenant boundary and permission isolation:
+The system enforces strict permission isolation across three user personas:
 
 | Role | Permissions & Scope | Attack Surface Mitigations |
 | :--- | :--- | :--- |
-| **Super Admin** | Full access to financial records, hostel fee configurations, mess logs, category budgets, audit logs, and report publication. | Strong Argon2id password hashing, HTTP-only JWT cookies, rate limiting, and immutable audit logs. |
-| **Public User** | Read-only access to explicitly published monthly reports and public aggregate summaries. | Strict projection filters, zero access to private draft records, zero access to administrative mutation endpoints. |
+| **Public Visitor** | No account required. Read-only access to published public dashboards, aggregated metrics, and authorized PDF/CSV reports. Cannot access administrative endpoints or mutate financial records. | Strict query projection filters (`isPublished: true`), zero access to private draft records, zero access to administrative mutation endpoints. |
+| **Registered User** (`public_user`) | Authenticated student account. Can sign up, log in, log out, and inspect their own authenticated profile (`/api/auth/me`). Can view published monthly reports. Cannot create, edit, delete, or publish financial records. | Immutably assigned `public_user` on server. Client-submitted role parameters are strictly disregarded. Account suspension check on every request. |
+| **Super Admin** (`super_admin`) | Authorized administrative staff. Dedicated login portal (`/admin/login`). Authorized to manage hostel fees, mess billing, outside spending, monthly budgets, and report publication. | Separate administrative gateway (`POST /api/auth/admin/login`), Argon2id password hashing, HTTP-only JWT cookies, independent server-side middleware verification (`requireSuperAdmin`), rate limiting, and immutable audit logging. |
 
 ### Role Privilege Safeguard
-- Public user registration or profile updates are fundamentally prohibited from setting or elevating the `role` field.
-- The `role` field on the `User` schema defaults to `public_user` and is only modifiable via verified administrative procedures or controlled seed scripts.
+- Public user registration (`POST /api/auth/signup`) is fundamentally prohibited from setting or elevating the `role` field.
+- The server hardcodes `role: 'public_user'` on every newly created user record, completely neutralizing mass-assignment privilege escalation attacks.
+- Frontend visibility checks (such as hiding admin buttons) are treated strictly as UX conveniences. Every single protected backend endpoint independently verifies authorization via `requireSuperAdmin` middleware.
 
 ---
 
-## 2. Secrets & Environment Configuration
+## 2. Authentication Architecture & Session Security
 
-1. **Strict Zod Environment Validation (`server/src/config/env.ts`)**:
-   - The application strictly validates all environment variables at startup.
-   - Missing required keys or invalid values (e.g., malformed MongoDB URIs, invalid ports) trigger an immediate, safe crash preventing the server from operating in an insecure state.
-2. **Git Hygiene**:
-   - `.env` files are strictly excluded from version control via `.gitignore`.
-   - `.env.example` provides standardized templates with non-production placeholders.
-3. **Database Credentials**:
-   - Connection strings are never hardcoded or echoed to stdout/stderr.
-   - Initial connection errors are logged with redacted connection metadata.
+### 2.1 Cryptographic Standards
+- **Password Hashing**: Passwords are hashed using **Argon2id** (the winner of the Password Hashing Competition) with recommended high-memory parameters:
+  - Algorithm: `argon2id`
+  - Memory cost: 65,536 KB (64 MB)
+  - Time cost (iterations): 3
+  - Parallelism: 4
+  - Plaintext passwords are never stored, logged, or retained in memory longer than necessary for verification.
+- **JWT Session Tokens**:
+  - Signed using HMAC SHA-256 with a minimum 32-character high-entropy secret (`JWT_SECRET`).
+  - Contains strictly non-sensitive identity metadata: `userId`, `email`, `role`, `iat`, `exp`.
+  - Expiration: Configurable (default `7d`).
+
+### 2.2 Cookie Configuration
+Authentication tokens are transported exclusively via secure cookies:
+- **`HttpOnly`**: Set to `true` on all auth cookies (`sst_auth_token`), preventing JavaScript execution (XSS) from reading or extracting the session token.
+- **`Secure`**: Enforced in production (`NODE_ENV === 'production'`), ensuring cookies are transmitted strictly over HTTPS.
+- **`SameSite`**: Set to `'lax'` (or `'none'` with `Secure` for verified cross-site deployment), mitigating Cross-Site Request Forgery (CSRF).
+- **`Path`**: Scoped to `/`.
+- **`MaxAge`**: 7 days (matching JWT expiration).
+- **Session Termination**: Logging out (`POST /api/auth/logout`) explicitly clears the cookie with identical path and security parameters.
 
 ---
 
-## 3. Sensitive Data Redaction & Structured Logging
+## 3. Super Admin Provisioning & Recovery Process
 
-All backend logging is routed through `server/src/utils/logger.ts`:
-- **Sensitive Field Redaction**: The logger automatically traverses objects and redacts values for keys matching:
-  `password`, `passwordHash`, `token`, `secret`, `authorization`, `cookie`, `jwt`, `creditCard`, `cvv`.
-- **Production Cleanliness**: In production environments, stack traces and internal debugging payloads are omitted from API responses and suppressed from standard application output.
+To maintain strict operational security, **no public Super Admin registration interface exists**.
+
+### 3.1 Bootstrap CLI Command
+Initial administrator provisioning is performed via a dedicated server script:
+```bash
+npm run seed:admin --workspace=server
+```
+
+### 3.2 Security Safeguards During Provisioning
+1. **Protected Environment Inputs**: Credentials must be supplied via server environment variables (`SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD`, `SUPER_ADMIN_NAME`). They are never hardcoded or committed to git.
+2. **Fail-Closed Duplicate Prevention**: The script explicitly checks if an active `super_admin` account already exists in the database. If any administrator exists, the script **immediately halts and aborts** without modifying or overwriting the existing account. This prevents credential hijacking via re-seeding.
+3. **No Automatic Creation on Startup**: The server never creates an admin user automatically on boot, even if the database is empty.
+4. **Audit Logging**: Successful administrator provisioning creates an immutable entry in `AuditLog` (`performedBy: 'bootstrap_cli_script'`).
+5. **Administrator Password Recovery**: Account recovery requires authorized database administrator intervention to rotate the password hash directly, accompanied by an explicit audit log entry.
 
 ---
 
 ## 4. Network & Application Defenses
 
 ### 4.1 Security Headers via Helmet
-The Express application utilizes `helmet` to automatically inject standard defensive HTTP headers:
-- `X-Content-Type-Options: nosniff`
+Standard defensive HTTP headers are applied globally:
+- `X-Content-Type-Options: nosniff` (prevents MIME type sniffing)
 - `X-Frame-Options: SAMEORIGIN` (mitigates clickjacking)
 - `Strict-Transport-Security` (HSTS enforcement)
-- `Content-Security-Policy`
 
 ### 4.2 Explicit CORS Policy (`server/src/config/cors.ts`)
-- Configured with an explicit allowed origins list matching `CLIENT_ORIGIN`.
+- Configured with an explicit whitelist matching `CLIENT_ORIGIN`.
 - Wildcard `*` origins are rejected when credentials (`credentials: true`) are enabled.
 - Pre-flight OPTIONS requests are cached for 24 hours (`maxAge: 86400`).
 
-### 4.3 Rate Limiting & Denial of Service (DoS) Defense (`server/src/config/rateLimit.ts`)
-- **Global Rate Limiting**: All client IPs are restricted to 300 requests per 15-minute sliding window.
-- **Payload Size Limits**: Incoming JSON and URL-encoded request bodies are capped at `100kb` (`express.json({ limit: '100kb' })`) to prevent heap exhaustion attacks.
+### 4.3 CSRF & Origin Verification (`csrfOriginProtection`)
+- For all state-mutating requests (`POST`, `PUT`, `PATCH`, `DELETE`), the backend verifies the incoming `Origin` header against `CLIENT_ORIGIN`.
+- Requests originating from unauthorized external domains are blocked with HTTP 403 Forbidden.
 
-### 4.4 Request Tracing (`server/src/middleware/requestId.ts`)
-- Each request receives a unique UUIDv4 `X-Request-Id` for end-to-end request tracing and audit log correlation.
+### 4.4 Rate Limiting & Denial of Service (DoS) Defense (`server/src/config/rateLimit.ts`)
+- **Global Rate Limiter**: 300 requests per 15-minute sliding window per IP.
+- **Auth Rate Limiter**: 15 authentication attempts per 15-minute window for `/api/auth/login`, `/api/auth/admin/login`, and `/api/auth/signup` to prevent brute-force attacks and credential stuffing.
+- **Payload Size Limits**: JSON and URL-encoded bodies are capped at `100kb` (`express.json({ limit: '100kb' })`) to prevent heap exhaustion.
 
----
-
-## 5. Database & Schema Security
-
-1. **NoSQL Injection Defense**:
-   - Mongoose strictly parses and casts query inputs according to defined schema types, disallowing arbitrary MongoDB query operators in user input.
-2. **Password Hash Protection**:
-   - The `User` model implements a `toSafeJSON()` helper that automatically purges `passwordHash` and `__v` before sending responses.
-3. **Immutable Audit Trail (`AuditLog`)**:
-   - Administrative mutations generate append-only audit entries.
-   - The `AuditLog` schema excludes updating timestamps (`timestamps: { createdAt: true, updatedAt: false }`) to ensure immutability.
-   - Passwords and authentication secrets are strictly disallowed in audit log summaries.
+### 4.5 Request Tracing
+- Every request is tagged with a unique UUIDv4 `X-Request-Id` for correlation across access logs and audit trails.
 
 ---
 
-## 6. Safe Error Handling (`server/src/middleware/errorHandler.ts`)
+## 5. Sensitive Data Redaction & Safe Error Handling
 
-- Uncaught exceptions and database errors are intercepted centrally.
-- Differentiates operational `AppError` exceptions (status 400-409) from internal server errors (500).
-- Production responses return generic, safe error envelopes (`"An unexpected error occurred. Please try again later."`) and never leak stack traces, database collection names, or SQL/NoSQL query snippets.
+### 5.1 Sensitive Field Redaction (`server/src/utils/logger.ts`)
+The structured JSON logger automatically sanitizes objects before outputting:
+- Keys redacted: `password`, `passwordHash`, `token`, `secret`, `authorization`, `cookie`, `jwt`, `creditCard`, `cvv`.
+- Replaced with: `[REDACTED]`.
+
+### 5.2 Safe Error Handling (`server/src/middleware/errorHandler.ts`)
+- Operational exceptions (`AppError`) return descriptive status codes and user-safe messages.
+- Unexpected server errors return a standardized generic message: `"An unexpected error occurred. Please try again later."`
+- Stack traces, database URIs, connection strings, and collection internals are strictly hidden in production.
 
 ---
 
-## 7. Known Limitations & Phase 3 Roadmap
+## 6. Permissions & Access Control Matrix
 
-- **Authentication Endpoints**: Full JWT session issuance, refresh token rotation, and password reset flows are part of Phase 3.
-- **CSRF Tokens**: For cross-site request forgery protection with cookie-based auth, SameSite cookie policies (`SameSite: 'Lax'` or `'Strict'`) and anti-CSRF headers will be finalized during Phase 3.
+| Operation | Public Visitor | Registered User (`public_user`) | Super Admin (`super_admin`) |
+| :--- | :---: | :---: | :---: |
+| View published reports | Allowed | Allowed | Allowed |
+| User Signup (`/api/auth/signup`) | Allowed | Disallowed | Disallowed |
+| User Login (`/api/auth/login`) | Allowed | Allowed | Allowed |
+| Admin Login (`/api/auth/admin/login`) | Disallowed | Disallowed (403) | Allowed (200) |
+| View own profile (`/api/auth/me`) | Disallowed (401) | Allowed (200) | Allowed (200) |
+| Log out (`/api/auth/logout`) | Allowed | Allowed | Allowed |
+| Verify admin status (`/api/auth/admin/verify`) | Disallowed (401) | Disallowed (403) | Allowed (200) |
+| Mutate financial records | Disallowed (401) | Disallowed (403) | Allowed (Phase 4) |
+| Publish/unpublish reports | Disallowed (401) | Disallowed (403) | Allowed (Phase 4) |
+| Inspect audit logs | Disallowed (401) | Disallowed (403) | Allowed (Phase 4) |

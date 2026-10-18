@@ -23,9 +23,17 @@ import { AuditLogsPage } from './pages/admin/AuditLogsPage';
 import { SettingsPage } from './pages/admin/SettingsPage';
 import { useAuth } from './context/AuthContext';
 
-// Isolated Mock Route Guard for Super Admin routes
+// Isolated Route Guard for Super Admin routes with session loading check
 const AdminGuard: React.FC = () => {
-  const { isAuthenticated, isAdmin } = useAuth();
+  const { isAuthenticated, isAdmin, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <Navigate to="/admin/login" replace />;

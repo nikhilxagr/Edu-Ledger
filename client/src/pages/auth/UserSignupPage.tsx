@@ -40,7 +40,7 @@ export const UserSignupPage: React.FC = () => {
 
     try {
       setIsLoading(true);
-      await signupStudent(email, fullName);
+      await signupStudent(email, fullName, password);
       navigate('/dashboard');
     } catch (err: any) {
       setError(err.message || 'Signup failed.');

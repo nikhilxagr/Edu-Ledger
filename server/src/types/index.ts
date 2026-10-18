@@ -6,6 +6,25 @@
 export type UserRole = 'super_admin' | 'public_user';
 export type UserStatus = 'active' | 'suspended';
 
+export interface AuthTokenPayload {
+  userId: string;
+  email: string;
+  role: UserRole;
+  iat?: number;
+  exp?: number;
+}
+
+export interface SafeUser {
+  _id: string;
+  displayName: string;
+  email: string;
+  role: UserRole;
+  status: UserStatus;
+  lastLoginAt?: Date | string;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+}
+
 export type HostelChargeStatus = 'pending' | 'paid' | 'waived';
 export type MessBillingMode = 'fixed' | 'per_meal';
 export type MealType = 'breakfast' | 'lunch' | 'snacks' | 'dinner';

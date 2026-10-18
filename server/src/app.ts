@@ -2,6 +2,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
+import { env } from './config/env.js';
 import { corsOptions } from './config/cors.js';
 import { globalRateLimiter } from './config/rateLimit.js';
 import { requestId } from './middleware/requestId.js';
@@ -31,7 +32,7 @@ app.use(globalRateLimiter);
 // 6. Request Body Parsing with strict size limits
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
-app.use(cookieParser());
+app.use(cookieParser(env.COOKIE_SECRET));
 
 // 7. Route Mounting
 // Root /health alias for container / ingress health checks

@@ -134,57 +134,128 @@
   }
   ```
 
-### 3.1 Authentication Endpoints
+### 3.1 Authentication & Identity Endpoints
 
-#### `POST /api/v1/auth/signup`
-- **Description**: Registers a public student/viewer account. Role is strictly forced to `public_user`.
-- **Permission**: Public
-- **Request Body (Zod: `SignupSchema`)**:
+All authentication endpoints are mounted consistently under `/api/auth` and `/api/v1/auth`.
+
+#### `POST /api/auth/signup`
+- **Description**: Registers a public student/viewer account. Role is strictly forced to `public_user` regardless of client payload. Sets HttpOnly session cookie `sst_auth_token`.
+- **Permission**: Public (Rate-limited to 15 attempts / 15 min)
+- **Request Body (Zod: `signupSchema`)**:
   ```json
   {
-    "email": "student@college.edu",
-    "password": "StrongPassword123!",
-    "fullName": "Aarav Sharma"
+    "displayName": "Aarav Sharma",
+    "email": "aarav.sharma@college.edu",
+    "password": "StrongStudentPass123!"
   }
   ```
-- **Response (201 Created)**:
+- **Response (201 Created)**: Sets `sst_auth_token` HttpOnly cookie and returns safe user profile:
   ```json
   {
     "success": true,
     "data": {
       "user": {
-        "id": "6711fe98...",
-        "email": "student@college.edu",
-        "fullName": "Aarav Sharma",
-        "role": "public_user"
+        "_id": "6711fe981234567890abcdef",
+        "displayName": "Aarav Sharma",
+        "email": "aarav.sharma@college.edu",
+        "role": "public_user",
+        "status": "active"
       }
+    },
+    "message": "Account registered successfully."
+  }
+  ```
+
+#### `POST /api/auth/login`
+- **Description**: Standard user login for registered students and admins. Verifies Argon2id password hash, checks account status, and sets HttpOnly cookie.
+- **Permission**: Public (Rate-limited to 15 attempts / 15 min)
+- **Request Body (Zod: `loginSchema`)**:
+  ```json
+  {
+    "email": "aarav.sharma@college.edu",
+    "password": "StrongStudentPass123!"
+  }
+  ```
+- **Response (200 OK)**: Sets `sst_auth_token` HttpOnly cookie.
+
+#### `POST /api/auth/admin/login`
+- **Description**: Dedicated Super Admin login gateway. Verifies credentials AND enforces `role === 'super_admin'`. Non-admin accounts attempting this route are blocked with HTTP 403 Forbidden.
+- **Permission**: Public (Rate-limited to 15 attempts / 15 min)
+- **Request Body (Zod: `loginSchema`)**:
+  ```json
+  {
+    "email": "admin@studenttracker.local",
+    "password": "SuperAdminSecretPassword123!"
+  }
+  ```
+- **Response (200 OK)**: Sets `sst_auth_token` HttpOnly cookie and writes an audit log entry.
+- **Response (403 Forbidden - Non-Admin)**:
+  ```json
+  {
+    "success": false,
+    "error": {
+      "code": "FORBIDDEN",
+      "message": "Access denied: Super Admin credentials required."
     }
   }
   ```
 
-#### `POST /api/v1/auth/login`
-- **Description**: Standard user login for registered read-only students.
-- **Permission**: Public
-
-#### `POST /api/v1/admin/auth/login`
-- **Description**: Dedicated Super Admin login route. Verifies that the authenticated user possesses `role === 'super_admin'`. Strict rate limiting: 5 requests per 15 minutes per IP.
-- **Permission**: Public
-- **Request Body (Zod: `AdminLoginSchema`)**:
+#### `POST /api/auth/logout`
+- **Description**: Clears the HttpOnly session cookie and invalidates client session.
+- **Permission**: Public / Authenticated
+- **Response (200 OK)**:
   ```json
   {
-    "email": "admin@studenttracker.local",
-    "password": "SuperAdminSecretPassword!"
+    "success": true,
+    "data": null,
+    "message": "Logged out successfully."
   }
   ```
-- **Response (200 OK)**: Sets `jwt_token` cookie and returns user profile.
 
-#### `POST /api/v1/auth/logout`
-- **Description**: Clears session cookie and invalidates client session.
-- **Permission**: Authenticated
+#### `GET /api/auth/me`
+- **Description**: Returns the verified profile and role of the currently authenticated session via cookie or Bearer token.
+- **Permission**: Authenticated (`requireAuthenticatedUser`)
+- **Response (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": {
+      "user": {
+        "_id": "6711fe981234567890abcdef",
+        "displayName": "Aarav Sharma",
+        "email": "aarav.sharma@college.edu",
+        "role": "public_user",
+        "status": "active"
+      }
+    }
+  }
+  ```
+- **Response (401 Unauthorized - Missing / Expired Session)**:
+  ```json
+  {
+    "success": false,
+    "error": {
+      "code": "UNAUTHORIZED",
+      "message": "Authentication required. Please log in to proceed."
+    }
+  }
+  ```
 
-#### `GET /api/v1/auth/me`
-- **Description**: Returns current authenticated user profile, permissions, and role.
-- **Permission**: Authenticated
+#### `GET /api/auth/admin/verify`
+- **Description**: Administrative verification probe guarding Super Admin client routing.
+- **Permission**: Super Admin (`requireSuperAdmin`)
+- **Response (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": {
+      "verified": true,
+      "role": "super_admin",
+      "user": { ... }
+    },
+    "message": "Super Admin authorization confirmed."
+  }
+  ```
 
 ---
 

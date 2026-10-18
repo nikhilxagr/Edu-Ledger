@@ -26,6 +26,19 @@ export const envSchema = z.object({
     .default('260000')
     .transform((val) => parseInt(val, 10))
     .pipe(z.number().int().nonnegative()),
+  JWT_SECRET: z
+    .string()
+    .min(32, 'JWT_SECRET must be at least 32 characters long for security')
+    .default('student-spend-tracker-dev-jwt-secret-key-must-be-32-chars-minimum!'),
+  JWT_EXPIRES_IN: z.string().default('7d'),
+  COOKIE_SECRET: z
+    .string()
+    .min(16, 'COOKIE_SECRET must be at least 16 characters long')
+    .default('cookie-secret-signing-key-dev-16-chars!'),
+  COOKIE_NAME: z.string().default('sst_auth_token'),
+  SUPER_ADMIN_EMAIL: z.string().email('SUPER_ADMIN_EMAIL must be a valid email').optional(),
+  SUPER_ADMIN_PASSWORD: z.string().min(8, 'SUPER_ADMIN_PASSWORD must be at least 8 characters').optional(),
+  SUPER_ADMIN_NAME: z.string().min(2).default('Primary Super Admin'),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
