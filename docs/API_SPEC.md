@@ -50,11 +50,21 @@
 | | `POST /api/v1/admin/auth/login` | Allowed | Denied | Allowed |
 | | `POST /api/v1/auth/logout` | Denied | Allowed | Allowed |
 | | `GET /api/v1/auth/me` | Denied | Allowed | Allowed |
-| **Public Reports** | `GET /api/v1/public/dashboard` | Allowed | Allowed | Allowed |
-| | `GET /api/v1/public/reports/monthly` | Allowed | Allowed | Allowed |
-| | `GET /api/v1/public/reports/pdf` | Allowed | Allowed | Allowed |
-| | `GET /api/v1/public/reports/csv` | Allowed | Allowed | Allowed |
-| **Admin Hostel** | `GET /api/v1/admin/hostel-fees` | Denied | Denied | Allowed |
+| **Public Reports** | `GET /api/public/dashboard` | Allowed | Allowed | Allowed |
+| | `GET /api/public/reports` | Allowed | Allowed | Allowed |
+| | `GET /api/public/reports/:period` | Allowed | Allowed | Allowed |
+| | `GET /api/public/reports/:period/pdf` | Allowed | Allowed | Allowed |
+| | `GET /api/public/reports/:period/csv` | Allowed | Allowed | Allowed |
+| **Admin Reports** | `GET /api/admin/reports` | Denied | Denied | Allowed |
+| | `POST /api/admin/reports/generate` | Denied | Denied | Allowed |
+| | `GET /api/admin/reports/:period` | Denied | Denied | Allowed |
+| | `POST /api/admin/reports/:period/publish` | Denied | Denied | Allowed |
+| | `POST /api/admin/reports/:period/unpublish` | Denied | Denied | Allowed |
+| | `POST /api/admin/reports/:period/republish` | Denied | Denied | Allowed |
+| | `GET /api/admin/reports/:period/pdf` | Denied | Denied | Allowed |
+| | `GET /api/admin/reports/:period/csv` | Denied | Denied | Allowed |
+| | `GET /api/admin/reports/:period/history` | Denied | Denied | Allowed |
+| **Admin Hostel** | `GET /api/admin/hostel-fees` | Denied | Denied | Allowed |
 | | `POST /api/v1/admin/hostel-fees` | Denied | Denied | Allowed |
 | | `PATCH /api/v1/admin/billing-periods/:period/hostel-fee` | Denied | Denied | Allowed |
 | **Admin Mess** | `GET /api/v1/admin/mess/period/:period` | Denied | Denied | Allowed |
@@ -701,18 +711,111 @@ All authentication endpoints are mounted consistently under `/api/auth` and `/ap
     Zero private expenses, receipts, payment details, or intermediate totals are leaked.
   - If the period is **published**, returns identical anonymized KPI cards, charts, and observations without exposing individual transactional rows or student metadata.
 
+#### `GET /api/public/reports`
+- **Description**: Lists all explicitly published monthly reports. Unpublished or draft reports are strictly excluded.
+- **Permission**: Public Visitor / Registered User / Super Admin
+- **Response Headers**: `Cache-Control: no-cache, no-store, must-revalidate, private`
+- **Response (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "billingPeriod": "2026-10",
+        "isPublished": true,
+        "version": 1,
+        "generatedAt": "2026-10-18T10:00:00.000Z",
+        "publishedAt": "2026-10-18T12:00:00.000Z",
+        "totalExpensePaise": 700000,
+        "totalBudgetPaise": 800000
+      }
+    ]
+  }
+  ```
+
+#### `GET /api/public/reports/:billingPeriod`
+- **Description**: Fetches published financial statement details for the specified cycle.
+- **Permission**: Public Visitor / Registered User / Super Admin
+- **Behavior**: If the cycle is unpublished or non-existent, responds with `404 Not Found` to prevent revealing private draft existence.
+
+#### `GET /api/public/reports/:billingPeriod/pdf`
+- **Description**: Generates and downloads the verified, print-ready PDF statement.
+- **Permission**: Public Visitor / Registered User / Super Admin (only for published reports; 404 for drafts)
+- **Headers**:
+  - `Content-Type: application/pdf`
+  - `Content-Disposition: attachment; filename="student-spend-report-YYYY-MM.pdf"`
+  - `Cache-Control: no-cache, no-store, must-revalidate, private`
+
+#### `GET /api/public/reports/:billingPeriod/csv`
+- **Description**: Generates and downloads the verified CSV statement with RFC 4180 compliance, UTF-8 BOM, and formula-injection defenses.
+- **Permission**: Public Visitor / Registered User / Super Admin (only for published reports; 404 for drafts)
+- **Headers**:
+  - `Content-Type: text/csv; charset=utf-8`
+  - `Content-Disposition: attachment; filename="student-spend-report-YYYY-MM.csv"`
+  - `Cache-Control: no-cache, no-store, must-revalidate, private`
+
 ---
 
 ### 3.9 Super Admin Audit Logs & Application Settings
 
-#### `GET /api/v1/admin/audit-logs`
+#### `GET /api/admin/audit-logs`
 - **Description**: Returns paginated, immutable audit logs with filter criteria (entityType, action, date range).
-- **Permission**: Super Admin
+- **Permission**: Super Admin (`requireSuperAdmin`)
 
-#### `GET /api/v1/admin/settings`
+#### `GET /api/admin/settings`
 - **Description**: Retrieves system configurations, including default hostel fee (₹2,600) and default meal rates.
-- **Permission**: Super Admin
+- **Permission**: Super Admin (`requireSuperAdmin`)
 
-#### `PUT /api/v1/admin/settings`
+#### `PUT /api/admin/settings`
 - **Description**: Updates system configurations. Logs action to audit trail.
-- **Permission**: Super Admin
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+
+---
+
+### 3.10 Super Admin Reports & Publishing Portal (`/api/admin/reports`)
+
+#### `GET /api/admin/reports`
+- **Description**: Returns all monthly reports (drafts and published) with real-time stale detection flags.
+- **Permission**: Super Admin (`requireSuperAdmin`)
+
+#### `POST /api/admin/reports/generate`
+- **Description**: Generates an authoritative draft report snapshot from live financial records.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+- **Request Body (Zod: `generateReportBodySchema`)**:
+  ```json
+  {
+    "billingPeriod": "2026-10",
+    "notes": "Draft generated prior to committee review"
+  }
+  ```
+- **Response (201 Created)**: Returns generated report and logs `CREATE` audit event.
+
+#### `GET /api/admin/reports/:billingPeriod`
+- **Description**: Retrieves detailed report snapshot, live comparison figures, and stale indicator.
+- **Permission**: Super Admin (`requireSuperAdmin`)
+
+#### `POST /api/admin/reports/:billingPeriod/publish`
+- **Description**: Publishes the report, updates version and publication timestamp, making it accessible on public endpoints.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+- **Response (200 OK)**: Returns published report and logs `PUBLISH` audit event.
+
+#### `POST /api/admin/reports/:billingPeriod/unpublish`
+- **Description**: Reverts published report to draft status. Immediately revokes public viewing and download access.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+- **Response (200 OK)**: Returns updated report and logs `UNPUBLISH` audit event.
+
+#### `POST /api/admin/reports/:billingPeriod/republish`
+- **Description**: Refreshes snapshot figures from live records, increments version, and updates publication timestamp.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+
+#### `GET /api/admin/reports/:billingPeriod/pdf`
+- **Description**: Downloads PDF statement preview for Super Admin (watermarked/badged as DRAFT if unpublished).
+- **Permission**: Super Admin (`requireSuperAdmin`)
+
+#### `GET /api/admin/reports/:billingPeriod/csv`
+- **Description**: Downloads complete CSV statement for Super Admin.
+- **Permission**: Super Admin (`requireSuperAdmin`)
+
+#### `GET /api/admin/reports/:billingPeriod/history`
+- **Description**: Returns chronological audit events for this specific billing report.
+- **Permission**: Super Admin (`requireSuperAdmin`)

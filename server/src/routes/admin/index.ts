@@ -8,6 +8,7 @@ import { adminMessRoutes } from './mess.routes.js';
 import { adminOutsideExpenseRoutes } from './outsideExpense.routes.js';
 import { adminBudgetRoutes } from './budget.routes.js';
 import { adminAnalyticsRoutes } from './analytics.routes.js';
+import { adminReportRoutes } from './report.routes.js';
 
 const router = Router();
 
@@ -21,6 +22,7 @@ router.use('/mess', adminMessRoutes);
 router.use('/outside-expenses', adminOutsideExpenseRoutes);
 router.use('/budgets', adminBudgetRoutes);
 router.use('/analytics', adminAnalyticsRoutes);
+router.use('/reports', adminReportRoutes);
 
 export const adminRoutes = router;
 

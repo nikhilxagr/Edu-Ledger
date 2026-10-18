@@ -10,6 +10,14 @@ export interface IPublishedReportSummary {
   remainingBudgetPaise: number;
   messBillingMode: 'fixed' | 'per_meal';
   categoryBreakdownPaise?: Record<string, number>;
+  amountChargedPaise?: number;
+  amountPaidPaise?: number;
+  outstandingAmountPaise?: number;
+  budgetUtilizationPct?: number;
+  averageDailySpendingPaise?: number;
+  highestSpendingDayDate?: string;
+  highestSpendingDayAmountPaise?: number;
+  summaryText?: string;
 }
 
 export interface IPublishedReport extends Document {
@@ -21,6 +29,8 @@ export interface IPublishedReport extends Document {
   publishedBy?: mongoose.Types.ObjectId;
   summarySnapshot: IPublishedReportSummary;
   snapshot?: IPublishedReportSummary; // Alias for summarySnapshot
+  fullAnalyticsSnapshot?: any;
+  notes?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -35,6 +45,14 @@ const SummarySnapshotSchema = new Schema<IPublishedReportSummary>(
     remainingBudgetPaise: { type: Number, required: true },
     messBillingMode: { type: String, enum: ['fixed', 'per_meal'], required: true },
     categoryBreakdownPaise: { type: Map, of: Number, default: {} },
+    amountChargedPaise: { type: Number, default: 0 },
+    amountPaidPaise: { type: Number, default: 0 },
+    outstandingAmountPaise: { type: Number, default: 0 },
+    budgetUtilizationPct: { type: Number, default: 0 },
+    averageDailySpendingPaise: { type: Number, default: 0 },
+    highestSpendingDayDate: { type: String },
+    highestSpendingDayAmountPaise: { type: Number, default: 0 },
+    summaryText: { type: String },
   },
   { _id: false }
 );
@@ -75,6 +93,14 @@ const PublishedReportSchema = new Schema<IPublishedReport>(
       type: SummarySnapshotSchema,
       alias: 'snapshot',
       required: [true, 'Summary snapshot is required for published report'],
+    },
+    fullAnalyticsSnapshot: {
+      type: Schema.Types.Mixed,
+    },
+    notes: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
     },
   },
   {

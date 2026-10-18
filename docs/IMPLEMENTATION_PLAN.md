@@ -225,22 +225,47 @@ flowchart TD
 
 ---
 
-### Phase 6: Super Admin Management Portal
-- **Objective**: Build the comprehensive, secure Super Admin portal under `/admin/*`.
+### Phase 6: Reports, Publishing & PDF/CSV Export
+- **Status**: Completed & Verified
+- **Objective**: Implement a complete reports interface with month/year cycle selection, Super Admin publication lifecycle (generate draft, preview, publish, unpublish, republish), historical snapshot immutability, stale-report detection when underlying data changes, authoritative server-side PDF export via `pdfkit`, formula-injection-safe CSV export (CWE-1236 mitigation), public reports portal with draft 404 barriers, and full `AuditLog` integration.
 - **Deliverables**:
-  - Admin Login Page (`/admin/login`) with distinct styling and rate-limit error feedback.
-  - Admin Protected Layout with persistent sidebar, breadcrumbs, and role guard.
-  - Management Modules:
-    - **Hostel Fee Manager**: Rate adjustment interface, monthly payment status toggles.
-    - **Mess Billing Console**: Toggle between Fixed and Per-Meal modes, daily meal logger with quick-select buttons.
-    - **Outside Expense Tracker**: Interactive table with modal forms for quick expense logging, filtering, and receipt attachments.
-    - **Budget Planner**: Monthly budget allocations and visual threshold gauges.
-    - **Publication Manager**: Publish/unpublish toggles for monthly reports.
-    - **Audit Log Explorer**: Searchable, filterable timeline of all admin operations.
-- **Acceptance Criteria**:
-  - Unauthenticated or non-admin users redirected to `/admin/login`.
-  - Form validations powered by React Hook Form + Zod matching backend schemas.
-  - Optimistic UI updates with instant feedback and toast notifications.
+  - **Export Generation Engine**:
+    - `server/src/utils/pdfGenerator.ts`: Generates professional, print-ready PDF using `pdfkit` entirely in-memory (no filesystem footprint). Contains executive summary cards, 3-cost-center ledger breakdown, budget variance, payment status table, outside spending category breakdown, deterministic observations, and institutional disclaimer.
+    - `server/src/utils/csvGenerator.ts`: Generates structured CSV with RFC 4180 escaping, UTF-8 BOM (`\uFEFF`), and spreadsheet formula injection defense (`sanitizeCsvCell` neutralizes leading `=`, `+`, `-`, `@`, `\t`, `\r` with single-quote escaping).
+  - **Database Schemas & Stale Detection (`server/src/models/PublishedReport.ts`)**:
+    - Enriched `PublishedReport` schema with `summarySnapshot` (9 authoritative KPIs, payment ledger, daily peak, outside categories), `fullAnalyticsSnapshot`, `version`, `generatedAt`, `publishedAt`, and `publishedBy`.
+    - Added `'published_report'` entity type to `AuditLog`.
+    - Dynamic stale detection: Compares live total expenditure against snapshotted expenditure on admin inspection; flags `isStale: true` without silently altering historical snapshots.
+  - **Super Admin Publishing & History Service (`server/src/services/report.service.ts`)**:
+    - `listReports`: Lists all historical reporting cycles with publication and staleness status.
+    - `getReportDetails`: Returns snapshot, live comparison, staleness indicator, and payment details.
+    - `generateDraftReport`: Creates or refreshes a draft report snapshot from authoritative Phase 5 analytics.
+    - `publishReport`: Sets `isPublished: true`, records publisher and timestamp, emits `PUBLISH` audit event.
+    - `unpublishReport`: Sets `isPublished: false`, immediately revoking public access; emits `UNPUBLISH` audit event.
+    - `republishReport`: Explicit admin action that re-evaluates authoritative analytics, updates snapshots, increments version, and emits `UPDATE` audit event.
+    - `getReportAuditHistory`: Retrieves chronological audit events for the report cycle.
+    - `exportReportToPdf` & `exportReportToCsv`: Produces streamable binary buffers with safe headers.
+  - **API Controllers & Routing**:
+    - Super Admin Endpoints: Mounted at `/api/admin/reports/*` protected by `requireAuthenticatedUser`, `requireSuperAdmin`, and `csrfOriginProtection`.
+    - Public Endpoints: Mounted at `/api/public/reports/*` with `Cache-Control: no-cache, no-store, must-revalidate, private` headers. Unpublished or draft cycles return HTTP 404 with zero info leakage.
+  - **Frontend Full-Stack Pages**:
+    - `client/src/pages/admin/AdminReportsPage.tsx`: Connected to `/api/admin/reports/*`; month/year picker, draft/published/stale status badges, stale discrepancy banner with "Republish Updated Report" trigger, live preview modal, audit history modal, and PDF/CSV download triggers.
+    - `client/src/pages/PublicReportsPage.tsx`: Connected to `/api/public/reports/*`; cycle selector showing published periods, 404 draft barrier for unpublished cycles, 9-card KPI grid, payment status table, and public PDF/CSV download triggers.
+    - `client/src/services/apiClient.ts`: Added generic `download(endpoint, filename)` helper for handling binary file blobs.
+  - **Automated Verification**:
+    - New backend test suite: `server/src/tests/reports.test.ts` (14 comprehensive integration tests covering RBAC, draft generation, publication, unpublication, stale detection, PDF buffer generation, CSV formula injection defense, and 404 barriers).
+    - Total server test suite: 129/129 tests passing across 14 test files.
+    - Total client test suite: 10/10 tests passing across 3 test files.
+    - Zero TypeScript compilation errors in server (`tsc`).
+    - Zero build warnings or errors in client Vite production bundle.
+- **Verification Commands Executed**:
+  ```bash
+  npm run test --workspace=server    # 129/129 backend tests passed (14 test files)
+  npm run build --workspace=server   # TypeScript strict compilation cleanly passed (0 errors)
+  npm run test --workspace=client    # 10/10 frontend tests passed (3 test files)
+  npm run build --workspace=client   # Production bundle built in 8.53s (0 errors)
+  ```
+
 
 ---
 

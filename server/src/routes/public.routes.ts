@@ -1,7 +1,14 @@
 import { Router } from 'express';
 import { getPublicDashboard } from '../controllers/public.controller.js';
+import {
+  listPublicReports,
+  getPublicReport,
+  downloadPublicPdf,
+  downloadPublicCsv,
+} from '../controllers/report.controller.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 import { analyticsPeriodQuerySchema } from '../validators/budget.validators.js';
+import { billingPeriodParamSchema } from '../validators/report.validators.js';
 
 const router = Router();
 
@@ -12,4 +19,26 @@ router.get(
   getPublicDashboard
 );
 
+// Public Reports endpoints: strictly restricted to explicitly published reports
+router.get('/reports', listPublicReports);
+
+router.get(
+  '/reports/:billingPeriod',
+  validateRequest({ params: billingPeriodParamSchema }),
+  getPublicReport
+);
+
+router.get(
+  '/reports/:billingPeriod/pdf',
+  validateRequest({ params: billingPeriodParamSchema }),
+  downloadPublicPdf
+);
+
+router.get(
+  '/reports/:billingPeriod/csv',
+  validateRequest({ params: billingPeriodParamSchema }),
+  downloadPublicCsv
+);
+
 export const publicRoutes = router;
+

@@ -17,12 +17,12 @@ export const errorHandler = (
   let message = 'An unexpected internal server error occurred';
   let details: Array<{ field?: string; issue: string }> | undefined;
 
-  // 1. AppError (operational custom errors)
-  if (err instanceof AppError) {
-    statusCode = err.statusCode;
-    code = err.code;
+  // 1. AppError (operational custom errors) or Error with statusCode
+  if (err instanceof AppError || ('statusCode' in err && typeof (err as any).statusCode === 'number')) {
+    statusCode = (err as any).statusCode;
+    code = (err as any).code || (statusCode === 404 ? 'NOT_FOUND' : statusCode === 409 ? 'CONFLICT' : 'ERROR');
     message = err.message;
-    details = err.details;
+    details = (err as any).details;
   }
   // 2. Body Parser / SyntaxError (malformed JSON)
   else if (err instanceof SyntaxError && 'status' in err && (err as any).status === 400) {

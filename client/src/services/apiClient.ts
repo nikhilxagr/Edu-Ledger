@@ -104,4 +104,23 @@ export const apiClient = {
 
   delete: <T = unknown>(endpoint: string, options?: ApiClientOptions) =>
     request<T>(endpoint, { method: 'DELETE', ...options }),
+
+  download: async (endpoint: string, filename: string): Promise<void> => {
+    const url = `${API_BASE_URL.replace(/\/$/, '')}/${endpoint.replace(/^\//, '')}`;
+    const response = await fetch(url, {
+      credentials: 'include',
+    });
+    if (!response.ok) {
+      throw new Error(`Failed to download file (HTTP ${response.status})`);
+    }
+    const blob = await response.blob();
+    const downloadUrl = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(downloadUrl);
+  },
 };

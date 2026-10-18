@@ -311,22 +311,38 @@ interface IMonthlyBudget {
 ---
 
 ### 3.7 Collection: `publishedReports` (`PublishedReport`)
-Tracks administrative report publication lifecycle for public portal gatekeeping.
+Tracks administrative report publication lifecycle, frozen financial snapshots, and public portal gatekeeping.
 
 ```typescript
-interface IPublishedReport {
+export interface IPublishedReportSummary {
+  totalExpensePaise: number;
+  hostelAccommodationFeePaise: number; // ₹2,600 baseline = 260000 paise
+  totalMessExpensePaise: number;
+  totalOutsideExpensePaise: number;
+  totalBudgetPaise: number;
+  remainingBudgetPaise: number;
+  messBillingMode: 'fixed' | 'per_meal';
+  categoryBreakdownPaise?: Record<string, number>;
+  amountChargedPaise?: number;
+  amountPaidPaise?: number;
+  outstandingAmountPaise?: number;
+  budgetUtilizationPct?: number;
+  averageDailySpendingPaise?: number;
+  highestSpendingDayDate?: string;
+  highestSpendingDayAmountPaise?: number;
+  summaryText?: string;
+}
+
+export interface IPublishedReport {
   _id: mongoose.Types.ObjectId;
   billingPeriod: string; // "YYYY-MM" - Unique
   isPublished: boolean;  // true if visible to public visitors
+  version: number;       // increments upon administrative republication
+  generatedAt: Date;     // timestamp of calculation snapshot
   publishedAt?: Date;
   publishedBy?: mongoose.Types.ObjectId;
-  summaryPaise?: {
-    totalExpenditurePaise: number;
-    hostelFeePaise: number;
-    messFeePaise: number;
-    outsideExpensePaise: number;
-    budgetPaise?: number;
-  };
+  summarySnapshot: IPublishedReportSummary;
+  fullAnalyticsSnapshot?: any; // Full authoritative analytics payload for rendering/export
   notes?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -334,7 +350,8 @@ interface IPublishedReport {
 ```
 **Indexes**:
 - `{ billingPeriod: 1 }` (Unique)
-- `{ isPublished: 1, billingPeriod: -1 }`
+- `{ isPublished: 1, billingPeriod: -1 }` (Optimizes public queries)
+
 
 ---
 
@@ -462,4 +479,29 @@ The dedicated analytics service (`server/src/services/analytics.service.ts`) exe
 
 **Timezone Policy**:
 - All month boundaries (`YYYY-MM-01T00:00:00.000Z` to end-of-month `23:59:59.999Z`) and date grouping strings (`YYYY-MM-DD`) are calculated deterministically using UTC to guarantee identical aggregation results regardless of server hosting region.
+
+### Rule 6: Report Snapshots, Immutability, Stale Detection & Republication Governance
+1. **Frozen Authoritative Snapshot**:
+   - When a report is generated (`POST /api/admin/reports/generate`), an authoritative snapshot (`summarySnapshot` and `fullAnalyticsSnapshot`) is computed via `analyticsService.calculatePeriodAnalytics` and permanently written to `PublishedReport`.
+   - The snapshot freezes the baseline accommodation fee (₹2,600), mess costs, outside expenses, budget status, daily trends, and payment ledger as of the moment of generation (`generatedAt`).
+2. **Draft & Gatekeeping Security**:
+   - New reports are created with `isPublished: false`.
+   - Public visitors and standard users querying `/api/public/reports/:billingPeriod` or attempting to download PDF/CSV exports for an unpublished cycle receive an immediate HTTP 404 (`Report not found or not published`).
+   - Under no circumstances does the backend disclose the existence of draft or unpublished reports to non-admin actors.
+3. **Stale Detection Protocol**:
+   - If underlying financial records (e.g. newly created outside expenses, modified meal logs, hostel fee adjustments, or revised monthly budgets) are recorded in the database after the report snapshot was created, the published figures are **never silently overwritten**.
+   - Instead, the backend dynamically calculates the delta:
+     $$\Delta = |\text{liveTotalPaise} - \text{snapshotTotalPaise}|$$
+   - If $\Delta \neq 0$, the report metadata is flagged with `isStale: true` and includes `currentLiveExpenditurePaise` for administrative review.
+   - The admin UI displays an amber staleness banner detailing the discrepancy and presents a one-click "Republish Updated Report" workflow.
+4. **Explicit Republication Action**:
+   - To update a published or stale report, the Super Admin must explicitly trigger the republish action (`POST /api/admin/reports/:billingPeriod/republish`).
+   - Republication recalculates the authoritative figures, updates both snapshots, increments `version` ($v \to v+1$), sets a new `generatedAt` timestamp, and emits an audited `UPDATE` event.
+5. **Audit Logging Integration**:
+   - All report lifecycle events emit immutable records to `auditLogs`:
+     - `CREATE`: Initial draft generation.
+     - `PUBLISH`: Public visibility activation (`isPublished: true`, `publishedAt`, `publishedBy`).
+     - `UNPUBLISH`: Public visibility revocation (`isPublished: false`).
+     - `UPDATE`: Administrative recalculation and republication.
+
 

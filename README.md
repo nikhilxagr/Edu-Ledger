@@ -99,9 +99,9 @@ npm install
 
 ### 2. Run Automated Test Suites
 ```bash
-# Run all tests across frontend and backend workspaces (85 tests passing)
-npm run test --workspace=client    # 10/10 frontend tests passing
-npm run test --workspace=server    # 75/75 backend tests passing (7 test files)
+# Run all tests across frontend and backend workspaces (139 tests passing)
+npm run test --workspace=client    # 10/10 frontend tests passing (3 test files)
+npm run test --workspace=server    # 129/129 backend tests passing (14 test files)
 ```
 
 ### 3. Build Workspaces
@@ -139,7 +139,7 @@ The backend exposes standardized monitoring endpoints:
 
 ---
 
-## 🛡️ Authentication Endpoints (Phase 3 Implemented)
+## 🛡️ Authentication Endpoints (Phase 3)
 
 - `POST /api/auth/signup`: Registers students with server-enforced `public_user` role.
 - `POST /api/auth/login`: Standard user login with Argon2id password verification.
@@ -150,20 +150,31 @@ The backend exposes standardized monitoring endpoints:
 
 ---
 
-## 📊 Database Models & Indexes (Phase 2 & 3)
+## 📊 Reports, Publishing & PDF/CSV Export Engine (Phase 6)
 
-1. **User** (`users`): Normalized lowercase unique email (`{ email: 1 }`), Argon2id password hash, role enum (`super_admin` vs `public_user`), safe projection (`toSafeJSON()`).
-2. **HostelFeeRecord** (`hostelfeerecords`): Baseline ₹2,600 (`260000` paise) preservation, unique `billingPeriod` index (`{ billingPeriod: 1 }`).
-3. **MessBillingPeriod** (`messbillingperiods`): Mutually exclusive billing modes (`fixed` vs `per_meal`), positive fixed fee constraint, unique index (`{ billingPeriod: 1 }`).
-4. **MealRecord** (`mealrecords`): Attendance, rate, and cost tracking in integer paise. Compound unique index (`{ billingPeriod: 1, date: 1, mealType: 1 }`).
-5. **OutsideExpense** (`outsideexpenses`): Categorized spend types (`restaurants`, `street_food`, `online_order`, `snacks`, `groceries`, `beverages`, `other`), positive paise amounts, compound index (`{ billingPeriod: 1, date: -1, category: 1 }`).
-6. **MonthlyBudget** (`monthlybudgets`): Overall and category budgets in paise. Unique index (`{ billingPeriod: 1 }`).
-7. **PublishedReport** (`publishedreports`): Immutable snapshot in paise, publication control. Compound index (`{ isPublished: 1, billingPeriod: -1 }`).
-8. **AuditLog** (`auditlogs`): Append-only audit trail without sensitive secrets. Compound indexes (`{ timestamp: -1, entityType: 1 }`, `{ performedBy: 1, timestamp: -1 }`).
+### Public Report Endpoints
+- `GET /api/public/reports`: Lists all verified, published monthly statements.
+- `GET /api/public/reports/:billingPeriod`: Fetches published statement details (returns `404 Not Found` for drafts).
+- `GET /api/public/reports/:billingPeriod/pdf`: Downloads authorized, print-ready PDF statement.
+- `GET /api/public/reports/:billingPeriod/csv`: Downloads authorized CSV data with formula-injection defenses.
+
+### Super Admin Report Operations (`/api/admin/reports`)
+- `GET /api/admin/reports`: Lists all reports with publication status and stale detection flags.
+- `POST /api/admin/reports/generate`: Generates an authoritative draft report snapshot from current records.
+- `GET /api/admin/reports/:billingPeriod`: Retrieves report details and live record comparisons.
+- `POST /api/admin/reports/:billingPeriod/publish`: Publishes report, increments version, and updates public portal.
+- `POST /api/admin/reports/:billingPeriod/unpublish`: Revokes publication and immediately denies public access.
+- `POST /api/admin/reports/:billingPeriod/republish`: Refreshes snapshot with modified underlying records.
+- `GET /api/admin/reports/:billingPeriod/pdf`: Administrative preview of PDF statement (includes DRAFT watermark if unpublished).
+- `GET /api/admin/reports/:billingPeriod/csv`: Administrative CSV download.
+- `GET /api/admin/reports/:billingPeriod/history`: Immutable audit trail of report actions from `AuditLog`.
 
 ---
 
-## 🔒 Known Limitations & Next Steps (Phase 4)
+## 🔒 Security & Data Integrity Guarantees
 
-- **MongoDB Live Cluster**: Mongoose schemas, indexes, and disconnected readiness behavior (HTTP 503) are verified. When an active MongoDB Atlas cluster URI is provided in `.env`, the connection is established automatically.
-- **Phase 4 Preview**: Financial core engine and CRUD APIs (hostel fee overrides, mess billing mode switches, daily meal logs with anti-duplication, outside expense management, budget planning, and audit interceptors) will be implemented upon user instruction.
+- **Integer Paise Standard**: Stored and calculated strictly as non-negative integer paise (`1 INR = 100 paise`), preventing IEEE 754 precision artifacts.
+- **Draft Status Barrier**: Unpublished reports, private student notes, individual transactions, and payment methods are never exposed on public endpoints.
+- **Zero Double-Counting**: Fixed monthly mess fees render meal logs non-chargeable; payment settlements clear assessed charges without being added as secondary expenditures.
+- **CSV Injection Defenses**: All exported CSV text cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` are sanitized.
+- **Stale Report Detection**: Reports are flagged as stale when underlying financial records are altered after publication, prompting explicit review and republication.

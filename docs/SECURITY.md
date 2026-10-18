@@ -118,8 +118,10 @@ The structured JSON logger automatically sanitizes objects before outputting:
 | Log out (`/api/auth/logout`) | Allowed | Allowed | Allowed |
 | Verify admin status (`/api/auth/admin/verify`) | Disallowed (401) | Disallowed (403) | Allowed (200) |
 | Mutate financial records | Disallowed (401) | Disallowed (403) | Allowed (200) |
-| Publish/unpublish reports | Disallowed (401) | Disallowed (403) | Allowed (Phase 5) |
-| Inspect audit logs | Disallowed (401) | Disallowed (403) | Allowed (Phase 5) |
+| Publish/unpublish reports | Disallowed (401) | Disallowed (403) | Allowed (Phase 6) |
+| Inspect audit logs | Disallowed (401) | Disallowed (403) | Allowed (Phase 6) |
+| Download public PDF/CSV reports | Allowed (Published) | Allowed (Published) | Allowed |
+| Download draft PDF/CSV reports | Disallowed (404) | Disallowed (404) | Allowed (Preview) |
 
 ---
 
@@ -174,5 +176,40 @@ The structured JSON logger automatically sanitizes objects before outputting:
 ### 8.3 Authoritative Server-Side Calculation
 - All KPI numbers, budget remaining amounts, utilization percentages, average daily run rates, and month-over-month variances are calculated authoritatively on the backend using integer paise arithmetic.
 - Frontend clients do not calculate authoritative financial figures or perform raw record aggregations.
+
+---
+
+## 9. Report Publication, Export Security & Formula Injection Protections (Phase 6)
+
+### 9.1 Publication Lifecycle & Gatekeeping Security
+- **Draft Barrier**: Reports generated via `POST /api/admin/reports/generate` are initialized with `isPublished: false`.
+- **Zero-Information 404 Guard**: Public queries to `/api/public/reports/:billingPeriod` or file downloads for unpublished or non-existent cycles return HTTP 404 (`Report not found or not published`). The server does not disclose whether a draft exists.
+- **Cache Invalidation & Revocation Headers**: All public report and export responses enforce non-cacheable headers:
+  ```http
+  Cache-Control: no-cache, no-store, must-revalidate, private
+  Pragma: no-cache
+  Expires: 0
+  ```
+  When an administrator unpublishes a cycle, access is immediately revoked across all subsequent requests without browser or intermediate reverse-proxy caching delays.
+
+### 9.2 Authoritative In-Memory Generation & Privacy Boundary
+- **Backend Authority**: PDF and CSV exports are generated strictly in-memory using authoritative server-side snapshots. Frontend clients cannot submit figures or override financial totals.
+- **Data Anonymization**: Exports include only aggregated cost-center totals, category breakdown distributions, and macro payment status indicators. Private individual transaction rows, merchant notes, payment account identifiers, student email addresses, and receipt references are completely scrubbed.
+- **No Filesystem Footprint**: PDF binary streams are piped in-memory using `pdfkit` buffers. No unmanaged temporary files are created on disk, eliminating local file disclosure risks.
+
+### 9.3 CSV Formula Injection Defense (CWE-1236)
+- **Cell Sanitization**: To protect users opening CSV files in Microsoft Excel, Google Sheets, or LibreOffice, all exported text values are passed through `sanitizeCsvCell`:
+  - If a cell's string content starts with `= `, `+`, `-`, `@`, `\t`, or `\r` (and is not a valid decimal number), it is prefixed with a single quote `'` to force spreadsheet engines to treat it as raw text.
+  - All values containing commas, quotes, or newlines are escaped in RFC 4180 quotes (`"..."`) with internal quotes doubled (`""`).
+- **Character Encoding**: CSV streams begin with the UTF-8 Byte Order Mark (`\uFEFF`) to prevent character encoding confusion and ensure correct symbol rendering across platforms.
+
+### 9.4 Safe Download Headers & Filename Sanitization
+- **Strict Content Types**:
+  - PDF: `Content-Type: application/pdf`
+  - CSV: `Content-Type: text/csv; charset=utf-8`
+- **Safe Content Disposition**: Headers use explicit filenames derived from validated `YYYY-MM` parameters:
+  - Example: `Content-Disposition: attachment; filename="student-spend-report-2026-09.pdf"`
+- **Path Traversal Defense**: The `billingPeriod` parameter is validated strictly against regex `^\d{4}-(0[1-9]|1[0-2])$` before forming filenames, eliminating path traversal (`../`) attacks.
+
 
 

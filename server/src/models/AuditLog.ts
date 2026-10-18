@@ -54,6 +54,7 @@ const AuditLogSchema = new Schema<IAuditLog>(
           'outside_expense',
           'budget',
           'billing_period',
+          'published_report',
           'user',
           'setting',
           'system',
