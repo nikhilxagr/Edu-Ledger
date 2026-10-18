@@ -58,6 +58,20 @@ describe('Mongoose Models Schema Validation & Constraints', () => {
       expect(safe.passwordHash).toBeUndefined();
       expect(safe.displayName).toBe('Test User');
     });
+
+    it('defaults tokenVersion to 0 and accepts sessionsRevokedAt Date', async () => {
+      const revokedDate = new Date();
+      const user = new User({
+        displayName: 'Test User',
+        email: 'user@test.com',
+        passwordHash: 'secret_hash_value',
+        sessionsRevokedAt: revokedDate,
+      });
+
+      await user.validate();
+      expect(user.tokenVersion).toBe(0);
+      expect(user.sessionsRevokedAt).toEqual(revokedDate);
+    });
   });
 
   describe('HostelFeeRecord Model', () => {

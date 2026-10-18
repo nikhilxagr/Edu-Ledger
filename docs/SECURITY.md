@@ -119,9 +119,12 @@ The structured JSON logger automatically sanitizes objects before outputting:
 | Verify admin status (`/api/auth/admin/verify`) | Disallowed (401) | Disallowed (403) | Allowed (200) |
 | Mutate financial records | Disallowed (401) | Disallowed (403) | Allowed (200) |
 | Publish/unpublish reports | Disallowed (401) | Disallowed (403) | Allowed (Phase 6) |
-| Inspect audit logs | Disallowed (401) | Disallowed (403) | Allowed (Phase 6) |
+| Inspect audit logs | Disallowed (401) | Disallowed (403) | Allowed (Phase 7) |
 | Download public PDF/CSV reports | Allowed (Published) | Allowed (Published) | Allowed |
 | Download draft PDF/CSV reports | Disallowed (404) | Disallowed (404) | Allowed (Preview) |
+| List & search registered users | Disallowed (401) | Disallowed (403) | Allowed (Phase 7) |
+| Suspend or reactivate user | Disallowed (401) | Disallowed (403) | Allowed (Phase 7) |
+| Revoke user sessions | Disallowed (401) | Disallowed (403) | Allowed (Phase 7) |
 
 ---
 
@@ -210,6 +213,33 @@ The structured JSON logger automatically sanitizes objects before outputting:
 - **Safe Content Disposition**: Headers use explicit filenames derived from validated `YYYY-MM` parameters:
   - Example: `Content-Disposition: attachment; filename="student-spend-report-2026-09.pdf"`
 - **Path Traversal Defense**: The `billingPeriod` parameter is validated strictly against regex `^\d{4}-(0[1-9]|1[0-2])$` before forming filenames, eliminating path traversal (`../`) attacks.
+
+---
+
+## 10. User Management Security, Session Invalidation & Governance Controls (Phase 7)
+
+### 10.1 Stateful Session Invalidation & Immediate Token Revocation
+- **Limitation of Stateless JWTs**: Standard JWTs remain valid until their expiration timestamp (`exp`), meaning suspended users or compromised tokens could theoretically continue accessing protected routes until token expiration.
+- **Server-Side Revocation Architecture**:
+  - Every authenticated request verifies against the user document in MongoDB via `requireAuthenticatedUser`.
+  - The `User` model maintains `tokenVersion` (integer) and `sessionsRevokedAt` (timestamp).
+  - When sessions are revoked or an account is suspended, the backend atomically increments `tokenVersion` and sets `sessionsRevokedAt = new Date()`.
+  - If a token's `tokenVersion` is lower than the database record or its issuance time (`iat`) predates `sessionsRevokedAt`, the request is immediately rejected with HTTP 401 (`SESSION_REVOKED`).
+
+### 10.2 Administrative Governance & Self-Lockout Defenses
+- **Anti-Self-Suspension Barrier**: A Super Admin cannot suspend or deactivate their own active account (`400 Bad Request`).
+- **Last Active Administrator Protection**: The system queries active administrator counts before any status modification (`await User.countDocuments({ role: 'super_admin', status: 'active' })`). If only one active Super Admin remains, suspension is rejected (`400 Bad Request`), preventing complete administrative lockout.
+- **Privilege Escalation Prevention**: The `role` attribute is strictly immutable from public user endpoints. Only internal CLI scripts (`seedAdmin.ts`) can provision `super_admin` accounts.
+
+### 10.3 Financial Data Retention & Safe Deactivation
+- **No Cascade Deletion**: Account suspension does not trigger cascading deletion of recorded hostel fee receipts, mess attendance logs, or outside expenses. Historical financial records retain their original creator foreign keys for immutable auditability.
+- **Privacy Safeguard**: Email addresses and account details of registered users are accessible strictly within the authorized Super Admin interface (`/api/admin/users`). Public endpoints never expose user registries.
+
+### 10.4 Cryptographic Audit Log Immutability
+- **Append-Only Architecture**: The `auditLogs` collection strictly prohibits mutation (`PUT`, `PATCH`) or deletion (`DELETE`).
+- **Comprehensive Traceability**: Every administrative status change, session invalidation, and budget update logs the performer ID, performer email, action, entity type, changes summary, client IP address, and user agent.
+- **Sensitive Payload Scrubbing**: Passwords, hashes, cookie values, and JWT secrets are never written to audit records.
+
 
 
 

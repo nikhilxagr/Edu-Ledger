@@ -1,118 +1,782 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   ShieldAlert,
   Search,
+  Users,
+  UserCheck,
+  UserX,
+  Shield,
+  RefreshCw,
+  Clock,
+  Eye,
+  KeyRound,
+  Lock,
+  ChevronLeft,
+  ChevronRight,
+  AlertCircle,
+  CheckCircle2,
 } from 'lucide-react';
-import { useDemoData } from '../../context/DemoDataContext';
+import { apiClient } from '../../services/apiClient';
+import { useAuth } from '../../context/AuthContext';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
+import { Select } from '../../components/ui/Select';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { Modal } from '../../components/ui/Modal';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+
+interface SafeUserRecord {
+  _id: string;
+  id?: string;
+  displayName: string;
+  email: string;
+  role: 'super_admin' | 'public_user';
+  status: 'active' | 'suspended';
+  tokenVersion?: number;
+  sessionsRevokedAt?: string;
+  lastLoginAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface UserStats {
+  total: number;
+  active: number;
+  suspended: number;
+  admins: number;
+}
+
+interface UserListResponse {
+  success: boolean;
+  data: {
+    users: SafeUserRecord[];
+    pagination: {
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    };
+    stats: UserStats;
+  };
+}
+
+interface UserDetailResponse {
+  success: boolean;
+  data: {
+    user: SafeUserRecord;
+    recentActivity: Array<{
+      _id: string;
+      action: string;
+      entityType: string;
+      changesSummary: string;
+      timestamp: string;
+      ipAddress?: string;
+    }>;
+  };
+}
 
 export const UserManagementPage: React.FC = () => {
-  const { users, toggleUserStatus } = useDemoData();
-  const [searchTerm, setSearchTerm] = useState('');
+  const { currentUser } = useAuth();
 
-  const filteredUsers = users.filter(
-    (u) =>
-      u.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const [users, setUsers] = useState<SafeUserRecord[]>([]);
+  const [stats, setStats] = useState<UserStats>({ total: 0, active: 0, suspended: 0, admins: 0 });
+  const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 10, totalPages: 1 });
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Filters and search
+  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [roleFilter, setRoleFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<string>('createdAt');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+
+  // Modals state
+  const [selectedUserDetail, setSelectedUserDetail] = useState<UserDetailResponse['data'] | null>(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState<boolean>(false);
+  const [isDetailLoading, setIsDetailLoading] = useState<boolean>(false);
+
+  const [statusModal, setStatusModal] = useState<{
+    isOpen: boolean;
+    user: SafeUserRecord | null;
+    nextStatus: 'active' | 'suspended';
+    reason: string;
+    isLoading: boolean;
+  }>({
+    isOpen: false,
+    user: null,
+    nextStatus: 'suspended',
+    reason: '',
+    isLoading: false,
+  });
+
+  const [revokeModal, setRevokeModal] = useState<{
+    isOpen: boolean;
+    user: SafeUserRecord | null;
+    isLoading: boolean;
+  }>({
+    isOpen: false,
+    user: null,
+    isLoading: false,
+  });
+
+  const [notification, setNotification] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  const fetchUsers = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const queryParams = new URLSearchParams({
+        page: pagination.page.toString(),
+        limit: pagination.limit.toString(),
+        status: statusFilter,
+        role: roleFilter,
+        sortBy,
+        sortOrder,
+      });
+
+      if (searchTerm.trim()) {
+        queryParams.set('search', searchTerm.trim());
+      }
+
+      const res = await apiClient.get<UserListResponse>(`/admin/users?${queryParams.toString()}`);
+      if (res.success && res.data) {
+        setUsers(res.data.users);
+        setPagination(res.data.pagination);
+        setStats(res.data.stats);
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Failed to fetch registered users. Please check backend connection.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [pagination.page, pagination.limit, statusFilter, roleFilter, sortBy, sortOrder, searchTerm]);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
+
+  const handleOpenStatusModal = (user: SafeUserRecord, nextStatus: 'active' | 'suspended') => {
+    setStatusModal({
+      isOpen: true,
+      user,
+      nextStatus,
+      reason: '',
+      isLoading: false,
+    });
+  };
+
+  const handleConfirmStatusChange = async () => {
+    if (!statusModal.user) return;
+    const userId = statusModal.user._id || statusModal.user.id!;
+
+    setStatusModal((prev) => ({ ...prev, isLoading: true }));
+    try {
+      const res = await apiClient.patch<{ success: boolean; message: string }>(
+        `/admin/users/${userId}/status`,
+        {
+          status: statusModal.nextStatus,
+          reason: statusModal.reason.trim() || undefined,
+        }
+      );
+
+      setNotification({
+        type: 'success',
+        message: res.message || `Account successfully set to ${statusModal.nextStatus}.`,
+      });
+
+      setStatusModal({ isOpen: false, user: null, nextStatus: 'suspended', reason: '', isLoading: false });
+      await fetchUsers();
+    } catch (err: any) {
+      setNotification({
+        type: 'error',
+        message: err?.message || 'Failed to update account status.',
+      });
+      setStatusModal((prev) => ({ ...prev, isLoading: false }));
+    }
+  };
+
+  const handleOpenRevokeModal = (user: SafeUserRecord) => {
+    setRevokeModal({
+      isOpen: true,
+      user,
+      isLoading: false,
+    });
+  };
+
+  const handleConfirmRevokeSessions = async () => {
+    if (!revokeModal.user) return;
+    const userId = revokeModal.user._id || revokeModal.user.id!;
+
+    setRevokeModal((prev) => ({ ...prev, isLoading: true }));
+    try {
+      const res = await apiClient.post<{ success: boolean; message: string }>(
+        `/admin/users/${userId}/revoke-sessions`
+      );
+
+      setNotification({
+        type: 'success',
+        message: res.message || 'All active sessions for this account have been terminated.',
+      });
+
+      setRevokeModal({ isOpen: false, user: null, isLoading: false });
+      await fetchUsers();
+    } catch (err: any) {
+      setNotification({
+        type: 'error',
+        message: err?.message || 'Failed to revoke user sessions.',
+      });
+      setRevokeModal((prev) => ({ ...prev, isLoading: false }));
+    }
+  };
+
+  const handleViewDetails = async (user: SafeUserRecord) => {
+    const userId = user._id || user.id!;
+    setIsDetailLoading(true);
+    setIsDetailModalOpen(true);
+    setSelectedUserDetail(null);
+
+    try {
+      const res = await apiClient.get<UserDetailResponse>(`/admin/users/${userId}`);
+      if (res.success && res.data) {
+        setSelectedUserDetail(res.data);
+      }
+    } catch (err: any) {
+      setNotification({
+        type: 'error',
+        message: err?.message || 'Failed to load user profile details.',
+      });
+      setIsDetailModalOpen(false);
+    } finally {
+      setIsDetailLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-8">
       <PageHeader
         title="User Administration & Roles"
-        description="Inspect registered students, enforce role-based access control, and manage account statuses"
+        description="Inspect registered students, enforce role-based access control, manage account statuses, and revoke active sessions"
       />
 
-      {/* Role Security Notice */}
-      <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex items-start gap-3 text-xs text-slate-300">
+      {/* Notifications Banner */}
+      {notification && (
+        <div
+          className={`p-4 rounded-xl border flex items-center justify-between text-xs transition-all ${
+            notification.type === 'success'
+              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+              : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {notification.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+            )}
+            <span>{notification.message}</span>
+          </div>
+          <button
+            onClick={() => setNotification(null)}
+            className="text-slate-400 hover:text-slate-200 font-bold ml-4"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Metric Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="p-5 rounded-2xl border border-slate-800/80 bg-slate-900/90 shadow-lg shadow-black/20 backdrop-blur-sm">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Registered</span>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-indigo-500/10 border border-indigo-500/20">
+              <Users className="w-5 h-5 text-indigo-400" />
+            </div>
+          </div>
+          <div className="text-2xl font-bold font-mono text-slate-100">{stats.total}</div>
+          <p className="text-[11px] text-slate-500 mt-1">All registered accounts</p>
+        </div>
+
+        <div className="p-5 rounded-2xl border border-slate-800/80 bg-slate-900/90 shadow-lg shadow-black/20 backdrop-blur-sm">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Accounts</span>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-emerald-500/10 border border-emerald-500/20">
+              <UserCheck className="w-5 h-5 text-emerald-400" />
+            </div>
+          </div>
+          <div className="text-2xl font-bold font-mono text-slate-100">{stats.active}</div>
+          <p className="text-[11px] text-emerald-400/80 mt-1">Authorized to access platform</p>
+        </div>
+
+        <div className="p-5 rounded-2xl border border-slate-800/80 bg-slate-900/90 shadow-lg shadow-black/20 backdrop-blur-sm">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Suspended Accounts</span>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-rose-500/10 border border-rose-500/20">
+              <UserX className="w-5 h-5 text-rose-400" />
+            </div>
+          </div>
+          <div className="text-2xl font-bold font-mono text-slate-100">{stats.suspended}</div>
+          <p className="text-[11px] text-rose-400/80 mt-1">Locked from protected features</p>
+        </div>
+
+        <div className="p-5 rounded-2xl border border-slate-800/80 bg-slate-900/90 shadow-lg shadow-black/20 backdrop-blur-sm">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Super Administrators</span>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-amber-500/10 border border-amber-500/20">
+              <Shield className="w-5 h-5 text-amber-400" />
+            </div>
+          </div>
+          <div className="text-2xl font-bold font-mono text-slate-100">{stats.admins}</div>
+          <p className="text-[11px] text-slate-500 mt-1">Seeded governance staff</p>
+        </div>
+      </div>
+
+      {/* RBAC Security Disclaimer */}
+      <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex items-start gap-3 text-xs text-slate-300 shadow-sm">
         <ShieldAlert className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />
         <div className="space-y-1">
-          <strong className="text-slate-100 block">RBAC Enforcement Standard:</strong>
+          <strong className="text-slate-100 block">RBAC & Data Preservation Standard:</strong>
           <p className="text-slate-400 text-[11px] leading-relaxed">
-            Registered students hold the <code>public_user</code> role and are strictly prohibited from mutating financial records or accessing administrative routes. The <code>super_admin</code> account cannot be self-registered and is seeded exclusively via secure CLI.
+            Registered students hold the immutable <code>public_user</code> role and are strictly prohibited from mutating financial records or accessing administrative routes. Suspending an account terminates its active sessions immediately while preserving historical financial records, meal attendance, and published reports.
           </p>
         </div>
       </div>
 
       {/* Filter and Table Container */}
-      <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="max-w-xs w-full">
+      <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5">
+        {/* Controls Bar */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-center">
+          <div className="lg:col-span-2">
             <Input
-              placeholder="Filter by name or email..."
+              placeholder="Search by name or email..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              leftAddon={<Search className="w-4 h-4" />}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setPagination((p) => ({ ...p, page: 1 }));
+              }}
+              leftAddon={<Search className="w-4 h-4 text-slate-400" />}
             />
           </div>
-          <span className="text-xs text-slate-400 font-mono">
-            {filteredUsers.length} accounts registered
-          </span>
+
+          <Select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPagination((p) => ({ ...p, page: 1 }));
+            }}
+            options={[
+              { value: 'all', label: 'Status: All Accounts' },
+              { value: 'active', label: 'Status: Active Only' },
+              { value: 'suspended', label: 'Status: Suspended Only' },
+            ]}
+          />
+
+          <Select
+            value={roleFilter}
+            onChange={(e) => {
+              setRoleFilter(e.target.value);
+              setPagination((p) => ({ ...p, page: 1 }));
+            }}
+            options={[
+              { value: 'all', label: 'Role: All Roles' },
+              { value: 'public_user', label: 'Role: Public Students' },
+              { value: 'super_admin', label: 'Role: Super Admins' },
+            ]}
+          />
+
+          <div className="flex items-center gap-2 justify-end">
+            <Select
+              value={`${sortBy}:${sortOrder}`}
+              onChange={(e) => {
+                const [sb, so] = e.target.value.split(':');
+                setSortBy(sb);
+                setSortOrder(so as 'asc' | 'desc');
+              }}
+              options={[
+                { value: 'createdAt:desc', label: 'Registered: Newest' },
+                { value: 'createdAt:asc', label: 'Registered: Oldest' },
+                { value: 'displayName:asc', label: 'Name: A-Z' },
+                { value: 'displayName:desc', label: 'Name: Z-A' },
+                { value: 'lastLoginAt:desc', label: 'Last Login: Recent' },
+              ]}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={fetchUsers}
+              disabled={isLoading}
+              title="Refresh users"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Error State */}
+        {error && (
+          <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+            <Button variant="outline" size="sm" onClick={fetchUsers}>
+              Retry
+            </Button>
+          </div>
+        )}
+
+        {/* Users Table */}
+        <div className="overflow-x-auto rounded-xl border border-slate-800">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-slate-800 bg-slate-950/40 text-slate-400 uppercase tracking-wider text-[11px]">
+              <tr className="border-b border-slate-800 bg-slate-950/60 text-slate-400 uppercase tracking-wider text-[11px]">
                 <th className="py-3 px-4 font-semibold">User</th>
                 <th className="py-3 px-4 font-semibold">Email</th>
                 <th className="py-3 px-4 font-semibold">Role</th>
                 <th className="py-3 px-4 font-semibold">Status</th>
+                <th className="py-3 px-4 font-semibold">Registered</th>
                 <th className="py-3 px-4 font-semibold">Last Login</th>
                 <th className="py-3 px-4 font-semibold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
-              {filteredUsers.map((user) => (
-                <tr key={user.id} className="hover:bg-slate-800/30 transition">
-                  <td className="py-3.5 px-4 font-bold text-slate-100">
-                    {user.fullName}
-                  </td>
-                  <td className="py-3.5 px-4 text-slate-400 font-mono">
-                    {user.email}
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                        user.role === 'super_admin'
-                          ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
-                          : 'bg-slate-800 text-slate-400 border border-slate-700/60'
-                      }`}
-                    >
-                      {user.role.replace('_', ' ')}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <StatusBadge
-                      status={user.status}
-                      variant={user.status === 'active' ? 'active' : 'suspended'}
-                    />
-                  </td>
-                  <td className="py-3.5 px-4 text-slate-400 font-mono text-[11px]">
-                    {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : 'Never'}
-                  </td>
-                  <td className="py-3.5 px-4 text-right">
-                    {user.role !== 'super_admin' ? (
-                      <Button
-                        variant={user.status === 'active' ? 'outline' : 'secondary'}
-                        size="sm"
-                        onClick={() => toggleUserStatus(user.id)}
-                      >
-                        {user.status === 'active' ? 'Suspend' : 'Activate'}
-                      </Button>
-                    ) : (
-                      <span className="text-[10px] text-slate-500 italic">Protected</span>
-                    )}
+            <tbody className="divide-y divide-slate-800/60 font-mono">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={7} className="py-12 text-center text-slate-400 font-sans">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <RefreshCw className="w-6 h-6 animate-spin text-indigo-400" />
+                      <span>Loading accounts from backend database...</span>
+                    </div>
                   </td>
                 </tr>
-              ))}
+              ) : users.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-12 text-center text-slate-400 font-sans">
+                    <p className="text-sm font-medium text-slate-300">No matching user accounts found</p>
+                    <p className="text-xs text-slate-500 mt-1">Try refining your search terms or filters</p>
+                  </td>
+                </tr>
+              ) : (
+                users.map((user) => {
+                  const isCurrentAdmin =
+                    currentUser && (currentUser.id === user._id || currentUser.id === user.id);
+                  const isSuperAdmin = user.role === 'super_admin';
+
+                  return (
+                    <tr key={user._id || user.id} className="hover:bg-slate-800/30 transition text-xs font-sans">
+                      <td className="py-3.5 px-4 font-bold text-slate-100 flex items-center gap-2">
+                        <span>{user.displayName}</span>
+                        {isCurrentAdmin && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                            You
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-300 font-mono text-[11px]">
+                        <span className="inline-flex items-center gap-1.5" title="Confidential admin view only">
+                          <Lock className="w-3 h-3 text-slate-500" />
+                          {user.email}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                            isSuperAdmin
+                              ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                              : 'bg-slate-800 text-slate-400 border border-slate-700/60'
+                          }`}
+                        >
+                          {user.role.replace('_', ' ')}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <StatusBadge
+                          status={user.status}
+                          variant={user.status === 'active' ? 'active' : 'suspended'}
+                        />
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-400 font-mono text-[11px]">
+                        {new Date(user.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-400 font-mono text-[11px]">
+                        {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : 'Never'}
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {/* Inspect Details Button */}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleViewDetails(user)}
+                            title="View Account Details & Audit Trail"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-slate-400 hover:text-slate-200" />
+                          </Button>
+
+                          {/* Revoke Sessions Button */}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleOpenRevokeModal(user)}
+                            title="Invalidate Active Sessions"
+                          >
+                            <KeyRound className="w-3.5 h-3.5 text-amber-400 hover:text-amber-300" />
+                          </Button>
+
+                          {/* Suspend / Activate Button */}
+                          {isCurrentAdmin ? (
+                            <span className="text-[10px] text-slate-500 italic px-2">Protected</span>
+                          ) : (
+                            <Button
+                              variant={user.status === 'active' ? 'outline' : 'secondary'}
+                              size="sm"
+                              onClick={() =>
+                                handleOpenStatusModal(
+                                  user,
+                                  user.status === 'active' ? 'suspended' : 'active'
+                                )
+                              }
+                            >
+                              {user.status === 'active' ? 'Suspend' : 'Activate'}
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
+
+        {/* Server-Side Pagination Bar */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-800 text-xs text-slate-400">
+          <div>
+            Showing{' '}
+            <span className="font-semibold text-slate-200">
+              {users.length > 0 ? (pagination.page - 1) * pagination.limit + 1 : 0}
+            </span>{' '}
+            to{' '}
+            <span className="font-semibold text-slate-200">
+              {Math.min(pagination.page * pagination.limit, pagination.total)}
+            </span>{' '}
+            of <span className="font-semibold text-slate-200">{pagination.total}</span> accounts
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={pagination.page <= 1 || isLoading}
+              onClick={() => setPagination((p) => ({ ...p, page: p.page - 1 }))}
+            >
+              <ChevronLeft className="w-3.5 h-3.5 mr-1" />
+              Previous
+            </Button>
+            <span className="px-3 py-1 font-mono text-[11px] bg-slate-950 rounded border border-slate-800 text-slate-300">
+              Page {pagination.page} / {pagination.totalPages}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={pagination.page >= pagination.totalPages || isLoading}
+              onClick={() => setPagination((p) => ({ ...p, page: p.page + 1 }))}
+            >
+              Next
+              <ChevronRight className="w-3.5 h-3.5 ml-1" />
+            </Button>
+          </div>
+        </div>
       </div>
+
+      {/* Account Details & Audit History Modal */}
+      <Modal
+        isOpen={isDetailModalOpen}
+        onClose={() => setIsDetailModalOpen(false)}
+        title="User Account Details & Governance History"
+        maxWidth="lg"
+      >
+        {isDetailLoading || !selectedUserDetail ? (
+          <div className="py-12 text-center text-slate-400">
+            <RefreshCw className="w-6 h-6 animate-spin text-indigo-400 mx-auto mb-2" />
+            <span>Loading user details...</span>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {/* Identity Grid */}
+            <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-xs">
+              <div>
+                <span className="text-slate-500 block text-[11px]">Display Name</span>
+                <span className="font-semibold text-slate-100 text-sm">
+                  {selectedUserDetail.user.displayName}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[11px]">Email Address</span>
+                <span className="font-mono text-slate-200 text-xs">
+                  {selectedUserDetail.user.email}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[11px]">Role</span>
+                <span className="uppercase font-bold text-indigo-400">
+                  {selectedUserDetail.user.role.replace('_', ' ')}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[11px]">Account Status</span>
+                <StatusBadge
+                  status={selectedUserDetail.user.status}
+                  variant={selectedUserDetail.user.status === 'active' ? 'active' : 'suspended'}
+                />
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[11px]">Registration Date</span>
+                <span className="font-mono text-slate-300">
+                  {new Date(selectedUserDetail.user.createdAt).toLocaleString()}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[11px]">Last Authenticated</span>
+                <span className="font-mono text-slate-300">
+                  {selectedUserDetail.user.lastLoginAt
+                    ? new Date(selectedUserDetail.user.lastLoginAt).toLocaleString()
+                    : 'Never'}
+                </span>
+              </div>
+            </div>
+
+            {/* Recent Audit Timeline */}
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+                <Clock className="w-3.5 h-3.5 text-indigo-400" />
+                Recent Audit Trail for Account
+              </h4>
+
+              {selectedUserDetail.recentActivity.length === 0 ? (
+                <div className="p-4 rounded-xl bg-slate-950/40 border border-slate-800 text-center text-xs text-slate-500">
+                  No administrative actions logged for this account yet.
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {selectedUserDetail.recentActivity.map((act) => (
+                    <div
+                      key={act._id}
+                      className="p-3 rounded-lg bg-slate-950/40 border border-slate-800 text-xs flex items-start justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                            {act.action}
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            {act.changesSummary}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="text-[10px] text-slate-500 font-mono shrink-0">
+                        {new Date(act.timestamp).toLocaleDateString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end pt-3 border-t border-slate-800">
+              <Button variant="outline" size="sm" onClick={() => setIsDetailModalOpen(false)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Status Change Confirmation Dialog */}
+      <Modal
+        isOpen={statusModal.isOpen}
+        onClose={() => setStatusModal((prev) => ({ ...prev, isOpen: false }))}
+        title={statusModal.nextStatus === 'suspended' ? 'Suspend Account' : 'Reactivate Account'}
+        maxWidth="sm"
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-3">
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                statusModal.nextStatus === 'suspended'
+                  ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                  : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+              }`}
+            >
+              {statusModal.nextStatus === 'suspended' ? (
+                <UserX className="w-5 h-5" />
+              ) : (
+                <UserCheck className="w-5 h-5" />
+              )}
+            </div>
+            <div className="space-y-1 pt-0.5">
+              <p className="text-sm font-semibold text-slate-200">
+                {statusModal.nextStatus === 'suspended'
+                  ? `Are you sure you want to suspend ${statusModal.user?.displayName}?`
+                  : `Reactivate ${statusModal.user?.displayName}?`}
+              </p>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                {statusModal.nextStatus === 'suspended'
+                  ? 'Suspension will invalidate all active sessions immediately. The user will be unable to log in until reactivated by an administrator. Historical expenses, fees, and reports are preserved intact.'
+                  : 'Reactivation will restore account login privileges. The user will be able to access published financial reports again.'}
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <label className="text-[11px] font-semibold text-slate-400 block mb-1">
+              Administrative Reason (Optional)
+            </label>
+            <Input
+              placeholder="e.g. Conduct policy violation / End of semester"
+              value={statusModal.reason}
+              onChange={(e) => setStatusModal((prev) => ({ ...prev, reason: e.target.value }))}
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={statusModal.isLoading}
+              onClick={() => setStatusModal((prev) => ({ ...prev, isOpen: false }))}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant={statusModal.nextStatus === 'suspended' ? 'danger' : 'primary'}
+              size="sm"
+              isLoading={statusModal.isLoading}
+              onClick={handleConfirmStatusChange}
+            >
+              {statusModal.nextStatus === 'suspended' ? 'Confirm Suspension' : 'Confirm Activation'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Revoke Sessions Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={revokeModal.isOpen}
+        onClose={() => setRevokeModal((prev) => ({ ...prev, isOpen: false }))}
+        onConfirm={handleConfirmRevokeSessions}
+        title="Revoke Active Sessions"
+        message={`Are you sure you want to terminate all active login sessions for ${revokeModal.user?.displayName} (${revokeModal.user?.email})? Any open browser tabs or mobile devices will be logged out immediately.`}
+        confirmLabel="Revoke Sessions"
+        variant="danger"
+        isLoading={revokeModal.isLoading}
+      />
     </div>
   );
 };

@@ -819,3 +819,136 @@ All authentication endpoints are mounted consistently under `/api/auth` and `/ap
 #### `GET /api/admin/reports/:billingPeriod/history`
 - **Description**: Returns chronological audit events for this specific billing report.
 - **Permission**: Super Admin (`requireSuperAdmin`)
+
+---
+
+### 3.11 Super Admin User Management & Session Revocation (`/api/admin/users`)
+
+#### `GET /api/admin/users`
+- **Description**: Paginated list of registered student and admin accounts with server-side search, filtering, and sorting.
+- **Permission**: Super Admin (`requireAuthenticatedUser`, `requireSuperAdmin`)
+- **Query Parameters**:
+  - `page` (default: 1, min: 1)
+  - `limit` (default: 10, min: 1, max: 100)
+  - `search` (optional string, matches `displayName` or `email`)
+  - `status` (`'all' | 'active' | 'suspended'`, default: `'all'`)
+  - `role` (`'all' | 'super_admin' | 'public_user'`, default: `'all'`)
+  - `sortBy` (`'createdAt' | 'displayName' | 'email' | 'lastLoginAt' | 'status' | 'role'`, default: `'createdAt'`)
+  - `sortOrder` (`'asc' | 'desc'`, default: `'desc'`)
+- **Response (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": {
+      "users": [
+        {
+          "_id": "6ad4dcefff7fcb7d1dcb896c",
+          "displayName": "Aarav Sharma",
+          "email": "aarav.sharma@college.edu",
+          "role": "public_user",
+          "status": "active",
+          "tokenVersion": 0,
+          "createdAt": "2026-10-18T12:00:00.000Z",
+          "updatedAt": "2026-10-18T12:00:00.000Z"
+        }
+      ],
+      "pagination": { "total": 1, "page": 1, "limit": 10, "totalPages": 1 },
+      "stats": { "total": 1, "active": 1, "suspended": 0, "admins": 1 }
+    }
+  }
+  ```
+
+#### `GET /api/admin/users/:userId`
+- **Description**: Retrieves single user details and their recent audit history.
+- **Permission**: Super Admin (`requireAuthenticatedUser`, `requireSuperAdmin`)
+- **Response (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": {
+      "user": { ... },
+      "recentActivity": [ ... ]
+    }
+  }
+  ```
+
+#### `PATCH /api/admin/users/:userId/status`
+- **Description**: Suspends or reactivates an account.
+- **Permission**: Super Admin (`requireAuthenticatedUser`, `requireSuperAdmin`, `csrfOriginProtection`)
+- **Body**:
+  ```json
+  {
+    "status": "suspended",
+    "reason": "Policy violation"
+  }
+  ```
+- **Security Protections**:
+  - Prohibits administrative self-suspension (returns `400 Bad Request`).
+  - Prohibits suspending the last active Super Admin account (returns `400 Bad Request`).
+  - Suspending an account automatically terminates its active sessions by incrementing `tokenVersion`.
+  - Logs `UPDATE` audit event to `AuditLog`.
+- **Response (200 OK)**: Returns updated safe user object.
+
+#### `POST /api/admin/users/:userId/revoke-sessions`
+- **Description**: Immediately invalidates all active JWT sessions across devices by incrementing `tokenVersion` and updating `sessionsRevokedAt`.
+- **Permission**: Super Admin (`requireAuthenticatedUser`, `requireSuperAdmin`, `csrfOriginProtection`)
+- **Response (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "message": "All active sessions for user aarav.sharma@college.edu have been revoked.",
+    "sessionsRevokedAt": "2026-10-18T14:50:00.000Z"
+  }
+  ```
+
+---
+
+### 3.12 Super Admin Audit Log Viewer (`/api/admin/audit-logs`)
+
+#### `GET /api/admin/audit-logs`
+- **Description**: Paginated, filterable timeline of all administrative operations, rate changes, mess toggles, and report publications.
+- **Permission**: Super Admin (`requireAuthenticatedUser`, `requireSuperAdmin`)
+- **Query Parameters**:
+  - `page` (default: 1)
+  - `limit` (default: 20)
+  - `search` (optional string, matches changesSummary, performerEmail, entityId, ipAddress)
+  - `action` (`'all' | 'CREATE' | 'UPDATE' | 'DELETE' | 'PUBLISH' | 'UNPUBLISH' | 'LOGIN' | 'SETTINGS_CHANGE'`)
+  - `entityType` (`'all' | 'hostel_fee' | 'mess_log' | 'outside_expense' | 'budget' | 'billing_period' | 'published_report' | 'user' | 'setting' | 'system'`)
+  - `startDate` (ISO 8601 date string)
+  - `endDate` (ISO 8601 date string, verified `startDate <= endDate`)
+  - `sortBy` (`'timestamp'`)
+  - `sortOrder` (`'asc' | 'desc'`)
+- **Response (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": {
+      "logs": [
+        {
+          "_id": "6ad4de09bf42fdce7b1b7836",
+          "action": "UPDATE",
+          "entityType": "user",
+          "entityId": "6ad4dcefff7fcb7d1dcb896c",
+          "performedBy": "6ad4de09bf42fdce7b1b7830",
+          "performerEmail": "admin@college.edu",
+          "changesSummary": "User priya.verma@college.edu status changed from 'active' to 'suspended'.",
+          "details": { ... },
+          "ipAddress": "127.0.0.1",
+          "timestamp": "2026-10-18T14:50:00.000Z"
+        }
+      ],
+      "pagination": { "total": 1, "page": 1, "limit": 20, "totalPages": 1 },
+      "stats": { "totalEvents": 1, "createEvents": 0, "updateEvents": 1, "deleteEvents": 0, "loginEvents": 0 }
+    }
+  }
+  ```
+
+#### `GET /api/admin/audit-logs/stats`
+- **Description**: Returns summary event counts grouped by action and entity type.
+- **Permission**: Super Admin (`requireAuthenticatedUser`, `requireSuperAdmin`)
+
+#### `GET /api/admin/audit-logs/:logId`
+- **Description**: Returns detailed payload of a single audit event.
+- **Permission**: Super Admin (`requireAuthenticatedUser`, `requireSuperAdmin`)
+- **Immutability Standard**: No `PUT`, `PATCH`, or `DELETE` endpoints exist for audit logs. Records are strictly append-only.
+

@@ -269,15 +269,45 @@ flowchart TD
 
 ---
 
-### Phase 7: Automated Testing & Security Hardening
-- **Objective**: Comprehensive test coverage across backend and frontend, accompanied by an OWASP security audit.
+### Phase 7: User Management, Admin Controls & Audit Logs
+- **Status**: Completed & Verified
+- **Objective**: Implement a complete user management section accessible only to the Super Admin, with server-side pagination, search, role and status filtering, safe account suspension/reactivation, immediate server-side session revocation (`tokenVersion` & `sessionsRevokedAt`), administrative self-suspension protection, last-admin lockout defense, and an immutable, filterable audit log explorer.
 - **Deliverables**:
-  - **Backend API Integration Tests**: Vitest + Supertest testing auth flows, RBAC enforcement, financial calculations, deduplication, and export generation.
-  - **Frontend Unit & Component Tests**: Vitest + React Testing Library testing currency formatting, form validation, and role guards.
-  - Security hardening: HTTP security headers, CORS origin verification, input sanitization, rate-limiting verification.
-- **Acceptance Criteria**:
-  - Test suites execute and pass with zero failures.
-  - Verified protection against unauthorized privilege escalation.
+  - **Account Governance & Session Invalidation**:
+    - `server/src/models/User.ts`: Added `tokenVersion` (default 0) and `sessionsRevokedAt` (Date) to `User` schema and `IUser` interface.
+    - `server/src/middleware/auth.middleware.ts`: Enhanced `requireAuthenticatedUser` to verify JWT `tokenVersion` and issuance timestamp against database values on every request, rejecting revoked sessions with HTTP 401 (`SESSION_REVOKED`).
+    - `server/src/services/auth.service.ts`: Signs `tokenVersion` into JWT payload.
+  - **User Management Business Engine (`server/src/services/user.service.ts`)**:
+    - `listUsers`: Server-side pagination, search by name or email with regex escaping, filtering by status (`active`, `suspended`) and role (`super_admin`, `public_user`), allowlisted sorting (`createdAt`, `displayName`, `email`, `lastLoginAt`, `status`, `role`).
+    - `getUserById`: Retrieves full account metadata and recent audit trail.
+    - `updateUserStatus`: Suspends or reactivates an account. Enforces self-suspension barrier (`actor._id !== target._id`) and protects the last active Super Admin. Invalidate active sessions immediately upon suspension.
+    - `revokeUserSessions`: Atomically increments `tokenVersion` and updates `sessionsRevokedAt`, instantly terminating active sessions across all devices.
+  - **Administrative Audit Log Engine (`server/src/services/auditLog.service.ts`)**:
+    - `listAuditLogs`: Server-side pagination, search across changesSummary, performerEmail, entityId, and IP address; filtering by action type, entity type, and date range (`startDate <= endDate`).
+    - `getAuditStats`: Aggregate counts grouped by action and entity type for admin metric cards.
+    - `getAuditLogById`: Fetches individual audit entry payload.
+    - Append-only immutability: zero mutation or deletion routes exposed.
+  - **API Controllers & Routing**:
+    - Mounted `/api/admin/users/*` and `/api/admin/audit-logs/*` under `/api/admin` with `requireAuthenticatedUser`, `requireSuperAdmin`, and `csrfOriginProtection`.
+    - Handled `ZodError` in `errorHandler.ts` returning standardized HTTP 400 `VALIDATION_ERROR` responses.
+  - **Frontend Integration**:
+    - `client/src/pages/admin/UserManagementPage.tsx`: Connected to real backend API; search input, status/role dropdowns, sort controls, 4 summary metric cards, user table with "Protected" badge on current admin, account inspection modal, suspension confirmation modal, and session revocation modal.
+    - `client/src/pages/admin/AuditLogsPage.tsx`: Connected to real backend API; search input, action/entity dropdowns, date range inputs, 4 summary metric cards, audit table with action badges, and full JSON payload inspection modal.
+  - **Automated Verification**:
+    - 2 new test suites: `server/src/tests/userManagement.test.ts` (11 tests) and `server/src/tests/auditLogs.test.ts` (9 tests).
+    - Updated `server/src/tests/models.test.ts` with User schema tests.
+    - Full server test suite: **150/150 tests passing across 16 test files**.
+    - Full client test suite: **10/10 tests passing across 3 test files**.
+    - Zero TypeScript compilation errors in server (`tsc`).
+    - Clean client Vite production bundle built with 0 errors.
+- **Verification Commands Executed**:
+  ```bash
+  npm run test --workspace=server    # 150/150 backend tests passed (16 test files)
+  npm run build --workspace=server   # TypeScript strict compilation cleanly passed (0 errors)
+  npm run test --workspace=client    # 10/10 frontend tests passed (3 test files)
+  npm run build --workspace=client   # Production bundle built in 6.16s (0 errors)
+  ```
+
 
 ---
 

@@ -136,11 +136,13 @@ Stores user identities. Super Admins are seeded or promoted internally; public r
 ```typescript
 interface IUser {
   _id: mongoose.Types.ObjectId;
+  displayName: string;
   email: string; // Unique, lowercase, indexed
   passwordHash: string; // Argon2id hash string
-  fullName: string;
   role: 'super_admin' | 'public_user'; // Enforces RBAC
   status: 'active' | 'suspended';
+  tokenVersion: number; // Incremented on session revocation
+  sessionsRevokedAt?: Date; // Invalidation threshold timestamp
   lastLoginAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -503,5 +505,21 @@ The dedicated analytics service (`server/src/services/analytics.service.ts`) exe
      - `PUBLISH`: Public visibility activation (`isPublished: true`, `publishedAt`, `publishedBy`).
      - `UNPUBLISH`: Public visibility revocation (`isPublished: false`).
      - `UPDATE`: Administrative recalculation and republication.
+
+### Rule 7: Account Governance, Session Revocation & Financial Data Retention
+1. **Financial Preservation Invariant**:
+   - Suspending, deactivating, or modifying user accounts **must never alter, cascade-delete, or recalculate** historical transactions, meal records, hostel fee ledgers, or published reports.
+   - All financial documents maintain permanent references to historical creator IDs and remain fully intact for institutional auditability.
+2. **Immediate Server-Side Session Revocation**:
+   - Revoking a user's session (`POST /api/admin/users/:userId/revoke-sessions`) or suspending their account atomically increments `tokenVersion` and updates `sessionsRevokedAt`.
+   - The authentication middleware (`requireAuthenticatedUser`) queries MongoDB on every authenticated request and verifies that the JWT's `tokenVersion` is not stale and its issuance timestamp (`iat`) postdates `sessionsRevokedAt`.
+   - Outdated tokens are immediately rejected with HTTP 401 (`SESSION_REVOKED`).
+3. **Governance Lockout Safeguards**:
+   - Super Admins are prohibited from self-suspending their own accounts (`400 Bad Request`).
+   - The backend validates that at least one active Super Admin remains before allowing any administrative status update (`400 Bad Request`).
+4. **Audit Log Append-Only Guarantee**:
+   - The `auditLogs` collection is strictly append-only. No deletion or mutation endpoints exist.
+   - Logs capture `performedBy`, `action`, `entityType`, `entityId`, `changesSummary`, `details`, `ipAddress`, `userAgent`, and `timestamp`.
+
 
 

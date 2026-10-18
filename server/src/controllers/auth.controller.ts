@@ -50,6 +50,7 @@ export const signup = async (
       userId: user._id.toString(),
       email: user.email,
       role: user.role,
+      tokenVersion: user.tokenVersion || 0,
     });
     setAuthCookie(res, token);
 
@@ -133,6 +134,7 @@ export const login = async (
       userId: user._id.toString(),
       email: user.email,
       role: user.role,
+      tokenVersion: user.tokenVersion || 0,
     });
     setAuthCookie(res, token);
 
@@ -217,6 +219,7 @@ export const adminLogin = async (
       userId: user._id.toString(),
       email: user.email,
       role: user.role,
+      tokenVersion: user.tokenVersion || 0,
     });
     setAuthCookie(res, token);
 

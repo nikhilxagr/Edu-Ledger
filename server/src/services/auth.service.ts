@@ -32,6 +32,7 @@ export const generateAuthToken = (payload: AuthTokenPayload): string => {
       userId: payload.userId,
       email: payload.email,
       role: payload.role,
+      tokenVersion: payload.tokenVersion ?? 0,
     },
     env.JWT_SECRET,
     {

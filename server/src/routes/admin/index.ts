@@ -9,6 +9,8 @@ import { adminOutsideExpenseRoutes } from './outsideExpense.routes.js';
 import { adminBudgetRoutes } from './budget.routes.js';
 import { adminAnalyticsRoutes } from './analytics.routes.js';
 import { adminReportRoutes } from './report.routes.js';
+import { adminUserRoutes } from './user.routes.js';
+import { adminAuditLogRoutes } from './auditLog.routes.js';
 
 const router = Router();
 
@@ -23,6 +25,8 @@ router.use('/outside-expenses', adminOutsideExpenseRoutes);
 router.use('/budgets', adminBudgetRoutes);
 router.use('/analytics', adminAnalyticsRoutes);
 router.use('/reports', adminReportRoutes);
+router.use('/users', adminUserRoutes);
+router.use('/audit-logs', adminAuditLogRoutes);
 
 export const adminRoutes = router;
 

@@ -99,9 +99,9 @@ npm install
 
 ### 2. Run Automated Test Suites
 ```bash
-# Run all tests across frontend and backend workspaces (139 tests passing)
+# Run all tests across frontend and backend workspaces (160 tests passing)
 npm run test --workspace=client    # 10/10 frontend tests passing (3 test files)
-npm run test --workspace=server    # 129/129 backend tests passing (14 test files)
+npm run test --workspace=server    # 150/150 backend tests passing (16 test files)
 ```
 
 ### 3. Build Workspaces
@@ -168,6 +168,22 @@ The backend exposes standardized monitoring endpoints:
 - `GET /api/admin/reports/:billingPeriod/pdf`: Administrative preview of PDF statement (includes DRAFT watermark if unpublished).
 - `GET /api/admin/reports/:billingPeriod/csv`: Administrative CSV download.
 - `GET /api/admin/reports/:billingPeriod/history`: Immutable audit trail of report actions from `AuditLog`.
+
+---
+
+## 👥 User Management, Admin Controls & Audit Logs (Phase 7)
+
+### Super Admin User Operations (`/api/admin/users`)
+- `GET /api/admin/users`: Paginated list of registered accounts with server-side search, status/role filtering, and allowlisted sorting.
+- `GET /api/admin/users/:userId`: Retrieves complete account metadata and recent audit history.
+- `PATCH /api/admin/users/:userId/status`: Suspends or reactivates an account. Features self-suspension protection and prevents suspending the last active Super Admin.
+- `POST /api/admin/users/:userId/revoke-sessions`: Terminates all active sessions for a user by incrementing `tokenVersion` and setting `sessionsRevokedAt`.
+
+### Super Admin Audit Trail (`/api/admin/audit-logs`)
+- `GET /api/admin/audit-logs`: Paginated, filterable audit log viewer supporting search, action filters, entity type filters, and date range verification (`startDate <= endDate`).
+- `GET /api/admin/audit-logs/stats`: Aggregate event distribution metrics by action and entity type.
+- `GET /api/admin/audit-logs/:logId`: Inspects full audit event metadata including actor, changes summary, client IP, and user-agent.
+- **Append-Only Immutability**: No mutation or deletion routes exist for audit logs. Historical audit records cannot be rewritten.
 
 ---
 

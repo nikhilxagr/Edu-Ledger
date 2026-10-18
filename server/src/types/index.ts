@@ -10,6 +10,7 @@ export interface AuthTokenPayload {
   userId: string;
   email: string;
   role: UserRole;
+  tokenVersion?: number;
   iat?: number;
   exp?: number;
 }
@@ -20,6 +21,8 @@ export interface SafeUser {
   email: string;
   role: UserRole;
   status: UserStatus;
+  tokenVersion?: number;
+  sessionsRevokedAt?: Date | string;
   lastLoginAt?: Date | string;
   createdAt?: Date | string;
   updatedAt?: Date | string;

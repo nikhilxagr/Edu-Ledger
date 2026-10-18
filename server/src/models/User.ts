@@ -7,6 +7,8 @@ export interface IUser extends Document {
   passwordHash: string;
   role: UserRole;
   status: UserStatus;
+  tokenVersion: number;
+  sessionsRevokedAt?: Date;
   lastLoginAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -52,6 +54,13 @@ const UserSchema = new Schema<IUser>(
       },
       default: 'active',
       index: true,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+    sessionsRevokedAt: {
+      type: Date,
     },
     lastLoginAt: {
       type: Date,

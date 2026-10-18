@@ -86,6 +86,28 @@ export const requireAuthenticatedUser = async (
       return;
     }
 
+    // Session revocation verification
+    const tokenVersionMismatch =
+      payload.tokenVersion !== undefined &&
+      user.tokenVersion !== undefined &&
+      payload.tokenVersion < user.tokenVersion;
+
+    const sessionRevokedByTimestamp =
+      user.sessionsRevokedAt &&
+      payload.iat &&
+      payload.iat * 1000 < user.sessionsRevokedAt.getTime();
+
+    if (tokenVersionMismatch || sessionRevokedByTimestamp) {
+      res.status(401).json({
+        success: false,
+        error: {
+          code: 'SESSION_REVOKED',
+          message: 'Your session has been invalidated or revoked. Please log in again.',
+        },
+      });
+      return;
+    }
+
     req.user = user;
     next();
   } catch (error) {

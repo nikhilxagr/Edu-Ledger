@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { ZodError } from 'zod';
 import { AppError } from '../utils/errors.js';
 import { logger } from '../utils/logger.js';
 import { env } from '../config/env.js';
@@ -24,7 +25,17 @@ export const errorHandler = (
     message = err.message;
     details = (err as any).details;
   }
-  // 2. Body Parser / SyntaxError (malformed JSON)
+  // 2. Zod Schema Validation Error
+  else if (err instanceof ZodError || err.name === 'ZodError') {
+    statusCode = 400;
+    code = 'VALIDATION_ERROR';
+    message = 'Request validation failed';
+    details = (err.issues || []).map((issue: any) => ({
+      field: issue.path.join('.'),
+      issue: issue.message,
+    }));
+  }
+  // 3. Body Parser / SyntaxError (malformed JSON)
   else if (err instanceof SyntaxError && 'status' in err && (err as any).status === 400) {
     statusCode = 400;
     code = 'MALFORMED_JSON';

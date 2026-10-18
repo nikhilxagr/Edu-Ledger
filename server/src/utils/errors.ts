@@ -33,6 +33,12 @@ export class ValidationError extends AppError {
   }
 }
 
+export class BadRequestError extends AppError {
+  constructor(message: string = 'Bad request', details?: Array<{ field?: string; issue: string }>) {
+    super(message, 400, 'BAD_REQUEST', details);
+  }
+}
+
 export class UnauthorizedError extends AppError {
   constructor(message: string = 'Authentication required') {
     super(message, 401, 'UNAUTHORIZED');
