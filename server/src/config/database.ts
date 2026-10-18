@@ -1,6 +1,16 @@
+import dns from 'node:dns';
 import mongoose from 'mongoose';
 import { env } from './env.js';
 import { logger } from '../utils/logger.js';
+
+// Resolve MongoDB Atlas SRV records reliably across all platforms
+if (env.MONGODB_URI.startsWith('mongodb+srv://')) {
+  try {
+    dns.setServers(['8.8.8.8', '1.1.1.1']);
+  } catch {
+    // Ignore in environments where setting DNS servers is restricted
+  }
+}
 
 let isConnecting = false;
 
@@ -22,6 +32,7 @@ export const connectDatabase = async (uri: string = env.MONGODB_URI): Promise<ty
     });
 
     const conn = await mongoose.connect(uri, {
+      dbName: 'student_spend_tracker',
       autoIndex: env.NODE_ENV !== 'production',
       serverSelectionTimeoutMS: 5000,
     });

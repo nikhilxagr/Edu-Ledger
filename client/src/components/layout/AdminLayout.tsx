@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { MonthSelector } from '../ui/MonthSelector';
-import { PrototypeBanner } from '../ui/PrototypeBanner';
 import { ToastContainer } from '../ui/ToastContainer';
 
 export const AdminLayout: React.FC = () => {
@@ -40,8 +39,6 @@ export const AdminLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
-      <PrototypeBanner />
-
       <div className="flex-1 flex overflow-hidden">
         {/* Desktop Sidebar */}
         <aside aria-label="Admin Sidebar" className="hidden lg:flex lg:flex-col w-64 border-r border-slate-800/80 bg-slate-900/60 backdrop-blur-md shrink-0">

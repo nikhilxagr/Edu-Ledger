@@ -57,11 +57,11 @@ export const UserLoginPage: React.FC = () => {
           </p>
         </div>
 
-        {/* Prototype disclosure banner */}
-        <div className="p-3 rounded-xl bg-indigo-950/40 border border-indigo-800/40 text-xs text-indigo-300 flex items-start gap-2">
+        {/* Student portal info banner */}
+        <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300 flex items-start gap-2.5">
           <Info className="w-4 h-4 shrink-0 text-indigo-400 mt-0.5" />
-          <span>
-            <strong>Prototype Demo Mode:</strong> Any sample email and password (at least 6 characters) will authenticate you as a read-only student.
+          <span className="text-slate-300 text-[11px] leading-relaxed">
+            Enter your student college credentials to access your individual hostel fee statement and mess expense summaries.
           </span>
         </div>
 

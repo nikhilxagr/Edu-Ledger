@@ -17,27 +17,6 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Preset mock accounts for offline/demo verification
-const MOCK_ADMIN_USER: User = {
-  id: 'usr_admin_1',
-  email: 'admin@studenttracker.local',
-  fullName: 'Ramesh Sundaram (Warden)',
-  role: 'super_admin',
-  status: 'active',
-  lastLoginAt: new Date().toISOString(),
-  createdAt: '2026-08-01T10:00:00Z',
-};
-
-const MOCK_STUDENT_USER: User = {
-  id: 'usr_student_1',
-  email: 'aarav.sharma@college.edu',
-  fullName: 'Aarav Sharma',
-  role: 'public_user',
-  status: 'active',
-  lastLoginAt: new Date().toISOString(),
-  createdAt: '2026-08-15T12:30:00Z',
-};
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -88,11 +67,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async (email: string, password?: string): Promise<boolean> => {
       setIsLoading(true);
       try {
-        const res = await apiClient.post<{ success: boolean; data: { user: any } }>(
+        const res = await apiClient.post<{ success: boolean; data: { user: any }; message?: string }>(
           '/auth/login',
           {
-            email,
-            password: password || 'DefaultStudentPass123!',
+            email: email.trim(),
+            password: password || '',
           }
         );
 
@@ -111,21 +90,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         return false;
       } catch (err: any) {
-        // If API server is not connected during local standalone UI preview, allow mock fallback
-        if (err.message && (err.message.includes('Failed to fetch') || err.status === 500)) {
-          const fallbackUser: User = {
-            id: `usr_${Date.now()}`,
-            email,
-            fullName: email.split('@')[0],
-            role: 'public_user',
-            status: 'active',
-            lastLoginAt: new Date().toISOString(),
-            createdAt: new Date().toISOString(),
-          };
-          setCurrentUser(fallbackUser);
-          return true;
-        }
-        throw new Error(err.message || 'Login failed. Please verify your credentials.');
+        throw new Error(err.message || 'Login failed. Please verify your email and password.');
       } finally {
         setIsLoading(false);
       }
@@ -137,11 +102,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async (email: string, password?: string): Promise<boolean> => {
       setIsLoading(true);
       try {
-        const res = await apiClient.post<{ success: boolean; data: { user: any } }>(
+        const res = await apiClient.post<{ success: boolean; data: { user: any }; message?: string }>(
           '/auth/admin/login',
           {
-            email,
-            password: password || 'SuperAdminSecret123!',
+            email: email.trim(),
+            password: password || '',
           }
         );
 
@@ -160,11 +125,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         return false;
       } catch (err: any) {
-        if (err.message && (err.message.includes('Failed to fetch') || err.status === 500)) {
-          setCurrentUser(MOCK_ADMIN_USER);
-          return true;
-        }
-        throw new Error(err.message || 'Administrative authentication failed.');
+        throw new Error(err.message || 'Administrative authentication failed. Please verify credentials.');
       } finally {
         setIsLoading(false);
       }
@@ -176,12 +137,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async (email: string, fullName: string, password?: string): Promise<boolean> => {
       setIsLoading(true);
       try {
-        const res = await apiClient.post<{ success: boolean; data: { user: any } }>(
+        const res = await apiClient.post<{ success: boolean; data: { user: any }; message?: string }>(
           '/auth/signup',
           {
-            email,
-            displayName: fullName,
-            password: password || 'StudentStrong123!',
+            email: email.trim(),
+            displayName: fullName.trim(),
+            password: password || '',
           }
         );
 
@@ -200,20 +161,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         return false;
       } catch (err: any) {
-        if (err.message && (err.message.includes('Failed to fetch') || err.status === 500)) {
-          const fallbackUser: User = {
-            id: `usr_${Date.now()}`,
-            email,
-            fullName,
-            role: 'public_user',
-            status: 'active',
-            lastLoginAt: new Date().toISOString(),
-            createdAt: new Date().toISOString(),
-          };
-          setCurrentUser(fallbackUser);
-          return true;
-        }
-        throw new Error(err.message || 'Registration failed.');
+        throw new Error(err.message || 'Registration failed. Please try again.');
       } finally {
         setIsLoading(false);
       }
@@ -230,14 +178,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCurrentUser(null);
   }, []);
 
-  const switchPersona = useCallback((target: 'visitor' | 'student' | 'admin') => {
-    if (target === 'visitor') {
-      setCurrentUser(null);
-    } else if (target === 'student') {
-      setCurrentUser(MOCK_STUDENT_USER);
-    } else if (target === 'admin') {
-      setCurrentUser(MOCK_ADMIN_USER);
-    }
+  const switchPersona = useCallback((_target: 'visitor' | 'student' | 'admin') => {
+    // Disabled in production/live auth mode to prevent automatic mock logins
   }, []);
 
   return (

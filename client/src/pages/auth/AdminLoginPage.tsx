@@ -6,8 +6,8 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 
 export const AdminLoginPage: React.FC = () => {
-  const [email, setEmail] = useState('admin@studenttracker.local');
-  const [password, setPassword] = useState('SuperAdminSecret123!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,13 +23,17 @@ export const AdminLoginPage: React.FC = () => {
       setError('Administrative email is required.');
       return;
     }
+    if (!password) {
+      setError('Administrative password is required.');
+      return;
+    }
 
     try {
       setIsLoading(true);
       await loginAsAdmin(email, password);
       navigate('/admin');
     } catch (err: any) {
-      setError(err.message || 'Authentication failed.');
+      setError(err.message || 'Authentication failed. Please check credentials.');
     } finally {
       setIsLoading(false);
     }
@@ -53,18 +57,18 @@ export const AdminLoginPage: React.FC = () => {
             Super Admin Portal
           </h1>
           <p className="text-xs text-slate-400">
-            Authorized management of hostel fees, mess billing, outside expenses, and publication
+            Secure administrative control over hostel accommodation, mess pricing, budgets, and public reports.
           </p>
         </div>
 
-        {/* Security Warning */}
+        {/* Security Notice */}
         <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300 space-y-1">
-          <div className="flex items-center gap-2 text-amber-400 font-semibold">
+          <div className="flex items-center gap-2 text-indigo-400 font-semibold">
             <KeyRound className="w-4 h-4 shrink-0" />
-            <span>Rate-Limited Security Barrier</span>
+            <span>Cryptographic Session Barrier</span>
           </div>
           <p className="text-slate-400 text-[11px] leading-relaxed">
-            All administrative logins are auditable with IP tracking. Pre-filled with demo credentials for Phase 1 verification.
+            All administrative access attempts are strictly verified with Argon2id and tracked in immutable audit logs.
           </p>
         </div>
 
