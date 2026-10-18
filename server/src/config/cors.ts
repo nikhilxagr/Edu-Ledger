@@ -12,7 +12,11 @@ export const corsOptions: CorsOptions = {
     const normalizedOrigin = origin.replace(/\/$/, '');
     const normalizedClientOrigin = env.CLIENT_ORIGIN.replace(/\/$/, '');
 
-    if (normalizedOrigin === normalizedClientOrigin || env.NODE_ENV === 'test') {
+    if (
+      normalizedOrigin === normalizedClientOrigin ||
+      env.NODE_ENV === 'test' ||
+      /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(normalizedOrigin)
+    ) {
       return callback(null, true);
     }
 

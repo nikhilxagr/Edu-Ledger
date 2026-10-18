@@ -75,12 +75,26 @@ export const MessManagementPage: React.FC = () => {
 
   // Meal Modal state
   const [mealModalOpen, setMealModalOpen] = useState(false);
-  const [mealDate, setMealDate] = useState(`${activePeriod}-16`);
-  const [mealType, setMealType] = useState<MealType>('lunch');
-  const [mealRate, setMealRate] = useState(appSettings.defaultMealRates.lunch);
+  const [mealDate, setMealDate] = useState(() => {
+    const today = new Date().toISOString().split('T')[0];
+    return today.startsWith(activePeriod) ? today : `${activePeriod}-01`;
+  });
+  const [mealType, setMealType] = useState<MealType>('breakfast');
+  const [mealRate, setMealRate] = useState(40);
   const [mealAttended, setMealAttended] = useState(true);
   const [mealNotes, setMealNotes] = useState('');
   const [submittingMeal, setSubmittingMeal] = useState(false);
+
+  const openAddMeal = (type: MealType = 'breakfast') => {
+    const today = new Date().toISOString().split('T')[0];
+    const initialDate = today.startsWith(activePeriod) ? today : `${activePeriod}-01`;
+    setMealDate(initialDate);
+    setMealType(type);
+    setMealRate(type === 'breakfast' ? 40 : type === 'dinner' ? 80 : appSettings.defaultMealRates[type] || 50);
+    setMealNotes('');
+    setMealAttended(true);
+    setMealModalOpen(true);
+  };
 
   // Fixed Fee Modal state
   const [fixedModalOpen, setFixedModalOpen] = useState(false);
@@ -251,14 +265,34 @@ export const MessManagementPage: React.FC = () => {
                 Configure Fixed Fee
               </Button>
             ) : (
-              <Button
-                variant="primary"
-                size="sm"
-                iconLeft={<PlusCircle className="w-4 h-4" />}
-                onClick={() => setMealModalOpen(true)}
-              >
-                Log Meal Consumption
-              </Button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  iconLeft={<PlusCircle className="w-4 h-4 text-amber-400" />}
+                  onClick={() => openAddMeal('breakfast')}
+                  className="border-amber-500/30 hover:border-amber-500/50 hover:bg-amber-500/10 text-amber-300 font-semibold"
+                >
+                  + Add Breakfast
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  iconLeft={<PlusCircle className="w-4 h-4 text-indigo-400" />}
+                  onClick={() => openAddMeal('dinner')}
+                  className="border-indigo-500/30 hover:border-indigo-500/50 hover:bg-indigo-500/10 text-indigo-300 font-semibold"
+                >
+                  + Add Dinner
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  iconLeft={<PlusCircle className="w-4 h-4" />}
+                  onClick={() => openAddMeal('lunch')}
+                >
+                  + Custom Meal
+                </Button>
+              </div>
             )}
           </div>
         }
@@ -494,39 +528,90 @@ export const MessManagementPage: React.FC = () => {
       <Modal
         isOpen={mealModalOpen}
         onClose={() => setMealModalOpen(false)}
-        title="Log Dining Hall Meal"
-        description="Record meal consumption for per-meal dynamic accounting"
+        title="Log Daily Mess Charge (Manual Money)"
+        description="Record Breakfast or Dinner with your custom manual charge"
       >
         <form onSubmit={handleAddMeal} className="space-y-4">
+          {/* Quick Meal Type Buttons */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              Select Meal Type
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMealType('breakfast');
+                  setMealRate(40);
+                }}
+                className={`py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                  mealType === 'breakfast'
+                    ? 'bg-amber-500/20 border-amber-500 text-amber-300 shadow-sm shadow-amber-500/20'
+                    : 'bg-slate-900 border-slate-700/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                }`}
+              >
+                🍳 Breakfast
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMealType('dinner');
+                  setMealRate(80);
+                }}
+                className={`py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                  mealType === 'dinner'
+                    ? 'bg-indigo-500/20 border-indigo-500 text-indigo-300 shadow-sm shadow-indigo-500/20'
+                    : 'bg-slate-900 border-slate-700/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                }`}
+              >
+                🍲 Dinner
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMealType('lunch');
+                  setMealRate(70);
+                }}
+                className={`py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                  mealType === 'lunch'
+                    ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300 shadow-sm shadow-emerald-500/20'
+                    : 'bg-slate-900 border-slate-700/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                }`}
+              >
+                🥗 Lunch
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMealType('snacks');
+                  setMealRate(25);
+                }}
+                className={`py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                  mealType === 'snacks'
+                    ? 'bg-purple-500/20 border-purple-500 text-purple-300 shadow-sm shadow-purple-500/20'
+                    : 'bg-slate-900 border-slate-700/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                }`}
+              >
+                ☕ Snacks
+              </button>
+            </div>
+          </div>
+
+          <Input
+            label="Manual Money / Charge (₹ INR)"
+            type="number"
+            value={mealRate}
+            onChange={(e) => setMealRate(parseFloat(e.target.value) || 0)}
+            placeholder="e.g. 40, 80"
+            helperText="Enter the exact manual money charged for this meal"
+            required
+          />
+
           <Input
             label="Date (YYYY-MM-DD)"
             type="date"
             value={mealDate}
             onChange={(e) => setMealDate(e.target.value)}
-            required
-          />
-
-          <Select
-            label="Meal Type"
-            value={mealType}
-            onChange={(e) => {
-              const type = e.target.value as MealType;
-              setMealType(type);
-              setMealRate(appSettings.defaultMealRates[type]);
-            }}
-            options={[
-              { value: 'breakfast', label: `Breakfast (₹${appSettings.defaultMealRates.breakfast})` },
-              { value: 'lunch', label: `Lunch (₹${appSettings.defaultMealRates.lunch})` },
-              { value: 'snacks', label: `Evening Snacks (₹${appSettings.defaultMealRates.snacks})` },
-              { value: 'dinner', label: `Dinner (₹${appSettings.defaultMealRates.dinner})` },
-            ]}
-          />
-
-          <Input
-            label="Meal Unit Rate (INR)"
-            type="number"
-            value={mealRate}
-            onChange={(e) => setMealRate(parseFloat(e.target.value) || 0)}
             required
           />
 
