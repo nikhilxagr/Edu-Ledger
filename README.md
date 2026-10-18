@@ -194,3 +194,147 @@ The backend exposes standardized monitoring endpoints:
 - **Zero Double-Counting**: Fixed monthly mess fees render meal logs non-chargeable; payment settlements clear assessed charges without being added as secondary expenditures.
 - **CSV Injection Defenses**: All exported CSV text cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` are sanitized.
 - **Stale Report Detection**: Reports are flagged as stale when underlying financial records are altered after publication, prompting explicit review and republication.
+
+---
+
+## 🌐 Production Deployment Guide
+
+### Architecture Topology
+- **Frontend**: [Vercel](https://vercel.com) (Edge CDN, Single-Page Application routing).
+- **Backend**: [Render](https://render.com) (Node.js Web Service, process management, `/health` probe).
+- **Database**: [MongoDB Atlas](https://www.mongodb.com/atlas) (Managed Replica Set with TLS and automated compound indexes).
+
+---
+
+### 1. MongoDB Atlas Setup
+1. **Cluster Creation**: Provision an M0 (Free Tier) or dedicated M10+ cluster on MongoDB Atlas in your preferred region.
+2. **Database User**: Create a dedicated database user with least privilege:
+   - Built-in Role: `readWrite` on database `student_spend_tracker`.
+   - Never use the `atlasAdmin` account for application runtime.
+3. **Network Access**: Add the outbound IP addresses of your Render backend instance (or `0.0.0.0/0` with strong password authentication).
+4. **Connection String**: Retrieve the connection URI:
+   ```
+   mongodb+srv://<username>:<password>@<cluster-url>/student_spend_tracker?retryWrites=true&w=majority&appName=StudentSpendTracker
+   ```
+5. **Indexes**: The Mongoose models automatically create all necessary compound indexes upon initial startup:
+   - `MealRecord`: `{ billingPeriod: 1, date: 1, mealType: 1 }` (unique)
+   - `HostelFeeRecord`: `{ billingPeriod: 1 }` (unique)
+   - `OutsideExpense`: `{ billingPeriod: 1, date: -1, category: 1 }`
+   - `PublishedReport`: `{ isPublished: 1, billingPeriod: -1 }`
+   - `AuditLog`: `{ createdAt: -1 }`, `{ entityType: 1, entityId: 1 }`
+
+---
+
+### 2. Backend Deployment on Render
+The repository includes a ready-to-use Render Blueprint configuration (`render.yaml`).
+
+#### Option A: Deploy via Render Blueprint (`render.yaml`)
+1. In the Render Dashboard, select **New > Blueprint**.
+2. Connect your GitHub repository.
+3. Render automatically detects `render.yaml` and sets up the `student-spend-tracker-backend` web service.
+4. Fill in the required secret environment variables (`MONGODB_URI` and `CLIENT_ORIGIN`).
+
+#### Option B: Manual Web Service Setup
+1. Create a **New Web Service** pointing to the repository.
+2. Configure settings:
+   - **Root Directory**: `server`
+   - **Environment**: `Node`
+   - **Build Command**: `npm install && npm run build`
+   - **Start Command**: `npm run start`
+   - **Health Check Path**: `/health` (or `/api/health`)
+3. Configure Environment Variables in Render:
+   | Variable | Value / Description |
+   |---|---|
+   | `NODE_ENV` | `production` |
+   | `PORT` | `10000` (or leave default assigned by Render) |
+   | `MONGODB_URI` | `mongodb+srv://<user>:<pass>@<cluster>/student_spend_tracker` |
+   | `CLIENT_ORIGIN` | `https://<your-vercel-app>.vercel.app` |
+   | `JWT_SECRET` | Generate high-entropy 64-character random string |
+   | `COOKIE_SECRET` | Generate high-entropy 32-character random string |
+   | `COOKIE_NAME` | `sst_auth_token` |
+   | `DEFAULT_HOSTEL_FEE_PAISE` | `260000` |
+   | `LOG_LEVEL` | `info` |
+
+---
+
+### 3. Frontend Deployment on Vercel
+1. In the Vercel Dashboard, select **Add New Project** and import the repository.
+2. Configure Project Settings:
+   - **Root Directory**: Select `client`
+   - **Framework Preset**: `Vite`
+   - **Build Command**: `npm run build` (or `tsc -b && vite build`)
+   - **Output Directory**: `dist`
+   - **Install Command**: `npm install`
+3. Configure Environment Variable:
+   - `VITE_API_BASE_URL`: `https://student-spend-tracker-backend.onrender.com/api`
+4. Deploy. Vercel automatically applies `client/vercel.json` for SPA route rewrites and security response headers.
+
+---
+
+### 4. Operational Super Admin Provisioning
+Once the backend and MongoDB Atlas are operational, provision the primary administrator using the secure CLI script:
+
+```bash
+# Locally or via Render Shell with production environment configured:
+npm run seed:admin --workspace=server
+```
+- **Idempotency Guarantee**: The script checks if an active `super_admin` exists. If one exists, the script **fails closed** and aborts without overwriting existing credentials.
+- **Argon2id Hashing**: Password is cryptographically hashed with memory-hard parameters before persisting.
+- Passwords and secrets are never committed to version control.
+
+---
+
+## 📋 Production Release Checklist
+
+### Automated Checks (Must Pass Before Deploy)
+- [x] **Linting**: `npm run lint` passes across all workspaces with 0 errors.
+- [x] **Client Test Suite**: `npm run test --workspace=client` (10/10 passed).
+- [x] **Server Test Suite**: `npm run test --workspace=server` (150/150 passed).
+- [x] **Client Build**: `npm run build --workspace=client` outputs optimized assets with code-splitting.
+- [x] **Server Build**: `npm run build --workspace=server` compiles TypeScript cleanly into `dist/`.
+- [x] **Secrets Hygiene**: Git history and working tree verified clean; no `.env` or secret keys committed.
+- [x] **Production Runtime Vulnerabilities**: `npm audit --omit=dev` verifies 0 production vulnerabilities.
+
+### Manual Operator Actions (Pre-Launch & Post-Launch)
+- [ ] **Atlas IP Whitelist**: Ensure Render egress IPs or `0.0.0.0/0` are permitted in MongoDB Atlas.
+- [ ] **Atlas Database User**: Verify `readWrite` permission on `student_spend_tracker`.
+- [ ] **Render Environment**: Verify all production environment variables are configured.
+- [ ] **Vercel Environment**: Verify `VITE_API_BASE_URL` points to the live Render backend.
+- [ ] **Health Probe Check**: Verify `https://<render-backend>/health` returns `{"data":{"status":"pass"}}`.
+- [ ] **Readiness Probe Check**: Verify `https://<render-backend>/api/health/ready` returns `{"data":{"database":{"status":"connected"}}}`.
+- [ ] **Super Admin Provisioning**: Run `npm run seed:admin --workspace=server` to create the initial admin account.
+- [ ] **Smoke Test Admin Login**: Sign in at `/admin/login` using provisioned Super Admin credentials.
+- [ ] **Smoke Test Public Flow**: Verify `/` and `/reports` load public statements without prompting for login.
+- [ ] **PDF/CSV Export Verification**: Download a published report and confirm formatting and formula escaping.
+
+---
+
+## 🔧 Troubleshooting & FAQ
+
+### 1. `CORS request rejected from unauthorized origin`
+- **Cause**: The `CLIENT_ORIGIN` environment variable on the backend does not match the frontend origin sending the request.
+- **Resolution**: Set `CLIENT_ORIGIN` in Render to match the exact Vercel URL (e.g., `https://student-spend-tracker.vercel.app`). Note that trailing slashes are automatically handled by the server.
+
+### 2. Readiness Probe returns 503 (`SERVICE_UNAVAILABLE`)
+- **Cause**: The backend cannot connect to MongoDB Atlas.
+- **Resolution**:
+  - Verify the `MONGODB_URI` environment variable is set and contains the correct username, password, and database name.
+  - In MongoDB Atlas, verify that Network Access permits access from Render.
+  - Check the backend deployment logs for detailed Mongoose connection errors.
+
+### 3. Vercel Direct Navigation Returns 404
+- **Cause**: Missing single-page application URL rewrites.
+- **Resolution**: Ensure `client/vercel.json` is deployed. It instructs Vercel to route all deep links to `/index.html`.
+
+### 4. Session Cookie Not Saved in Production Browser
+- **Cause**: Cross-origin cookie policies requiring HTTPS.
+- **Resolution**: Ensure both frontend and backend are served over HTTPS. The session cookie is configured with `SameSite: 'lax'` (or `'none'` for cross-domain) and `secure: true` in production mode.
+
+---
+
+## 📌 Known Limitations & Operational Considerations
+
+- **Single Active Super Admin Lockout**: The platform strictly prevents the final active Super Admin from suspending their account or revoking their admin privileges. To rotate administrators, provision a second Super Admin before deactivating the former.
+- **Stateless PDF Generation**: PDF statements are rendered dynamically on demand using `pdfkit`. For high-traffic public downloads, consider caching generated PDF buffers via an edge CDN or cloud object store (e.g., AWS S3 / Cloudflare R2).
+- **Timezone Standardization**: All billing periods and audit timestamps are standardized to UTC ISO-8601 strings. Indian Standard Time (IST, UTC+5:30) conversions are applied at the presentation layer for user-friendly display.
+

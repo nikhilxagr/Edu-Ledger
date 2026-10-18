@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: student-spend-tracker-backend
+    env: node
+    plan: free
+    region: oregon
+    rootDir: server
+    buildCommand: npm install && npm run build
+    startCommand: npm run start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: MONGODB_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COOKIE_SECRET
+        generateValue: true
+      - key: COOKIE_NAME
+        value: sst_auth_token
+      - key: DEFAULT_HOSTEL_FEE_PAISE
+        value: 260000
+      - key: LOG_LEVEL
+        value: info

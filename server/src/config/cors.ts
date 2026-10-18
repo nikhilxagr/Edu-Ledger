@@ -9,7 +9,10 @@ export const corsOptions: CorsOptions = {
       return callback(null, true);
     }
 
-    if (origin === env.CLIENT_ORIGIN || env.NODE_ENV === 'test') {
+    const normalizedOrigin = origin.replace(/\/$/, '');
+    const normalizedClientOrigin = env.CLIENT_ORIGIN.replace(/\/$/, '');
+
+    if (normalizedOrigin === normalizedClientOrigin || env.NODE_ENV === 'test') {
       return callback(null, true);
     }
 
