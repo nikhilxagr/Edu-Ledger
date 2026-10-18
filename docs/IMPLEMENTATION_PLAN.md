@@ -177,27 +177,51 @@ flowchart TD
 
 ---
 
-### Phase 5: Reporting, PDF/CSV Export Engine & Publication Workflow
-- **Status**: Pending explicit user instruction
-- **Objective**: Implement server-side generation of high-fidelity PDF and CSV reports, along with public aggregate data projections and monthly publication workflow.
-
----
-
-### Phase 5: Frontend Design System & Public Experience
-- **Objective**: Build the public-facing UI using React, Tailwind CSS, Lucide React, and Recharts with modern design aesthetics.
+### Phase 5: Dashboard, Analytics & Monthly Budget
+- **Status**: Completed & Verified
+- **Objective**: Implement the authoritative backend analytics engine and financial dashboard connected to MongoDB, full monthly budget management for the Super Admin, payment ledger separation, responsive Recharts visualizations, deterministic observations, and privacy-preserving public aggregate views.
 - **Deliverables**:
-  - Theme & Typography: Inter/Outfit typography, tailored slate/indigo palette, clean card layouts, glassmorphic accents.
-  - Currency Formatter: Standardized `@/utils/currency.ts` rendering INR (`₹2,600`).
-  - Components: Navbar, Footer, MetricCard, ExpenseDonutChart, DailyTrendLineChart, CategoryBarChart.
-  - Pages:
-    - Landing Page (`/`): Product showcase and summary.
-    - Public Dashboard (`/dashboard`): Visualized analytics for published periods.
-    - Report Portal (`/reports`): Published period browser with PDF/CSV download triggers.
-    - Student Login (`/login`) & Registration (`/signup`).
-- **Acceptance Criteria**:
-  - Fully responsive across mobile, tablet, and desktop viewports.
-  - Data fetching managed cleanly via TanStack Query with loading skeletons and error states.
-  - Public pages load smoothly without requiring authentication.
+  - **Authoritative Backend Analytics Engine (`server/src/services/analytics.service.ts`)**:
+    - **9 Authoritative KPIs (calculated strictly in integer paise)**:
+      1. *Hostel Accommodation Charges*: Period-specific accommodation fee record (`HostelFeeRecord.amountPaise`).
+      2. *Mess Expenditure*: Respects mess mode anti-duplication; fixed fee counted once in fixed mode, meal records summed in per-meal mode.
+      3. *Outside Spending*: Sum of all 7 outside expense categories without double-counting.
+      4. *Total Recognized Expenditure*: Exact sum of accommodation + mess + outside expenses.
+      5. *Monthly Budget*: Configured monthly budget target in paise.
+      6. *Remaining Budget*: Budget minus total recognized expenditure (`null` if unconfigured).
+      7. *Budget Utilization %*: `(expenditure / budget) * 100` with division-by-zero protection (safely `0%` when budget is 0 or unconfigured).
+      8. *Average Daily Spending*: `expenditure / daysElapsed`, with dynamic explanatory text detailing elapsed days.
+      9. *Highest Spending Day*: Date and peak expenditure amount across combined cost centers.
+    - **Payment Ledger Separation**: Independently computes `amountChargedPaise`, `amountPaidPaise`, `outstandingAmountPaise`, and `recognizedExpenditurePaise`. Settling payments never increments recognized expenditure.
+    - **Time-Series & Breakdown Aggregations**: Daily spending trend with accommodation/mess/outside stack, weekly summaries, cost center distribution, outside category breakdown.
+    - **Month-over-Month (MoM) Comparison**: Current vs previous month absolute and percentage variance; handles missing previous-month data gracefully with honest `hasPreviousData: false`.
+    - **Category Budget Variance**: Real-time spending tracked against optional category-level limits with over-budget alerts.
+    - **Deterministic Observations**: Data-backed insights (budget status, MoM trend, peak category) generated purely from verified metrics.
+    - **Publication Status Management**: Administrative publish/unpublish workflow toggling visibility in `PublishedReport`.
+  - **Super Admin Monthly Budget Service (`server/src/services/budget.service.ts`)**:
+    - Full CRUD for monthly budgets (`totalBudgetPaise`, `categoryBudgetsPaise`, `notes`).
+    - Unique compound index on `billingPeriod` preventing duplicate records (HTTP 409 Conflict).
+    - Immutable audit trail recording all budget creations, updates, and deletions.
+  - **Public Aggregate Analytics & Draft Barrier (`server/src/controllers/public.controller.ts`)**:
+    - Enforces publication gate on `GET /api/public/dashboard`.
+    - Returns draft status barrier without leaking any private transactions, receipts, payment statuses, or intermediate numbers for unpublished months.
+    - Returns high-level anonymized aggregates when published.
+  - **Frontend Full-Stack Integration**:
+    - `client/src/pages/admin/AdminDashboardPage.tsx`: Connected to `/api/admin/analytics/dashboard`; displays 9 KPI cards, payment status ledger, daily trend chart, cost center donut chart, category bar chart, MoM comparison card, deterministic observations, month/year selector, and publication toggle.
+    - `client/src/pages/admin/BudgetManagementPage.tsx`: Connected to `/api/admin/budgets` and live analytics variance; allows setting total budget and category limits; displays progress gauges, over-budget warnings, and feedback banners.
+    - `client/src/pages/PublicDashboardPage.tsx`: Connected to `/api/public/dashboard`; displays draft barrier when unpublished, and full 9 KPIs, charts, and observations when published.
+  - **Automated Verification**:
+    - 3 new backend test suites: `financial.budget.test.ts` (7 tests), `financial.analytics.test.ts` (6 tests), `public.dashboard.test.ts` (2 tests).
+    - Total server test suite: 115/115 tests passing across 13 test files.
+    - Total client test suite: 10/10 tests passing across 3 test files.
+    - Production builds passing with 0 errors across client and server.
+- **Verification Commands Executed**:
+  ```bash
+  npm run test --workspace=server    # 115/115 backend tests passed (13 test files)
+  npm run build --workspace=server   # TypeScript strict compilation cleanly passed (0 errors)
+  npm run test --workspace=client    # 10/10 frontend tests passed (3 test files)
+  npm run build --workspace=client   # Production bundle built in 4.51s (0 errors)
+  ```
 
 ---
 

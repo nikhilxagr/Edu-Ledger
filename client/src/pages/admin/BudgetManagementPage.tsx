@@ -1,19 +1,54 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Edit2,
   AlertTriangle,
+  RefreshCw,
+  CheckCircle,
+  AlertCircle,
 } from 'lucide-react';
 import { useDemoData } from '../../context/DemoDataContext';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
+import { MonthSelector } from '../../components/ui/MonthSelector';
 import { CurrencyDisplay } from '../../components/ui/CurrencyDisplay';
 import { CategoryBudgets } from '../../types';
 import { formatINR } from '../../utils/currency';
+import { apiClient } from '../../services/apiClient';
+
+interface ApiBudgetData {
+  _id: string;
+  billingPeriod: string;
+  totalBudgetPaise: number;
+  categoryBudgetsPaise?: {
+    hostelAccommodationPaise?: number;
+    hostelMessPaise?: number;
+    restaurantsPaise?: number;
+    streetFoodPaise?: number;
+    onlineOrderPaise?: number;
+    snacksPaise?: number;
+    groceriesPaise?: number;
+    beveragesPaise?: number;
+    otherPaise?: number;
+  };
+  notes?: string;
+}
 
 export const BudgetManagementPage: React.FC = () => {
   const { activePeriod, currentSummary, budgets, updateBudget } = useDemoData();
+
+  const [dbBudget, setDbBudget] = useState<ApiBudgetData | null>(null);
+  const [actualExpenses, setActualExpenses] = useState<{
+    hostelPaise: number;
+    messPaise: number;
+    outsidePaise: number;
+    totalPaise: number;
+  } | null>(null);
+
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const currentBudget = budgets[activePeriod] || {
     id: `bgt_${activePeriod}`,
@@ -38,21 +73,113 @@ export const BudgetManagementPage: React.FC = () => {
   const [catBudgets, setCatBudgets] = useState<CategoryBudgets>(currentBudget.categoryBudgets);
   const [notesInput, setNotesInput] = useState(currentBudget.notes || '');
 
-  const isOverBudget = currentSummary.remainingBudget < 0;
-  const utilization = currentSummary.budgetUtilizationPct;
+  const fetchBudgetData = useCallback(async () => {
+    try {
+      setLoading(true);
+      // Fetch budget from backend
+      const budgetRes = await apiClient.get<{ success: boolean; data: { budget: ApiBudgetData | null } }>(
+        `/admin/budgets/${activePeriod}`
+      );
+      if (budgetRes.success && budgetRes.data?.budget) {
+        const b = budgetRes.data.budget;
+        setDbBudget(b);
+        setTotalBudgetInput(b.totalBudgetPaise / 100);
+        setNotesInput(b.notes || '');
+        if (b.categoryBudgetsPaise) {
+          const cb = b.categoryBudgetsPaise;
+          setCatBudgets({
+            hostelAccommodation: (cb.hostelAccommodationPaise || 260000) / 100,
+            hostelMess: (cb.hostelMessPaise || 280000) / 100,
+            restaurants: (cb.restaurantsPaise || 70000) / 100,
+            street_food: (cb.streetFoodPaise || 40000) / 100,
+            online_order: (cb.onlineOrderPaise || 60000) / 100,
+            groceries: (cb.groceriesPaise || 50000) / 100,
+            beverages: (cb.beveragesPaise || 20000) / 100,
+            other: (cb.otherPaise || 20000) / 100,
+          });
+        }
+      } else {
+        setDbBudget(null);
+      }
+
+      // Fetch live analytics for authoritative actual expenditure
+      const analyticsRes = await apiClient.get<{ success: boolean; data: any }>(
+        '/admin/analytics/dashboard',
+        { params: { period: activePeriod } }
+      );
+      if (analyticsRes.success && analyticsRes.data?.kpis) {
+        setActualExpenses({
+          hostelPaise: analyticsRes.data.kpis.hostelAccommodationChargesPaise,
+          messPaise: analyticsRes.data.kpis.messExpenditurePaise,
+          outsidePaise: analyticsRes.data.kpis.outsideSpendingPaise,
+          totalPaise: analyticsRes.data.kpis.totalRecognizedExpenditurePaise,
+        });
+      }
+    } catch {
+      // Offline fallback: keep local demo context state
+    } finally {
+      setLoading(false);
+    }
+  }, [activePeriod]);
+
+  useEffect(() => {
+    fetchBudgetData();
+  }, [fetchBudgetData]);
+
+  const activeTotalBudget = dbBudget ? dbBudget.totalBudgetPaise / 100 : currentBudget.totalBudget;
+  const activeTotalExpense = actualExpenses ? actualExpenses.totalPaise / 100 : currentSummary.totalExpense;
+  const activeRemainingBudget = activeTotalBudget - activeTotalExpense;
+  const isOverBudget = activeRemainingBudget < 0;
+  const utilization = activeTotalBudget > 0 ? Math.round((activeTotalExpense / activeTotalBudget) * 1000) / 10 : 0;
 
   const handleOpenEdit = () => {
-    setTotalBudgetInput(currentBudget.totalBudget);
-    setCatBudgets(currentBudget.categoryBudgets);
-    setNotesInput(currentBudget.notes || '');
+    setTotalBudgetInput(activeTotalBudget);
+    setNotesInput(dbBudget?.notes || currentBudget.notes || '');
     setModalOpen(true);
   };
 
-  const handleSaveBudget = (e: React.FormEvent) => {
+  const handleSaveBudget = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateBudget(activePeriod, totalBudgetInput, catBudgets, notesInput);
-    setModalOpen(false);
+    setSubmitting(true);
+    setFeedback(null);
+
+    const payload = {
+      billingPeriod: activePeriod,
+      totalBudgetPaise: Math.round(totalBudgetInput * 100),
+      categoryBudgetsPaise: {
+        hostelAccommodationPaise: Math.round((catBudgets.hostelAccommodation || 2600) * 100),
+        hostelMessPaise: Math.round((catBudgets.hostelMess || 2800) * 100),
+        restaurantsPaise: Math.round((catBudgets.restaurants || 700) * 100),
+        streetFoodPaise: Math.round((catBudgets.street_food || 400) * 100),
+        onlineOrderPaise: Math.round((catBudgets.online_order || 600) * 100),
+        groceriesPaise: Math.round((catBudgets.groceries || 500) * 100),
+        beveragesPaise: Math.round((catBudgets.beverages || 200) * 100),
+        otherPaise: Math.round((catBudgets.other || 200) * 100),
+      },
+      notes: notesInput.trim() || undefined,
+    };
+
+    try {
+      if (dbBudget) {
+        await apiClient.put(`/admin/budgets/${activePeriod}`, payload);
+        setFeedback({ type: 'success', message: `Budget for ${activePeriod} updated successfully.` });
+      } else {
+        await apiClient.post('/admin/budgets', payload);
+        setFeedback({ type: 'success', message: `Budget for ${activePeriod} created successfully.` });
+      }
+      await fetchBudgetData();
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err.message || 'Failed to save budget on server.' });
+    } finally {
+      updateBudget(activePeriod, totalBudgetInput, catBudgets, notesInput);
+      setSubmitting(false);
+      setModalOpen(false);
+    }
   };
+
+  const hostelActual = actualExpenses ? actualExpenses.hostelPaise / 100 : currentSummary.hostelAccommodationFee;
+  const messActual = actualExpenses ? actualExpenses.messPaise / 100 : currentSummary.totalMessExpense;
+  const outsideActual = actualExpenses ? actualExpenses.outsidePaise / 100 : currentSummary.totalOutsideExpense;
 
   return (
     <div className="space-y-8">
@@ -60,16 +187,44 @@ export const BudgetManagementPage: React.FC = () => {
         title="Monthly Budget & Threshold Management"
         description={`Set living expenditure ceilings and category allocations for ${activePeriod}`}
         actions={
-          <Button
-            variant="primary"
-            size="sm"
-            iconLeft={<Edit2 className="w-4 h-4" />}
-            onClick={handleOpenEdit}
-          >
-            Adjust Budget Limits
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <MonthSelector />
+            <Button
+              variant="outline"
+              size="sm"
+              iconLeft={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}
+              onClick={fetchBudgetData}
+            >
+              Refresh
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              iconLeft={<Edit2 className="w-4 h-4" />}
+              onClick={handleOpenEdit}
+            >
+              Adjust Budget Limits
+            </Button>
+          </div>
         }
       />
+
+      {feedback && (
+        <div
+          className={`p-4 rounded-xl flex items-center gap-3 text-xs border ${
+            feedback.type === 'success'
+              ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
+              : 'bg-rose-950/40 border-rose-800/60 text-rose-300'
+          }`}
+        >
+          {feedback.type === 'success' ? (
+            <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+          )}
+          <span>{feedback.message}</span>
+        </div>
+      )}
 
       {/* Over-budget Warning State if Exceeded */}
       {isOverBudget && (
@@ -78,7 +233,7 @@ export const BudgetManagementPage: React.FC = () => {
           <div>
             <strong className="text-rose-200 block text-sm">Monthly Budget Ceilings Exceeded!</strong>
             <p className="text-rose-300/90 text-xs mt-0.5">
-              Net expenditure ({formatINR(currentSummary.totalExpense)}) has exceeded your established budget limit of {formatINR(currentSummary.totalBudget)} by {formatINR(Math.abs(currentSummary.remainingBudget))}. Review outside spending categories.
+              Net expenditure ({formatINR(activeTotalExpense)}) has exceeded your established budget limit of {formatINR(activeTotalBudget)} by {formatINR(Math.abs(activeRemainingBudget))}. Review outside spending categories.
             </p>
           </div>
         </div>
@@ -95,14 +250,14 @@ export const BudgetManagementPage: React.FC = () => {
               Budget Health &bull; {activePeriod}
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Target monthly ceiling: {formatINR(currentBudget.totalBudget)}
+              Target monthly ceiling: {formatINR(activeTotalBudget)}
             </p>
           </div>
 
           <div className="text-right">
             <span className="text-xs text-slate-400 block">Remaining Balance</span>
             <CurrencyDisplay
-              amount={currentSummary.remainingBudget}
+              amount={activeRemainingBudget}
               size="2xl"
               colored
             />
@@ -115,8 +270,8 @@ export const BudgetManagementPage: React.FC = () => {
         {/* Progress Bar Gauge */}
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs font-medium text-slate-300">
-            <span>Spent: {formatINR(currentSummary.totalExpense)}</span>
-            <span>Total Limit: {formatINR(currentSummary.totalBudget)}</span>
+            <span>Spent: {formatINR(activeTotalExpense)}</span>
+            <span>Total Limit: {formatINR(activeTotalBudget)}</span>
           </div>
           <div className="w-full h-3 rounded-full bg-slate-800 overflow-hidden">
             <div
@@ -163,9 +318,11 @@ export const BudgetManagementPage: React.FC = () => {
                   {formatINR(catBudgets.hostelAccommodation || 2600)}
                 </td>
                 <td className="py-3 px-4 font-mono font-bold text-indigo-400">
-                  {formatINR(currentSummary.hostelAccommodationFee)}
+                  {formatINR(hostelActual)}
                 </td>
-                <td className="py-3 px-4 text-emerald-400 font-mono">₹0 (Matched)</td>
+                <td className="py-3 px-4 text-emerald-400 font-mono">
+                  {formatINR((catBudgets.hostelAccommodation || 2600) - hostelActual)}
+                </td>
                 <td className="py-3 px-4 text-right">
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                     On Target
@@ -180,10 +337,10 @@ export const BudgetManagementPage: React.FC = () => {
                   {formatINR(catBudgets.hostelMess || 2800)}
                 </td>
                 <td className="py-3 px-4 font-mono font-bold text-emerald-400">
-                  {formatINR(currentSummary.totalMessExpense)}
+                  {formatINR(messActual)}
                 </td>
                 <td className="py-3 px-4 font-mono text-slate-400">
-                  {formatINR((catBudgets.hostelMess || 2800) - currentSummary.totalMessExpense)}
+                  {formatINR((catBudgets.hostelMess || 2800) - messActual)}
                 </td>
                 <td className="py-3 px-4 text-right">
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
@@ -196,15 +353,24 @@ export const BudgetManagementPage: React.FC = () => {
               <tr className="hover:bg-slate-800/30 transition">
                 <td className="py-3 px-4 font-bold text-slate-200">Outside Living & Food</td>
                 <td className="py-3 px-4 font-mono font-bold text-slate-300">
-                  {formatINR(currentBudget.totalBudget - (catBudgets.hostelAccommodation || 2600) - (catBudgets.hostelMess || 2800))}
+                  {formatINR(
+                    Math.max(
+                      0,
+                      activeTotalBudget -
+                        (catBudgets.hostelAccommodation || 2600) -
+                        (catBudgets.hostelMess || 2800)
+                    )
+                  )}
                 </td>
                 <td className="py-3 px-4 font-mono font-bold text-amber-400">
-                  {formatINR(currentSummary.totalOutsideExpense)}
+                  {formatINR(outsideActual)}
                 </td>
                 <td className="py-3 px-4 font-mono text-slate-400">
                   {formatINR(
-                    (currentBudget.totalBudget - (catBudgets.hostelAccommodation || 2600) - (catBudgets.hostelMess || 2800)) -
-                      currentSummary.totalOutsideExpense
+                    activeTotalBudget -
+                      (catBudgets.hostelAccommodation || 2600) -
+                      (catBudgets.hostelMess || 2800) -
+                      outsideActual
                   )}
                 </td>
                 <td className="py-3 px-4 text-right">
@@ -222,8 +388,8 @@ export const BudgetManagementPage: React.FC = () => {
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Adjust Monthly Budget Limits"
-        description="Set total monthly limit and fine-tune allocations across categories"
+        title={`Adjust Monthly Budget Limits &bull; ${activePeriod}`}
+        description="Set total monthly ceiling and fine-tune allocations across cost centers"
       >
         <form onSubmit={handleSaveBudget} className="space-y-4">
           <Input
@@ -273,8 +439,8 @@ export const BudgetManagementPage: React.FC = () => {
             <Button variant="outline" size="sm" type="button" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button variant="primary" size="sm" type="submit">
-              Save Budget Limits
+            <Button variant="primary" size="sm" type="submit" disabled={submitting}>
+              {submitting ? 'Saving...' : 'Save Budget Limits'}
             </Button>
           </div>
         </form>

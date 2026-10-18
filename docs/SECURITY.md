@@ -156,3 +156,23 @@ The structured JSON logger automatically sanitizes objects before outputting:
 - Logs record: `performedBy` (Admin ObjectId), `performerEmail`, `action`, `entityType`, `entityId`, `changesSummary`, and timestamp.
 - Passwords, cookies, tokens, and database credentials are strictly omitted from audit records.
 
+---
+
+## 8. Analytics Privacy Barrier & Monthly Budget RBAC (Phase 5)
+
+### 8.1 Public Dashboard Privacy Barrier & Publication Gate
+- **Draft Status Gatekeeping**: Public visitors and registered users calling `GET /api/public/dashboard` are checked against `PublishedReport.findOne({ billingPeriod, isPublished: true })`.
+- **Zero Information Leakage in Draft Mode**: If a billing period has not been explicitly published by the Super Admin, the public endpoint returns a sanitized `{ isPublished: false, message: "Financial data for YYYY-MM is currently in draft status..." }` payload. No intermediate KPI numbers, payment statuses, daily runs, or outside expense categories are exposed.
+- **Privacy Projection on Published Data**: When published, data returned consists purely of high-level aggregated totals (sum of cost centers, weekly summaries, category percentages). Individual transactional rows, merchant notes, payment methods, receipt links, student emails, and user identifiers are strictly scrubbed from the response.
+
+### 8.2 Monthly Budget RBAC & Financial Integrity
+- **Super Admin Exclusive**: Only authenticated users with the `super_admin` role (`requireSuperAdmin`) can create, update, or delete monthly budgets (`/api/admin/budgets/*`).
+- **CSRF Defense**: All state-mutating budget operations (`POST`, `PATCH`, `DELETE`) enforce origin verification (`csrfOriginProtection`).
+- **Duplicate Prevention**: A unique compound index on `{ billingPeriod: 1 }` prevents concurrent or duplicate budget allocations for the same calendar month (returns HTTP 409 Conflict).
+- **Division-by-Zero Defense**: Missing or zero budgets are handled deterministically without throwing exceptions or returning `Infinity` / `NaN`.
+
+### 8.3 Authoritative Server-Side Calculation
+- All KPI numbers, budget remaining amounts, utilization percentages, average daily run rates, and month-over-month variances are calculated authoritatively on the backend using integer paise arithmetic.
+- Frontend clients do not calculate authoritative financial figures or perform raw record aggregations.
+
+

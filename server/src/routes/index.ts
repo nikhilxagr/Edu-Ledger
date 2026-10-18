@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { healthRoutes } from './health.routes.js';
 import { authRoutes } from './auth.routes.js';
 import { adminRoutes } from './admin/index.js';
+import { publicRoutes } from './public.routes.js';
 
 const router = Router();
 
@@ -10,6 +11,9 @@ router.use('/health', healthRoutes);
 
 // Authentication & Identity Endpoints (/api/auth/*)
 router.use('/auth', authRoutes);
+
+// Public Reporting & Dashboard Endpoints (/api/public/*)
+router.use('/public', publicRoutes);
 
 // Protected Super Admin Financial Management Endpoints (/api/admin/*)
 router.use('/admin', adminRoutes);
@@ -26,10 +30,15 @@ router.get('/', (_req, res) => {
         health: '/api/health',
         readiness: '/api/health/ready',
         auth: '/api/auth',
+        public: {
+          dashboard: '/api/public/dashboard',
+        },
         admin: {
           hostelFees: '/api/admin/hostel-fees',
           mess: '/api/admin/mess',
           outsideExpenses: '/api/admin/outside-expenses',
+          budgets: '/api/admin/budgets',
+          analytics: '/api/admin/analytics/dashboard',
         },
       },
     },
@@ -37,3 +46,4 @@ router.get('/', (_req, res) => {
 });
 
 export const apiRoutes = router;
+

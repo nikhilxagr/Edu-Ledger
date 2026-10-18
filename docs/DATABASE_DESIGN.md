@@ -280,24 +280,24 @@ interface IOutsideExpense {
 
 ---
 
-### 3.6 Collection: `budgets`
-Tracks overall and category-specific financial limits for each billing period.
+### 3.6 Collection: `budgets` (`MonthlyBudget`)
+Tracks overall and category-specific financial limits for each billing period, stored strictly in integer paise.
 
 ```typescript
-interface IBudget {
+interface IMonthlyBudget {
   _id: mongoose.Types.ObjectId;
   billingPeriod: string; // "YYYY-MM" - Unique
-  totalBudget: number;   // Total monthly target in INR
-  categoryBudgets: {
-    hostelAccommodation?: number; // e.g., 2600
-    hostelMess?: number;
-    restaurants?: number;
-    street_food?: number;
-    online_order?: number;
-    snacks?: number;
-    groceries?: number;
-    beverages?: number;
-    other?: number;
+  totalBudgetPaise: number; // Positive integer paise (e.g. 800000 = ₹8,000.00)
+  categoryBudgetsPaise: {
+    hostelAccommodation?: number; // e.g. 260000
+    hostelMess?: number;          // e.g. 320000
+    restaurants?: number;         // e.g. 80000
+    street_food?: number;         // e.g. 50000
+    online_order?: number;        // e.g. 50000
+    snacks?: number;              // e.g. 30000
+    groceries?: number;           // e.g. 40000
+    beverages?: number;           // e.g. 20000
+    other?: number;               // e.g. 10000
   };
   notes?: string;
   createdBy: mongoose.Types.ObjectId;
@@ -310,14 +310,42 @@ interface IBudget {
 
 ---
 
-### 3.7 Collection: `auditLogs`
+### 3.7 Collection: `publishedReports` (`PublishedReport`)
+Tracks administrative report publication lifecycle for public portal gatekeeping.
+
+```typescript
+interface IPublishedReport {
+  _id: mongoose.Types.ObjectId;
+  billingPeriod: string; // "YYYY-MM" - Unique
+  isPublished: boolean;  // true if visible to public visitors
+  publishedAt?: Date;
+  publishedBy?: mongoose.Types.ObjectId;
+  summaryPaise?: {
+    totalExpenditurePaise: number;
+    hostelFeePaise: number;
+    messFeePaise: number;
+    outsideExpensePaise: number;
+    budgetPaise?: number;
+  };
+  notes?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+```
+**Indexes**:
+- `{ billingPeriod: 1 }` (Unique)
+- `{ isPublished: 1, billingPeriod: -1 }`
+
+---
+
+### 3.8 Collection: `auditLogs`
 Immutable record of all administrative operations, mutations, and status changes.
 
 ```typescript
 interface IAuditLog {
   _id: mongoose.Types.ObjectId;
   action: 'CREATE' | 'UPDATE' | 'DELETE' | 'PUBLISH' | 'UNPUBLISH' | 'LOGIN' | 'SETTINGS_CHANGE';
-  entityType: 'hostel_fee' | 'mess_log' | 'outside_expense' | 'budget' | 'billing_period' | 'user' | 'setting';
+  entityType: 'hostel_fee' | 'mess_log' | 'outside_expense' | 'budget' | 'billing_period' | 'published_report' | 'user' | 'setting';
   entityId: string;
   performedBy: mongoose.Types.ObjectId; // User Ref
   ipAddress: string;
@@ -334,7 +362,7 @@ interface IAuditLog {
 
 ---
 
-### 3.8 Collection: `appSettings`
+### 3.9 Collection: `appSettings`
 Stores application-wide configuration defaults.
 
 ```typescript
@@ -388,4 +416,50 @@ interface IAppSetting {
   - A **Charge** is an assessed liability (e.g. `HostelFeeRecord` for the period).
   - An **Expense** is consumption incurred during the billing cycle.
   - A **Payment** is the settlement transaction for an assessed charge. Recording a payment MUST NEVER be treated as an additional expense to prevent double-counting.
+
+### Rule 5: Phase 5 Analytics KPI Formulas, Division-by-Zero Handling & Payment Ledger
+
+The dedicated analytics service (`server/src/services/analytics.service.ts`) executes all calculations strictly on the backend using integer paise arithmetic:
+
+1. **Hostel Accommodation Charges**:
+   $$\text{hostelAccommodationPaise} = \text{HostelFeeRecord.amountPaise}$$
+   (Resolved from the period's immutable fee snapshot; default ₹2,600 / `260000` paise).
+2. **Mess Expenditure**:
+   $$\text{messExpenditurePaise} = \begin{cases} \text{MessBillingPeriod.fixedFeePaise} & \text{if } \text{billingMode} = \text{'fixed'} \\ \sum \text{MealRecord.costPaise} \ (\text{attended} = \text{true}) & \text{if } \text{billingMode} = \text{'per\_meal'} \end{cases}$$
+3. **Outside Spending**:
+   $$\text{outsideSpendingPaise} = \sum_{i=1}^{7} \text{OutsideExpense.amountPaise}$$
+   Sum across all 7 spending categories (`restaurants`, `street_food`, `online_order`, `snacks`, `groceries`, `beverages`, `other`). Each record is counted exactly once.
+4. **Total Recognized Expenditure**:
+   $$\text{totalRecognizedExpenditurePaise} = \text{hostelAccommodationPaise} + \text{messExpenditurePaise} + \text{outsideSpendingPaise}$$
+5. **Monthly Budget**:
+   $$\text{monthlyBudgetPaise} = \text{MonthlyBudget.totalBudgetPaise} \quad (\text{or } 0 \text{ if unconfigured})$$
+6. **Remaining Budget**:
+   $$\text{remainingBudgetPaise} = \begin{cases} \text{monthlyBudgetPaise} - \text{totalRecognizedExpenditurePaise} & \text{if } \text{monthlyBudgetPaise} > 0 \\ \text{null} & \text{if } \text{monthlyBudgetPaise} = 0 \end{cases}$$
+7. **Budget Utilization %**:
+   $$\text{budgetUtilizationPct} = \begin{cases} \text{round}\left(\frac{\text{totalRecognizedExpenditurePaise}}{\text{monthlyBudgetPaise}} \times 100, 2\right) & \text{if } \text{monthlyBudgetPaise} > 0 \\ 0 & \text{if } \text{monthlyBudgetPaise} = 0 \end{cases}$$
+   *Division-by-Zero Guard*: When budget is 0 or unconfigured, utilization evaluates safely to `0%` and `isOverBudget` evaluates to `false`.
+8. **Average Daily Spending**:
+   $$\text{averageDailySpendingPaise} = \text{round}\left(\frac{\text{totalRecognizedExpenditurePaise}}{\text{daysElapsed}}\right)$$
+   Where:
+   - For past completed months: $\text{daysElapsed} = \text{daysInMonth}$.
+   - For current active month: $\text{daysElapsed} = \max(1, \min(\text{currentDayOfMonth}, \text{daysInMonth}))$.
+   - For future months: $\text{daysElapsed} = 1$.
+   Accompanied by an explicit dynamic human-readable explanation string.
+9. **Highest Spending Day**:
+   $$\text{highestSpendingDay} = \arg\max_{d \in \text{month}} (\text{dailyAccommodationPaise}_d + \text{dailyMessPaise}_d + \text{dailyOutsidePaise}_d)$$
+   Identifies the calendar date (`YYYY-MM-DD`) and peak expenditure amount in paise.
+
+**Payment Ledger Invariants**:
+- $\text{amountChargedPaise} = \text{HostelFeeRecord.amountPaise} + (\text{fixedFeePaise} \text{ or } \text{perMealMessPaise})$.
+- $\text{amountPaidPaise} = \sum \text{Charges with } \text{status} = \text{'paid'}$.
+- $\text{outstandingAmountPaise} = \sum \text{Charges with } \text{status} = \text{'pending'}$.
+- Settling a charge (`status = 'paid'`) decrements `outstandingAmountPaise` and increments `amountPaidPaise`, but NEVER adds an expense to `recognizedExpenditurePaise`.
+
+**Month-over-Month (MoM) Comparison**:
+- $\text{absoluteChangePaise} = \text{currentTotalPaise} - \text{previousTotalPaise}$.
+- $\text{percentageChange} = \frac{\text{absoluteChangePaise}}{\text{previousTotalPaise}} \times 100$ (when previous > 0).
+- If previous month has no records: $\text{hasPreviousData} = \text{false}$, $\text{percentageChange} = 0$, displayed with an honest "No previous cycle records" state.
+
+**Timezone Policy**:
+- All month boundaries (`YYYY-MM-01T00:00:00.000Z` to end-of-month `23:59:59.999Z`) and date grouping strings (`YYYY-MM-DD`) are calculated deterministically using UTC to guarantee identical aggregation results regardless of server hosting region.
 

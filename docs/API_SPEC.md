@@ -64,11 +64,12 @@
 | | `PUT/DELETE /api/v1/admin/mess/daily/:id` | Denied | Denied | Allowed |
 | **Outside Expenses**| `GET/POST /api/v1/admin/outside-expenses` | Denied | Denied | Allowed |
 | | `PUT/DELETE /api/v1/admin/outside-expenses/:id`| Denied | Denied | Allowed |
-| **Budgets** | `GET/PUT /api/v1/admin/budgets/:period` | Denied | Denied | Allowed |
-| **Analytics & Pub** | `GET /api/v1/admin/analytics/*` | Denied | Denied | Allowed |
-| | `POST /api/v1/admin/billing-periods/:period/publish`| Denied | Denied | Allowed |
-| **Audit & Settings**| `GET /api/v1/admin/audit-logs` | Denied | Denied | Allowed |
-| | `GET/PUT /api/v1/admin/settings` | Denied | Denied | Allowed |
+| **Budgets** | `GET/POST /api/admin/budgets` | Denied | Denied | Allowed |
+| | `GET/PATCH/DELETE /api/admin/budgets/:period` | Denied | Denied | Allowed |
+| **Analytics & Pub** | `GET /api/admin/analytics/dashboard` | Denied | Denied | Allowed |
+| | `POST /api/admin/analytics/publish` | Denied | Denied | Allowed |
+| **Audit & Settings**| `GET /api/admin/audit-logs` | Denied | Denied | Allowed |
+| | `GET/PUT /api/admin/settings` | Denied | Denied | Allowed |
 
 ---
 
@@ -505,39 +506,204 @@ All authentication endpoints are mounted consistently under `/api/auth` and `/ap
 
 ---
 
-### 3.6 Super Admin Budgets & Analytics
+### 3.6 Super Admin Monthly Budget Management (`/api/admin/budgets`)
 
-#### `GET /api/v1/admin/budgets/:period`
-- **Description**: Fetches total budget, category allocations, and calculates variance against current period actuals.
-- **Permission**: Super Admin
-
-#### `PUT /api/v1/admin/budgets/:period`
-- **Description**: Creates or updates monthly budget targets.
-- **Permission**: Super Admin
-- **Request Body (Zod: `BudgetSchema`)**:
+#### `GET /api/admin/budgets`
+- **Description**: Returns all configured monthly budgets sorted chronologically descending (`billingPeriod: -1`).
+- **Permission**: Super Admin (`requireSuperAdmin`)
+- **Response (200 OK)**:
   ```json
   {
-    "totalBudget": 8000.00,
-    "categoryBudgets": {
-      "hostelAccommodation": 2600.00,
-      "hostelMess": 3200.00,
-      "restaurants": 800.00,
-      "street_food": 500.00,
-      "online_order": 500.00,
-      "groceries": 400.00
-    },
-    "notes": "Strict target for mid-term exam month"
+    "success": true,
+    "data": [
+      {
+        "_id": "6711a1234567890abcdef001",
+        "billingPeriod": "2026-10",
+        "totalBudgetPaise": 800000,
+        "categoryBudgetsPaise": {
+          "hostelAccommodation": 260000,
+          "hostelMess": 320000,
+          "restaurants": 80000,
+          "street_food": 50000,
+          "online_order": 50000,
+          "groceries": 40000
+        },
+        "notes": "Mid-term examination target",
+        "createdAt": "2026-10-01T00:00:00.000Z",
+        "updatedAt": "2026-10-01T00:00:00.000Z"
+      }
+    ]
   }
   ```
 
-#### `POST /api/v1/admin/billing-periods/:period/publish`
-- **Description**: Publishes the monthly period, rendering its aggregated reports and downloads visible to Public Visitors and Registered Students.
-- **Permission**: Super Admin
-- **Request Body**: `{ "publish": true }`
+#### `GET /api/admin/budgets/:billingPeriod`
+- **Description**: Fetches the budget record for a specific billing period.
+- **Permission**: Super Admin (`requireSuperAdmin`)
+- **Response (200 OK)**: Single budget document or `404 Not Found`.
+
+#### `POST /api/admin/budgets`
+- **Description**: Creates a new monthly budget record for an unconfigured billing period. Enforces unique constraint on `billingPeriod` (409 Conflict if already exists).
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+- **Request Body (Zod: `createBudgetSchema`)**:
+  ```json
+  {
+    "billingPeriod": "2026-10",
+    "totalBudgetPaise": 800000,
+    "categoryBudgetsPaise": {
+      "hostelAccommodation": 260000,
+      "hostelMess": 320000,
+      "restaurants": 80000,
+      "street_food": 50000
+    },
+    "notes": "Target for October"
+  }
+  ```
+- **Response (201 Created)**: Returns created budget and writes to `AuditLog`.
+
+#### `PATCH /api/admin/budgets/:billingPeriod`
+- **Description**: Updates total budget or category allocations for the specified month.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+- **Request Body (Zod: `updateBudgetSchema`)**:
+  ```json
+  {
+    "totalBudgetPaise": 850000,
+    "categoryBudgetsPaise": {
+      "groceries": 60000
+    },
+    "notes": "Updated groceries allocation"
+  }
+  ```
+- **Response (200 OK)**: Returns updated budget and writes to `AuditLog`.
+
+#### `DELETE /api/admin/budgets/:billingPeriod`
+- **Description**: Removes the budget for the specified month.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+- **Response (200 OK)**: `{ "success": true, "message": "Budget deleted successfully" }` and writes to `AuditLog`.
 
 ---
 
-### 3.7 Super Admin Audit Logs & Application Settings
+### 3.7 Super Admin Analytics & Dashboard (`/api/admin/analytics`)
+
+#### `GET /api/admin/analytics/dashboard`
+- **Description**: Returns authoritative, backend-calculated financial analytics for the specified billing period. Includes all 9 KPIs, payment status separation, daily run rates, cost centers, category breakdowns, month-over-month comparisons, budget variances, and deterministic observations.
+- **Permission**: Super Admin (`requireSuperAdmin`)
+- **Query Params**: `billingPeriod=YYYY-MM` (e.g., `2026-10`)
+- **Response (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": {
+      "billingPeriod": "2026-10",
+      "kpis": {
+        "hostelAccommodationPaise": 260000,
+        "messExpenditurePaise": 320000,
+        "outsideSpendingPaise": 120000,
+        "totalRecognizedExpenditurePaise": 700000,
+        "monthlyBudgetPaise": 800000,
+        "remainingBudgetPaise": 100000,
+        "budgetUtilizationPct": 87.5,
+        "isOverBudget": false,
+        "averageDailySpendingPaise": 38888,
+        "averageDailySpendingExplanation": "Calculated across 18 elapsed days in October 2026 (₹7,000.00 / 18 days)",
+        "daysElapsed": 18,
+        "highestSpendingDay": {
+          "date": "2026-10-01",
+          "amountPaise": 260000,
+          "hasSpending": true
+        }
+      },
+      "paymentStatus": {
+        "amountChargedPaise": 580000,
+        "amountPaidPaise": 580000,
+        "outstandingAmountPaise": 0,
+        "recognizedExpenditurePaise": 700000
+      },
+      "charts": {
+        "dailySpendingTrend": [
+          { "date": "2026-10-01", "accommodationPaise": 260000, "messPaise": 0, "outsidePaise": 0, "totalPaise": 260000 }
+        ],
+        "weeklySummary": [
+          { "weekLabel": "Week 1", "startDate": "2026-10-01", "endDate": "2026-10-07", "totalPaise": 260000 }
+        ],
+        "costCenterBreakdown": [
+          { "name": "Hostel Accommodation", "amountPaise": 260000, "percentage": 37.14 },
+          { "name": "Mess Expenditure", "amountPaise": 320000, "percentage": 45.71 },
+          { "name": "Outside Spending", "amountPaise": 120000, "percentage": 17.14 }
+        ],
+        "outsideCategoryBreakdown": [
+          { "category": "street_food", "amountPaise": 120000, "percentage": 100 }
+        ]
+      },
+      "monthOverMonth": {
+        "currentPeriod": "2026-10",
+        "previousPeriod": "2026-09",
+        "hasPreviousData": true,
+        "currentTotalPaise": 700000,
+        "previousTotalPaise": 650000,
+        "absoluteChangePaise": 50000,
+        "percentageChange": 7.69,
+        "trend": "increased"
+      },
+      "categoryBudgetProgress": [
+        {
+          "category": "restaurants",
+          "limitPaise": 80000,
+          "spentPaise": 50000,
+          "remainingPaise": 30000,
+          "utilizationPct": 62.5,
+          "isOverBudget": false
+        }
+      ],
+      "observations": [
+        { "id": "budget-status", "type": "info", "text": "Spending is currently within the configured monthly budget (87.5% utilized)." },
+        { "id": "mom-total", "type": "warning", "text": "Total spending increased by 7.7% (+₹500.00) compared to previous month (2026-09)." }
+      ],
+      "publicationStatus": {
+        "isPublished": false,
+        "publishedAt": null
+      }
+    }
+  }
+  ```
+
+#### `POST /api/admin/analytics/publish`
+- **Description**: Toggles publication status of a monthly cycle. When `publish: true`, public visitors can view the aggregated dashboard; when `publish: false`, public access is barred behind a draft state.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+- **Request Body (Zod: `publishReportSchema`)**:
+  ```json
+  {
+    "billingPeriod": "2026-10",
+    "publish": true
+  }
+  ```
+- **Response (200 OK)**: Returns updated `PublishedReport` record and writes to `AuditLog`.
+
+---
+
+### 3.8 Public Aggregate Analytics (`/api/public`)
+
+#### `GET /api/public/dashboard`
+- **Description**: Returns published, anonymized aggregate analytics for public visitors and registered students.
+- **Permission**: Public Visitor / Registered User / Super Admin (no credentials required)
+- **Query Params**: `billingPeriod=YYYY-MM`
+- **Privacy & Draft Guard**:
+  - If the period is **NOT published**, returns:
+    ```json
+    {
+      "success": true,
+      "data": {
+        "billingPeriod": "2026-10",
+        "isPublished": false,
+        "message": "Financial data for 2026-10 is currently in draft status and awaiting administrator review."
+      }
+    }
+    ```
+    Zero private expenses, receipts, payment details, or intermediate totals are leaked.
+  - If the period is **published**, returns identical anonymized KPI cards, charts, and observations without exposing individual transactional rows or student metadata.
+
+---
+
+### 3.9 Super Admin Audit Logs & Application Settings
 
 #### `GET /api/v1/admin/audit-logs`
 - **Description**: Returns paginated, immutable audit logs with filter criteria (entityType, action, date range).

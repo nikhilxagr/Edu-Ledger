@@ -6,6 +6,8 @@ import {
 import { adminHostelFeeRoutes } from './hostelFee.routes.js';
 import { adminMessRoutes } from './mess.routes.js';
 import { adminOutsideExpenseRoutes } from './outsideExpense.routes.js';
+import { adminBudgetRoutes } from './budget.routes.js';
+import { adminAnalyticsRoutes } from './analytics.routes.js';
 
 const router = Router();
 
@@ -17,5 +19,8 @@ router.use(requireSuperAdmin);
 router.use('/hostel-fees', adminHostelFeeRoutes);
 router.use('/mess', adminMessRoutes);
 router.use('/outside-expenses', adminOutsideExpenseRoutes);
+router.use('/budgets', adminBudgetRoutes);
+router.use('/analytics', adminAnalyticsRoutes);
 
 export const adminRoutes = router;
+
