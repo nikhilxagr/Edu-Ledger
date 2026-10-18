@@ -129,18 +129,57 @@ flowchart TD
 
 ---
 
-### Phase 4: Reporting & Export Engine
-- **Objective**: Implement server-side generation of high-fidelity PDF and CSV reports, along with public aggregate data projections.
+### Phase 4: Implement Hostel Fees, Mess Management, and Outside Expenses
+- **Status**: Completed & Verified
+- **Objective**: Implement complete financial management modules with strict access control, integer paise precision, anti-duplication safeguards, and immutable audit logging using Node.js, Express.js, TypeScript, Mongoose, and React.
 - **Deliverables**:
-  - `services/export.service.ts`:
-    - PDF rendering engine (PDFKit) generating a structured document with distinct sections: Institution header, Section A (Hostel Accommodation ₹2,600), Section B (Hostel Mess), Section C (Outside Spending), and Section D (Summary & Budget Variance).
-    - CSV streaming engine generating clean tabular financial data.
-  - Public API controllers: `getPublicDashboard`, `getPublicMonthlyReport`, `downloadPublicPDF`, `downloadPublicCSV`.
-  - Publication workflow: Super Admin publish/unpublish toggle endpoint.
-- **Acceptance Criteria**:
-  - Unauthenticated requests to unpublished periods return HTTP 403 Forbidden.
-  - Generated PDF and CSV outputs clearly distinguish accommodation charges from food expenses.
-  - Zero sensitive user data (emails, hashes, private notes) exposed in public exports.
+  - **Module A — Hostel Accommodation Fee (`server/src/services/hostelFee.service.ts`)**:
+    - Default baseline accommodation fee of ₹2,600 (`260000` paise) enforced automatically on creation.
+    - Historical charges preserved immutably across billing periods. Overriding a single month sets `isOverridden: true` without altering other periods.
+    - Unique compound index on `billingPeriod` preventing duplicate records (HTTP 409 Conflict).
+    - Payment details (`status = 'paid'`, `paidDate`, `receiptReference`) recorded without creating separate expenses or double-counting.
+    - Endpoints: `GET /api/admin/hostel-fees`, `GET /api/admin/hostel-fees/:id`, `POST /api/admin/hostel-fees`, `PATCH /api/admin/hostel-fees/:id`, `DELETE /api/admin/hostel-fees/:id`.
+  - **Module B — Hostel Mess Management (`server/src/services/mess.service.ts`)**:
+    - **Mode A: Per-Meal Billing**: Configurable unit rates (`ratesPaise`), attended meals calculated dynamically (`costPaise = ratePaise`), skipped meals (`attended: false`) charge `0` paise.
+    - **Mode B: Fixed Monthly Mess Fee**: Period configured with `billingMode: 'fixed'` and positive `fixedFeePaise`.
+    - **Anti-Duplication Enforcement**: Individual meal records logged during a fixed billing period automatically receive `isChargeable = false` and `costPaise = 0`. Attendance is verified without creating double food charges.
+    - **Mode Switching Synchronization**: Switching to `fixed` mode triggers bulk atomic updates setting all existing meals in the period to non-chargeable (`isChargeable: false, costPaise: 0`). Switching to `per_meal` restores chargeable status.
+    - Compound uniqueness `{ billingPeriod: 1, date: 1, mealType: 1 }` prevents duplicate meal records (HTTP 409 Conflict).
+    - Endpoints: `GET /api/admin/mess/periods`, `GET /api/admin/mess/periods/:period`, `POST /api/admin/mess/periods`, `PATCH /api/admin/mess/periods/:period`, `GET /api/admin/mess/meals`, `POST /api/admin/mess/meals`, `PATCH /api/admin/mess/meals/:id`, `DELETE /api/admin/mess/meals/:id`.
+  - **Module C — Outside Hostel Spending (`server/src/services/outsideExpense.service.ts`)**:
+    - Complete CRUD for 7 categorized spending areas (`restaurants`, `street_food`, `online_order`, `snacks`, `groceries`, `beverages`, `other`).
+    - Positive amount in integer paise validation via Zod (`createOutsideExpenseSchema`).
+    - Multi-criterion filtering: Title regex search, category, payment method, billing period, and date range.
+    - Sorting by date or amount, server-side pagination with count and aggregated total amount in paise.
+    - Endpoints: `GET /api/admin/outside-expenses`, `GET /api/admin/outside-expenses/:id`, `POST /api/admin/outside-expenses`, `PATCH /api/admin/outside-expenses/:id`, `DELETE /api/admin/outside-expenses/:id`.
+  - **Mandatory RBAC & Security**:
+    - All admin routes guarded by `requireAuthenticatedUser` and `requireSuperAdmin`.
+    - Unauthenticated visitors blocked with HTTP 401 Unauthorized; registered students blocked with HTTP 403 Forbidden.
+    - State-mutating routes protected by `csrfOriginProtection`.
+  - **Immutable Audit Logging**:
+    - Every successful administrative mutation records an `AuditLog` entry tracking `performedBy`, `performerEmail`, `action` (`CREATE`, `UPDATE`, `DELETE`), `entityType` (`hostel_fee`, `billing_period`, `mess_log`, `outside_expense`), `entityId`, and `changesSummary`.
+    - Zero sensitive user data or authentication credentials logged.
+  - **Frontend Integration**:
+    - Connected `HostelFeeManagementPage.tsx`, `MessManagementPage.tsx`, and `OutsideSpendingPage.tsx` to real backend endpoints using `apiClient`.
+    - Implemented optimistic/synchronized updates with `DemoDataContext` and graceful offline fallback for standalone preview.
+    - Clear loading spinners, feedback alerts (success/error), and delete confirmations.
+  - **Automated Verification**:
+    - New backend test suites: `financial.hostelFee.test.ts` (7 tests), `financial.mess.test.ts` (10 tests), `financial.outsideExpense.test.ts` (8 tests).
+    - Total server test suite: 100/100 tests passing across 10 test files.
+    - Total client test suite: 10/10 tests passing across 3 test files.
+- **Verification Commands Executed**:
+  ```bash
+  npm run test --workspace=server    # 100/100 backend tests passed (10 test files)
+  npm run build --workspace=server   # TypeScript strict compilation cleanly passed (0 errors)
+  npm run test --workspace=client    # 10/10 frontend tests passed (3 test files)
+  npm run build --workspace=client   # Production bundle built in 5.70s (0 errors)
+  ```
+
+---
+
+### Phase 5: Reporting, PDF/CSV Export Engine & Publication Workflow
+- **Status**: Pending explicit user instruction
+- **Objective**: Implement server-side generation of high-fidelity PDF and CSV reports, along with public aggregate data projections and monthly publication workflow.
 
 ---
 

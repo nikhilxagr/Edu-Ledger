@@ -307,108 +307,201 @@ All authentication endpoints are mounted consistently under `/api/auth` and `/ap
 
 ---
 
-### 3.3 Super Admin Hostel Fee Management
+### 3.3 Super Admin Hostel Fee Management (`/api/admin/hostel-fees`)
 
-#### `GET /api/v1/admin/hostel-fees`
-- **Description**: Lists historical hostel fee schedules, effective dates, and default baseline rate (₹2,600).
-- **Permission**: Super Admin
+#### `GET /api/admin/hostel-fees`
+- **Description**: Lists all hostel fee records across billing periods, sorted newest first. Includes amount in integer paise, payment status, and baseline override indicator.
+- **Permission**: Super Admin (`requireSuperAdmin`)
+- **Query Params**: `billingPeriod=YYYY-MM`, `status=pending|paid|waived` (optional)
+- **Response (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": {
+      "records": [
+        {
+          "_id": "6711fe981234567890abcdef",
+          "billingPeriod": "2026-10",
+          "amountPaise": 260000,
+          "status": "pending",
+          "isOverridden": false,
+          "remarks": "Standard room allotment"
+        }
+      ]
+    }
+  }
+  ```
 
-#### `POST /api/v1/admin/hostel-fees`
-- **Description**: Creates or updates a hostel fee baseline schedule for upcoming periods without altering past records.
-- **Permission**: Super Admin
-- **Request Body (Zod: `HostelFeeScheduleSchema`)**:
+#### `POST /api/admin/hostel-fees`
+- **Description**: Creates a hostel fee record for a specific billing period. Enforces default baseline of ₹2,600 (`260000` paise) if amount is omitted. Prevents duplicate records for the same period with 409 Conflict.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+- **Request Body (Zod: `createHostelFeeSchema`)**:
   ```json
   {
     "billingPeriod": "2026-11",
-    "monthlyRate": 2600.00,
-    "effectiveFrom": "2026-11-01T00:00:00.000Z",
-    "notes": "Standard university hostel accommodation charge"
+    "amountPaise": 260000,
+    "status": "pending",
+    "remarks": "Standard term accommodation charge"
   }
   ```
+- **Response (201 Created)**: Returns created record and writes to `AuditLog`.
 
-#### `PATCH /api/v1/admin/billing-periods/:period/hostel-fee`
-- **Description**: Updates payment status (`paid`, `pending`, `waived`) or overrides the specific period's accommodation snapshot.
-- **Permission**: Super Admin
+#### `PATCH /api/admin/hostel-fees/:id`
+- **Description**: Updates payment status (`paid`, `pending`, `waived`), payment details (`paidDate`, `receiptReference`), or overrides amount for an authorized fee record.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+- **Request Body (Zod: `updateHostelFeeSchema`)**:
+  ```json
+  {
+    "status": "paid",
+    "paidDate": "2026-10-05T10:00:00.000Z",
+    "receiptReference": "REC-OCT-2026-001",
+    "remarks": "Paid via SBI Collect"
+  }
+  ```
+- **Response (200 OK)**: Returns updated record and writes to `AuditLog`.
+
+#### `DELETE /api/admin/hostel-fees/:id`
+- **Description**: Deletes an authorized hostel fee record and creates an audit entry.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+- **Response (200 OK)**: `{ "success": true, "data": null, "message": "Hostel fee record deleted successfully." }`
 
 ---
 
-### 3.4 Super Admin Mess Management & Deduplication
+### 3.4 Super Admin Mess Management & Deduplication (`/api/admin/mess`)
 
-#### `GET /api/v1/admin/mess/period/:period`
-- **Description**: Retrieves current mess configuration, active billing mode, and meal summary.
-- **Permission**: Super Admin
+#### `GET /api/admin/mess/periods`
+- **Description**: Lists all mess billing periods with configured mode (`fixed` vs `per_meal`), rates, and calculated total expense.
+- **Permission**: Super Admin (`requireSuperAdmin`)
 
-#### `PUT /api/v1/admin/mess/period/:period/mode`
-- **Description**: Toggles billing mode between `fixed` and `per_meal`. If switching to `fixed`, validates that no conflicting per-meal billings remain active.
-- **Permission**: Super Admin
-- **Request Body (Zod: `MessModeSchema`)**:
-  ```json
-  {
-    "messBillingMode": "fixed" // or "per_meal"
-  }
-  ```
+#### `GET /api/admin/mess/periods/:period`
+- **Description**: Retrieves single mess billing period configuration.
+- **Permission**: Super Admin (`requireSuperAdmin`)
 
-#### `POST /api/v1/admin/mess/fixed`
-- **Description**: Sets or updates the fixed monthly mess fee for the given period. Fails with 409 Conflict if period mode is `per_meal`.
-- **Permission**: Super Admin
-- **Request Body (Zod: `FixedMessFeeSchema`)**:
+#### `POST /api/admin/mess/periods` & `PATCH /api/admin/mess/periods/:period`
+- **Description**: Creates or updates mess billing period configuration.
+  - When switching from `per_meal` to `fixed`, automatically executes bulk recalculation setting all meal records in the period to `isChargeable: false, costPaise: 0`, preventing double-counting against the fixed fee.
+  - When switching from `fixed` to `per_meal`, recalculates meals to chargeable rates based on attendance.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+- **Request Body (Zod: `messPeriodSchema` / `updateMessPeriodSchema`)**:
   ```json
   {
     "billingPeriod": "2026-10",
-    "amount": 3200.00,
-    "paymentStatus": "paid",
-    "paidDate": "2026-10-05T00:00:00.000Z",
-    "remarks": "October full mess subscription"
+    "billingMode": "fixed",
+    "fixedFeePaise": 320000,
+    "fixedPaymentStatus": "paid",
+    "ratesPaise": {
+      "breakfast": 3000,
+      "lunch": 5000,
+      "snacks": 2000,
+      "dinner": 5000
+    },
+    "remarks": "October fixed dining subscription"
   }
   ```
+- **Response (200 OK)**: Returns updated period and writes to `AuditLog`.
 
-#### `POST /api/v1/admin/mess/daily`
-- **Description**: Logs a single meal attendance or bulk logs meals. Fails with 409 Conflict if duplicate log exists for the same date & meal type.
-- **Permission**: Super Admin
-- **Request Body (Zod: `MessDailyLogSchema`)**:
+#### `GET /api/admin/mess/meals`
+- **Description**: Lists meal consumption records with optional filters.
+- **Permission**: Super Admin (`requireSuperAdmin`)
+- **Query Params**: `billingPeriod=YYYY-MM`, `date=YYYY-MM-DD`, `mealType=lunch`, `attended=true|false`
+
+#### `POST /api/admin/mess/meals`
+- **Description**: Logs a single meal attendance record.
+  - Enforces compound uniqueness on `{ billingPeriod, date, mealType }` (409 Conflict on duplicate).
+  - Anti-duplication guarantee: If the billing period is configured as `fixed`, meal is created with `isChargeable: false` and `costPaise: 0`.
+  - In `per_meal` mode, attended meal charges `ratePaise`; skipped meal (`attended: false`) charges `0` paise.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+- **Request Body (Zod: `createMealRecordSchema`)**:
   ```json
   {
     "billingPeriod": "2026-10",
     "date": "2026-10-18",
     "mealType": "lunch",
-    "rate": 75.00,
+    "ratePaise": 5000,
     "attended": true,
-    "notes": "Special festive lunch"
+    "notes": "Sunday special meal"
   }
   ```
+- **Response (201 Created)**: Returns created meal record and writes to `AuditLog`.
+
+#### `PATCH /api/admin/mess/meals/:id`
+- **Description**: Updates meal record (attendance, rate, notes) and recalculates period total if chargeable.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+
+#### `DELETE /api/admin/mess/meals/:id`
+- **Description**: Deletes meal record and recalculates period totals.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
 
 ---
 
-### 3.5 Super Admin Outside Spending
+### 3.5 Super Admin Outside Spending (`/api/admin/outside-expenses`)
 
-#### `GET /api/v1/admin/outside-expenses`
-- **Description**: Paginated query of outside expenditures with filtering by period, category, date range, and payment method.
-- **Permission**: Super Admin
-- **Query Params**: `period=2026-10&category=street_food&page=1&limit=20`
-
-#### `POST /api/v1/admin/outside-expenses`
-- **Description**: Creates a new outside expense entry. Automatically triggers period aggregate recalculation and audit log entry.
-- **Permission**: Super Admin
-- **Request Body (Zod: `CreateOutsideExpenseSchema`)**:
+#### `GET /api/admin/outside-expenses`
+- **Description**: Paginated query of outside expenditures with filtering by search term (regex), category, payment method, billing period, and date range. Includes aggregated total amount in integer paise.
+- **Permission**: Super Admin (`requireSuperAdmin`)
+- **Query Params**:
+  - `billingPeriod=YYYY-MM`
+  - `search=string`
+  - `category=restaurants|street_food|online_order|snacks|groceries|beverages|other`
+  - `paymentMethod=cash|upi|debit_card|credit_card|net_banking`
+  - `startDate=YYYY-MM-DD`, `endDate=YYYY-MM-DD`
+  - `sortBy=date|amountPaise`, `sortOrder=asc|desc`
+  - `page=number`, `limit=number`
+- **Response (200 OK)**:
   ```json
   {
-    "title": "Evening Tea & Snacks",
-    "amount": 120.00,
-    "category": "street_food",
-    "date": "2026-10-18",
-    "billingPeriod": "2026-10",
-    "paymentMethod": "upi",
-    "notes": "Chai and bun maska with study group"
+    "success": true,
+    "data": {
+      "expenses": [
+        {
+          "_id": "6711fe981234567890abcdef",
+          "title": "Evening Tea & Snacks",
+          "amountPaise": 12000,
+          "category": "street_food",
+          "date": "2026-10-18",
+          "billingPeriod": "2026-10",
+          "paymentMethod": "upi",
+          "notes": "Study group snack"
+        }
+      ],
+      "pagination": {
+        "page": 1,
+        "limit": 50,
+        "total": 1,
+        "totalPages": 1,
+        "totalAmountPaise": 12000
+      }
+    }
   }
   ```
 
-#### `PUT /api/v1/admin/outside-expenses/:id`
-- **Description**: Updates an existing expense. Logs diff in audit log.
-- **Permission**: Super Admin
+#### `GET /api/admin/outside-expenses/:id`
+- **Description**: Retrieves single outside expense by ID.
+- **Permission**: Super Admin (`requireSuperAdmin`)
 
-#### `DELETE /api/v1/admin/outside-expenses/:id`
-- **Description**: Soft or hard deletes an expense and updates monthly totals.
-- **Permission**: Super Admin
+#### `POST /api/admin/outside-expenses`
+- **Description**: Creates a new outside expense. Validates positive integer paise and supported category/paymentMethod enums.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+- **Request Body (Zod: `createOutsideExpenseSchema`)**:
+  ```json
+  {
+    "title": "Grocery Market Essentials",
+    "amountPaise": 125000,
+    "category": "groceries",
+    "date": "2026-10-18",
+    "paymentMethod": "upi",
+    "notes": "Weekly fruits & oat milk"
+  }
+  ```
+- **Response (201 Created)**: Returns created expense and writes to `AuditLog`.
+
+#### `PATCH /api/admin/outside-expenses/:id`
+- **Description**: Updates an existing outside expense and logs changes in `AuditLog`.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
+
+#### `DELETE /api/admin/outside-expenses/:id`
+- **Description**: Deletes an outside expense and creates an audit entry.
+- **Permission**: Super Admin (`requireSuperAdmin`, `csrfOriginProtection`)
 
 ---
 

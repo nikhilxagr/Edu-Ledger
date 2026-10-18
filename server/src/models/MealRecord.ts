@@ -85,7 +85,7 @@ MealRecordSchema.index(
 
 // Pre-validate hook: Compute costPaise accurately before saving
 MealRecordSchema.pre('validate', function (next) {
-  if (this.isModified('attended') || this.isModified('ratePaise') || this.isModified('isChargeable')) {
+  if (this.isNew || this.isModified('attended') || this.isModified('ratePaise') || this.isModified('isChargeable')) {
     if (!this.isChargeable || !this.attended) {
       this.costPaise = 0;
     } else {

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { healthRoutes } from './health.routes.js';
 import { authRoutes } from './auth.routes.js';
+import { adminRoutes } from './admin/index.js';
 
 const router = Router();
 
@@ -9,6 +10,9 @@ router.use('/health', healthRoutes);
 
 // Authentication & Identity Endpoints (/api/auth/*)
 router.use('/auth', authRoutes);
+
+// Protected Super Admin Financial Management Endpoints (/api/admin/*)
+router.use('/admin', adminRoutes);
 
 // Root API v1 Gateway Metadata
 router.get('/', (_req, res) => {
@@ -21,12 +25,11 @@ router.get('/', (_req, res) => {
       endpoints: {
         health: '/api/health',
         readiness: '/api/health/ready',
-        auth: {
-          signup: 'POST /api/auth/signup',
-          login: 'POST /api/auth/login',
-          adminLogin: 'POST /api/auth/admin/login',
-          logout: 'POST /api/auth/logout',
-          me: 'GET /api/auth/me',
+        auth: '/api/auth',
+        admin: {
+          hostelFees: '/api/admin/hostel-fees',
+          mess: '/api/admin/mess',
+          outsideExpenses: '/api/admin/outside-expenses',
         },
       },
     },

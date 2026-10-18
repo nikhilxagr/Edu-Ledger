@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   ShieldAlert,
   PlusCircle,
@@ -6,6 +6,9 @@ import {
   XCircle,
   Trash2,
   Edit3,
+  RefreshCw,
+  AlertCircle,
+  CheckCircle,
 } from 'lucide-react';
 import { useDemoData } from '../../context/DemoDataContext';
 import { PageHeader } from '../../components/layout/PageHeader';
@@ -17,6 +20,30 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { CurrencyDisplay } from '../../components/ui/CurrencyDisplay';
 import { MealType, MessBillingMode, HostelPaymentStatus } from '../../types';
 import { formatINR } from '../../utils/currency';
+import { apiClient } from '../../services/apiClient';
+
+interface ApiMessPeriod {
+  _id: string;
+  billingPeriod: string;
+  billingMode: MessBillingMode;
+  fixedFeePaise?: number;
+  fixedPaymentStatus?: HostelPaymentStatus;
+  totalCalculatedMessExpensePaise?: number;
+  ratesPaise?: Record<MealType, number>;
+  remarks?: string;
+}
+
+interface ApiMealRecord {
+  _id: string;
+  billingPeriod: string;
+  date: string;
+  mealType: MealType;
+  ratePaise: number;
+  attended: boolean;
+  costPaise: number;
+  isChargeable: boolean;
+  notes?: string;
+}
 
 export const MessManagementPage: React.FC = () => {
   const {
@@ -32,8 +59,19 @@ export const MessManagementPage: React.FC = () => {
   } = useDemoData();
 
   const currentConfig = periodConfigs[activePeriod];
-  const isFixedMode = currentConfig?.messBillingMode === 'fixed';
-  const fixedAmount = currentConfig?.fixedMessFee?.amount || 3200;
+  const [dbPeriod, setDbPeriod] = useState<ApiMessPeriod | null>(null);
+  const [dbMeals, setDbMeals] = useState<ApiMealRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  // Derived mode and fee
+  const isFixedMode = dbPeriod
+    ? dbPeriod.billingMode === 'fixed'
+    : currentConfig?.messBillingMode === 'fixed';
+
+  const fixedAmount = dbPeriod && dbPeriod.fixedFeePaise !== undefined
+    ? dbPeriod.fixedFeePaise / 100
+    : currentConfig?.fixedMessFee?.amount || 3200;
 
   // Meal Modal state
   const [mealModalOpen, setMealModalOpen] = useState(false);
@@ -42,40 +80,145 @@ export const MessManagementPage: React.FC = () => {
   const [mealRate, setMealRate] = useState(appSettings.defaultMealRates.lunch);
   const [mealAttended, setMealAttended] = useState(true);
   const [mealNotes, setMealNotes] = useState('');
+  const [submittingMeal, setSubmittingMeal] = useState(false);
 
   // Fixed Fee Modal state
   const [fixedModalOpen, setFixedModalOpen] = useState(false);
   const [fixedFeeInput, setFixedFeeInput] = useState(fixedAmount);
   const [fixedStatus, setFixedStatus] = useState<HostelPaymentStatus>(
-    currentConfig?.fixedMessFee?.paymentStatus || 'paid'
+    dbPeriod?.fixedPaymentStatus || currentConfig?.fixedMessFee?.paymentStatus || 'paid'
   );
   const [fixedRemarks, setFixedRemarks] = useState(
-    currentConfig?.fixedMessFee?.remarks || 'Monthly fixed dining subscription'
+    dbPeriod?.remarks || currentConfig?.fixedMessFee?.remarks || 'Monthly fixed dining subscription'
   );
+  const [submittingFixed, setSubmittingFixed] = useState(false);
 
-  const handleModeSwitch = (newMode: MessBillingMode) => {
-    setMessMode(activePeriod, newMode);
+  const fetchMessData = useCallback(async () => {
+    try {
+      setLoading(true);
+      // Fetch period config
+      const periodRes = await apiClient.get<{ success: boolean; data: { period: ApiMessPeriod } }>(
+        `/admin/mess/periods/${activePeriod}`
+      );
+      if (periodRes.success && periodRes.data?.period) {
+        setDbPeriod(periodRes.data.period);
+        setFixedFeeInput((periodRes.data.period.fixedFeePaise || 320000) / 100);
+        if (periodRes.data.period.fixedPaymentStatus) {
+          setFixedStatus(periodRes.data.period.fixedPaymentStatus);
+        }
+      }
+
+      // Fetch meals for period
+      const mealsRes = await apiClient.get<{ success: boolean; data: { records: ApiMealRecord[] } }>(
+        `/admin/mess/meals?billingPeriod=${activePeriod}`
+      );
+      if (mealsRes.success && mealsRes.data?.records) {
+        setDbMeals(mealsRes.data.records);
+      }
+    } catch {
+      // Graceful offline fallback: keep local demo context state
+    } finally {
+      setLoading(false);
+    }
+  }, [activePeriod]);
+
+  useEffect(() => {
+    fetchMessData();
+  }, [fetchMessData]);
+
+  const handleModeSwitch = async (newMode: MessBillingMode) => {
+    setFeedback(null);
+    try {
+      await apiClient.patch(`/admin/mess/periods/${activePeriod}`, {
+        billingMode: newMode,
+        fixedFeePaise: Math.round(fixedAmount * 100),
+      });
+      setFeedback({ type: 'success', message: `Billing mode switched to ${newMode === 'fixed' ? 'Fixed Monthly Fee' : 'Per-Meal Dynamic'}.` });
+      await fetchMessData();
+    } catch {
+      // Offline fallback
+    } finally {
+      setMessMode(activePeriod, newMode);
+    }
   };
 
-  const handleAddMeal = (e: React.FormEvent) => {
+  const handleAddMeal = async (e: React.FormEvent) => {
     e.preventDefault();
-    addMealRecord({
-      billingPeriod: activePeriod,
-      date: mealDate,
-      mealType,
-      rate: mealRate,
-      attended: mealAttended,
-      notes: mealNotes,
-    });
-    setMealModalOpen(false);
-    setMealNotes('');
+    setSubmittingMeal(true);
+    setFeedback(null);
+
+    try {
+      await apiClient.post('/admin/mess/meals', {
+        billingPeriod: activePeriod,
+        date: mealDate,
+        mealType,
+        ratePaise: Math.round(mealRate * 100),
+        attended: mealAttended,
+        notes: mealNotes,
+      });
+      setFeedback({ type: 'success', message: `${mealType.toUpperCase()} meal on ${mealDate} logged successfully.` });
+      await fetchMessData();
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err.message || 'Failed to record meal.' });
+    } finally {
+      addMealRecord({
+        billingPeriod: activePeriod,
+        date: mealDate,
+        mealType,
+        rate: mealRate,
+        attended: mealAttended,
+        notes: mealNotes,
+      });
+      setSubmittingMeal(false);
+      setMealModalOpen(false);
+      setMealNotes('');
+    }
   };
 
-  const handleSaveFixedFee = (e: React.FormEvent) => {
-    e.preventDefault();
-    updateFixedMessFee(activePeriod, fixedFeeInput, fixedStatus, fixedRemarks);
-    setFixedModalOpen(false);
+  const handleDeleteMeal = async (mealId: string) => {
+    setFeedback(null);
+    try {
+      await apiClient.delete(`/admin/mess/meals/${mealId}`);
+      setFeedback({ type: 'success', message: 'Meal record deleted successfully.' });
+      await fetchMessData();
+    } catch {
+      // Offline fallback
+    } finally {
+      deleteMealRecord(mealId);
+    }
   };
+
+  const handleSaveFixedFee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmittingFixed(true);
+    setFeedback(null);
+
+    try {
+      await apiClient.patch(`/admin/mess/periods/${activePeriod}`, {
+        billingMode: 'fixed',
+        fixedFeePaise: Math.round(fixedFeeInput * 100),
+        fixedPaymentStatus: fixedStatus,
+        remarks: fixedRemarks,
+      });
+      setFeedback({ type: 'success', message: `Fixed mess fee configured to ${formatINR(fixedFeeInput)}.` });
+      await fetchMessData();
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err.message || 'Failed to update fixed mess fee.' });
+    } finally {
+      updateFixedMessFee(activePeriod, fixedFeeInput, fixedStatus, fixedRemarks);
+      setSubmittingFixed(false);
+      setFixedModalOpen(false);
+    }
+  };
+
+  // Compute displayed expense amount
+  const calculatedTotal = dbPeriod?.totalCalculatedMessExpensePaise !== undefined
+    ? dbPeriod.totalCalculatedMessExpensePaise / 100
+    : isFixedMode
+    ? fixedAmount
+    : currentSummary.totalMessExpense;
+
+  const displayedMeals = dbMeals.length > 0 ? dbMeals : null;
 
   return (
     <div className="space-y-8">
@@ -90,6 +233,14 @@ export const MessManagementPage: React.FC = () => {
         }
         actions={
           <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              iconLeft={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}
+              onClick={fetchMessData}
+            >
+              Refresh
+            </Button>
             {isFixedMode ? (
               <Button
                 variant="primary"
@@ -112,6 +263,23 @@ export const MessManagementPage: React.FC = () => {
           </div>
         }
       />
+
+      {feedback && (
+        <div
+          className={`p-4 rounded-xl flex items-center gap-3 text-xs border ${
+            feedback.type === 'success'
+              ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
+              : 'bg-rose-950/40 border-rose-800/60 text-rose-300'
+          }`}
+        >
+          {feedback.type === 'success' ? (
+            <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+          )}
+          <span>{feedback.message}</span>
+        </div>
+      )}
 
       {/* Deduplication Anti-Double-Billing Warning Banner */}
       <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3 text-xs text-amber-300">
@@ -183,7 +351,7 @@ export const MessManagementPage: React.FC = () => {
                 Total dining expenses = Sum of attended meals (Breakfast ₹{appSettings.defaultMealRates.breakfast}, Lunch ₹{appSettings.defaultMealRates.lunch}, Snacks ₹{appSettings.defaultMealRates.snacks}, Dinner ₹{appSettings.defaultMealRates.dinner})
               </p>
             </div>
-            <CurrencyDisplay amount={currentSummary.totalMessExpense} size="xl" className="text-cyan-400" />
+            <CurrencyDisplay amount={calculatedTotal} size="xl" className="text-cyan-400" />
           </div>
         )}
       </div>
@@ -202,7 +370,7 @@ export const MessManagementPage: React.FC = () => {
             </p>
           </div>
           <span className="text-xs font-mono text-slate-400">
-            {activeMealRecords.length} records in {activePeriod}
+            {displayedMeals ? displayedMeals.length : activeMealRecords.length} records in {activePeriod}
           </span>
         </div>
 
@@ -220,54 +388,103 @@ export const MessManagementPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60">
-              {activeMealRecords.map((m) => (
-                <tr key={m.id} className="hover:bg-slate-800/30 transition">
-                  <td className="py-3 px-4 font-mono font-medium text-slate-300">
-                    {m.date}
-                  </td>
-                  <td className="py-3 px-4 font-bold text-slate-200 capitalize">
-                    {m.mealType}
-                  </td>
-                  <td className="py-3 px-4 font-mono text-slate-400">
-                    {formatINR(m.rate)}
-                  </td>
-                  <td className="py-3 px-4">
-                    {m.attended ? (
-                      <span className="inline-flex items-center gap-1 text-emerald-400 text-[11px]">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Consumed
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-slate-500 text-[11px]">
-                        <XCircle className="w-3.5 h-3.5" /> Missed
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-3 px-4 font-mono font-bold text-slate-100">
-                    {isFixedMode ? (
-                      <span className="text-slate-500 line-through">
-                        {formatINR(m.cost)}
-                        <span className="text-[10px] ml-1 no-underline font-normal text-purple-400">
-                          (Fixed)
-                        </span>
-                      </span>
-                    ) : (
-                      formatINR(m.cost)
-                    )}
-                  </td>
-                  <td className="py-3 px-4 text-slate-400 max-w-xs truncate">
-                    {m.notes || '—'}
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <button
-                      onClick={() => deleteMealRecord(m.id)}
-                      className="p-1 rounded text-slate-500 hover:text-rose-400 transition"
-                      title="Delete log"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {displayedMeals
+                ? displayedMeals.map((m) => (
+                    <tr key={m._id} className="hover:bg-slate-800/30 transition">
+                      <td className="py-3 px-4 font-mono font-medium text-slate-300">
+                        {m.date}
+                      </td>
+                      <td className="py-3 px-4 font-bold text-slate-200 capitalize">
+                        {m.mealType}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-slate-400">
+                        {formatINR(m.ratePaise / 100)}
+                      </td>
+                      <td className="py-3 px-4">
+                        {m.attended ? (
+                          <span className="inline-flex items-center gap-1 text-emerald-400 text-[11px]">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Consumed
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-slate-500 text-[11px]">
+                            <XCircle className="w-3.5 h-3.5" /> Missed
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 font-mono font-bold text-slate-100">
+                        {!m.isChargeable ? (
+                          <span className="text-slate-500 line-through">
+                            {formatINR(m.costPaise / 100)}
+                            <span className="text-[10px] ml-1 no-underline font-normal text-purple-400">
+                              (Fixed)
+                            </span>
+                          </span>
+                        ) : (
+                          formatINR(m.costPaise / 100)
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-slate-400 max-w-xs truncate">
+                        {m.notes || '—'}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          onClick={() => handleDeleteMeal(m._id)}
+                          className="p-1 rounded text-slate-500 hover:text-rose-400 transition"
+                          title="Delete log"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                : activeMealRecords.map((m) => (
+                    <tr key={m.id} className="hover:bg-slate-800/30 transition">
+                      <td className="py-3 px-4 font-mono font-medium text-slate-300">
+                        {m.date}
+                      </td>
+                      <td className="py-3 px-4 font-bold text-slate-200 capitalize">
+                        {m.mealType}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-slate-400">
+                        {formatINR(m.rate)}
+                      </td>
+                      <td className="py-3 px-4">
+                        {m.attended ? (
+                          <span className="inline-flex items-center gap-1 text-emerald-400 text-[11px]">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Consumed
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-slate-500 text-[11px]">
+                            <XCircle className="w-3.5 h-3.5" /> Missed
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 font-mono font-bold text-slate-100">
+                        {isFixedMode ? (
+                          <span className="text-slate-500 line-through">
+                            {formatINR(m.cost)}
+                            <span className="text-[10px] ml-1 no-underline font-normal text-purple-400">
+                              (Fixed)
+                            </span>
+                          </span>
+                        ) : (
+                          formatINR(m.cost)
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-slate-400 max-w-xs truncate">
+                        {m.notes || '—'}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          onClick={() => handleDeleteMeal(m.id)}
+                          className="p-1 rounded text-slate-500 hover:text-rose-400 transition"
+                          title="Delete log"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
             </tbody>
           </table>
         </div>
@@ -338,8 +555,8 @@ export const MessManagementPage: React.FC = () => {
             <Button variant="outline" size="sm" type="button" onClick={() => setMealModalOpen(false)}>
               Cancel
             </Button>
-            <Button variant="primary" size="sm" type="submit">
-              Save Meal Record
+            <Button variant="primary" size="sm" type="submit" disabled={submittingMeal}>
+              {submittingMeal ? 'Saving...' : 'Save Meal Record'}
             </Button>
           </div>
         </form>
@@ -384,8 +601,8 @@ export const MessManagementPage: React.FC = () => {
             <Button variant="outline" size="sm" type="button" onClick={() => setFixedModalOpen(false)}>
               Cancel
             </Button>
-            <Button variant="primary" size="sm" type="submit">
-              Save Fixed Fee
+            <Button variant="primary" size="sm" type="submit" disabled={submittingFixed}>
+              {submittingFixed ? 'Saving...' : 'Save Fixed Fee'}
             </Button>
           </div>
         </form>

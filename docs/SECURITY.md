@@ -117,6 +117,42 @@ The structured JSON logger automatically sanitizes objects before outputting:
 | View own profile (`/api/auth/me`) | Disallowed (401) | Allowed (200) | Allowed (200) |
 | Log out (`/api/auth/logout`) | Allowed | Allowed | Allowed |
 | Verify admin status (`/api/auth/admin/verify`) | Disallowed (401) | Disallowed (403) | Allowed (200) |
-| Mutate financial records | Disallowed (401) | Disallowed (403) | Allowed (Phase 4) |
-| Publish/unpublish reports | Disallowed (401) | Disallowed (403) | Allowed (Phase 4) |
-| Inspect audit logs | Disallowed (401) | Disallowed (403) | Allowed (Phase 4) |
+| Mutate financial records | Disallowed (401) | Disallowed (403) | Allowed (200) |
+| Publish/unpublish reports | Disallowed (401) | Disallowed (403) | Allowed (Phase 5) |
+| Inspect audit logs | Disallowed (401) | Disallowed (403) | Allowed (Phase 5) |
+
+---
+
+## 7. Financial Data Integrity & Anti-Duplication Safeguards (Phase 4)
+
+### 7.1 Mandatory Backend RBAC for Financial Mutations
+- All endpoints under `/api/admin/*` are strictly guarded by `requireAuthenticatedUser` and `requireSuperAdmin`.
+- Mutations (`POST`, `PATCH`, `DELETE`) are additionally protected by `csrfOriginProtection`.
+- Client role spoofing is impossible: the authenticated user's role is extracted from verified JWT HttpOnly cookies and re-verified against active MongoDB user status on every request.
+
+### 7.2 Integer Paise Precision Standard (`server/src/utils/money.ts`)
+- All monetary amounts across the database schemas (`HostelFeeRecord`, `MessBillingPeriod`, `MealRecord`, `OutsideExpense`) are stored in integer paise (`1 INR = 100 Paise`).
+- Eliminates floating-point rounding errors and precision loss.
+- Conversions to Rupees occur strictly at the presentation boundary.
+
+### 7.3 Domain Boundary & Anti-Duplication Controls
+- **Hostel Accommodation Fee**:
+  - Maintained in an isolated ledger (`HostelFeeRecord`) distinct from mess and outside expenses.
+  - Baseline ₹2,600 (`260000` paise) is enforced by default.
+  - Historical snapshots are immutable across billing periods; editing or overriding a period does not alter other past records.
+  - Payment settlement updates status (`status = 'paid'`, `paidDate`, `receiptReference`) without creating duplicate expenditure lines.
+- **Hostel Mess Anti-Duplication**:
+  - Two mutually exclusive modes (`fixed` vs `per_meal`).
+  - In Fixed Mode: All meal attendance records in that period have `isChargeable = false` and `costPaise = 0`. The fixed monthly fee is the sole recognized expense. Meals recorded are pure attendance checks and do not double-bill.
+  - In Per-Meal Mode: Meals are dynamically charged based on verified attendance (`attended: true`). Skipped meals (`attended: false`) charge 0 paise.
+  - Mode Switching Synchronization: Switching to `fixed` mode triggers bulk atomic updates setting all meals in the period to non-chargeable with 0 paise cost.
+  - Unique Constraint: Compound unique index on `{ billingPeriod, date, mealType }` prevents duplicate meal logging.
+- **Outside Spending Controls**:
+  - Title and category sanitization with positive paise amounts enforced via Zod (`createOutsideExpenseSchema`).
+  - Pagination, sorting, and regex searches are strictly isolated to prevent Denial-of-Service via unbounded collection scans.
+
+### 7.4 Comprehensive Audit Trail
+- Every administrative mutation (`CREATE`, `UPDATE`, `DELETE`) across hostel fees, mess periods, meal records, and outside expenses logs an immutable entry to `AuditLog`.
+- Logs record: `performedBy` (Admin ObjectId), `performerEmail`, `action`, `entityType`, `entityId`, `changesSummary`, and timestamp.
+- Passwords, cookies, tokens, and database credentials are strictly omitted from audit records.
+

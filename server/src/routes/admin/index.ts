@@ -1,0 +1,21 @@
+import { Router } from 'express';
+import {
+  requireAuthenticatedUser,
+  requireSuperAdmin,
+} from '../../middleware/auth.middleware.js';
+import { adminHostelFeeRoutes } from './hostelFee.routes.js';
+import { adminMessRoutes } from './mess.routes.js';
+import { adminOutsideExpenseRoutes } from './outsideExpense.routes.js';
+
+const router = Router();
+
+// Mandatory Access Control: Require valid session AND Super Admin role for all administrative endpoints
+router.use(requireAuthenticatedUser);
+router.use(requireSuperAdmin);
+
+// Mount Administrative Sub-Modules
+router.use('/hostel-fees', adminHostelFeeRoutes);
+router.use('/mess', adminMessRoutes);
+router.use('/outside-expenses', adminOutsideExpenseRoutes);
+
+export const adminRoutes = router;

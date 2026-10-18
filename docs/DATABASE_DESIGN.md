@@ -35,43 +35,43 @@ erDiagram
         date updatedAt
     }
 
-    HOSTEL_FEE_SCHEDULE {
+    HOSTEL_FEE_RECORD {
         ObjectId _id PK
         string billingPeriod UK "YYYY-MM"
-        number monthlyRate "Default 2600"
-        date effectiveFrom
-        date effectiveTo
-        string notes
-        ObjectId createdBy FK
+        number amountPaise "Default 260000 (₹2,600.00)"
+        date dueDate
+        string status "pending | paid | waived"
+        date paidDate
+        string receiptReference
+        string remarks
+        boolean isOverridden
         date createdAt
         date updatedAt
     }
 
-    MONTHLY_BILLING_PERIOD {
+    MESS_BILLING_PERIOD {
         ObjectId _id PK
         string billingPeriod UK "YYYY-MM"
-        object hostelFeeSnapshot "rate, status, paidDate, remarks"
-        string messBillingMode "fixed | per_meal"
-        object fixedMessFee "amount, paidDate, status"
-        number totalHostelExpense
-        number totalMessExpense
-        number totalOutsideExpense
-        number totalExpense
-        boolean isPublished
-        date publishedAt
-        ObjectId publishedBy FK
+        string billingMode "fixed | per_meal"
+        number fixedFeePaise "Required if billingMode is fixed"
+        string fixedPaymentStatus "pending | paid | waived"
+        number totalCalculatedMessExpensePaise
+        string status "active | closed"
+        object ratesPaise "breakfast, lunch, snacks, dinner"
+        string remarks
         date createdAt
         date updatedAt
     }
 
-    MESS_DAILY_LOG {
+    MEAL_RECORD {
         ObjectId _id PK
         string billingPeriod "YYYY-MM"
         string date "YYYY-MM-DD"
         string mealType "breakfast | lunch | snacks | dinner"
-        number rate
+        number ratePaise
         boolean attended
-        number cost
+        number costPaise "0 if not attended or fixed mode"
+        boolean isChargeable "false if billingMode is fixed"
         string notes
         date createdAt
         date updatedAt
@@ -80,13 +80,13 @@ erDiagram
     OUTSIDE_EXPENSE {
         ObjectId _id PK
         string title
-        number amount "INR with 2 decimals"
+        number amountPaise "Positive integer paise"
         string category "restaurants | street_food | online_order | snacks | groceries | beverages | other"
-        date date
+        string date "YYYY-MM-DD"
         string billingPeriod "YYYY-MM"
         string paymentMethod "cash | upi | debit_card | credit_card | net_banking"
         string notes
-        string receiptUrl
+        string receiptReference
         ObjectId createdBy FK
         date createdAt
         date updatedAt

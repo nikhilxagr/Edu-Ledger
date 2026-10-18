@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Receipt,
   PlusCircle,
@@ -7,6 +7,9 @@ import {
   Trash2,
   ArrowUpDown,
   Calendar,
+  RefreshCw,
+  AlertCircle,
+  CheckCircle,
 } from 'lucide-react';
 import { useDemoData } from '../../context/DemoDataContext';
 import { PageHeader } from '../../components/layout/PageHeader';
@@ -19,6 +22,19 @@ import { CurrencyDisplay } from '../../components/ui/CurrencyDisplay';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { OutsideExpense, OutsideExpenseCategory, PaymentMethod } from '../../types';
 import { formatINR } from '../../utils/currency';
+import { apiClient } from '../../services/apiClient';
+
+interface ApiOutsideExpense {
+  _id: string;
+  title: string;
+  amountPaise: number;
+  category: OutsideExpenseCategory;
+  date: string;
+  billingPeriod: string;
+  paymentMethod: PaymentMethod;
+  notes?: string;
+  receiptReference?: string;
+}
 
 export const OutsideSpendingPage: React.FC = () => {
   const {
@@ -35,6 +51,12 @@ export const OutsideSpendingPage: React.FC = () => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('all');
   const [sortField, setSortField] = useState<'date' | 'amount'>('date');
   const [sortAsc, setSortAsc] = useState(false);
+
+  // Backend state
+  const [dbExpenses, setDbExpenses] = useState<ApiOutsideExpense[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Add / Edit Modal State
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -69,6 +91,40 @@ export const OutsideSpendingPage: React.FC = () => {
     { value: 'net_banking', label: 'Net Banking' },
   ];
 
+  const fetchExpenses = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await apiClient.get<{
+        success: boolean;
+        data: {
+          expenses: ApiOutsideExpense[];
+          pagination: { total: number; totalAmountPaise: number };
+        };
+      }>('/admin/outside-expenses', {
+        params: {
+          billingPeriod: activePeriod,
+          search: searchTerm.trim() || undefined,
+          category: selectedCategory !== 'all' ? selectedCategory : undefined,
+          paymentMethod: selectedPaymentMethod !== 'all' ? selectedPaymentMethod : undefined,
+          sortBy: sortField === 'amount' ? 'amountPaise' : 'date',
+          sortOrder: sortAsc ? 'asc' : 'desc',
+        },
+      });
+
+      if (res.success && res.data?.expenses) {
+        setDbExpenses(res.data.expenses);
+      }
+    } catch {
+      // Graceful offline fallback: keep local demo context state
+    } finally {
+      setLoading(false);
+    }
+  }, [activePeriod, searchTerm, selectedCategory, selectedPaymentMethod, sortField, sortAsc]);
+
+  useEffect(() => {
+    fetchExpenses();
+  }, [fetchExpenses]);
+
   const handleOpenAdd = () => {
     setEditingId(null);
     setTitle('');
@@ -80,10 +136,12 @@ export const OutsideSpendingPage: React.FC = () => {
     setIsFormOpen(true);
   };
 
-  const handleOpenEdit = (exp: OutsideExpense) => {
-    setEditingId(exp.id);
+  const handleOpenEdit = (exp: OutsideExpense | ApiOutsideExpense) => {
+    const id = '_id' in exp ? exp._id : exp.id;
+    const amt = 'amountPaise' in exp ? exp.amountPaise / 100 : exp.amount;
+    setEditingId(id);
     setTitle(exp.title);
-    setAmount(exp.amount);
+    setAmount(amt);
     setCategory(exp.category);
     setDate(exp.date);
     setPaymentMethod(exp.paymentMethod);
@@ -91,42 +149,79 @@ export const OutsideSpendingPage: React.FC = () => {
     setIsFormOpen(true);
   };
 
-  const handleSaveExpense = (e: React.FormEvent) => {
+  const handleSaveExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || amount <= 0) return;
 
-    if (editingId) {
-      updateOutsideExpense(editingId, {
-        title,
-        amount,
-        category,
-        date,
-        paymentMethod,
-        notes,
-      });
-    } else {
-      addOutsideExpense({
-        title,
-        amount,
-        category,
-        date,
-        billingPeriod: activePeriod,
-        paymentMethod,
-        notes,
-      });
+    setSubmitting(true);
+    setFeedback(null);
+
+    const expensePayload = {
+      title: title.trim(),
+      amountPaise: Math.round(amount * 100),
+      category,
+      date,
+      billingPeriod: activePeriod,
+      paymentMethod,
+      notes: notes.trim() || undefined,
+    };
+
+    try {
+      if (editingId) {
+        await apiClient.patch(`/admin/outside-expenses/${editingId}`, expensePayload);
+        setFeedback({ type: 'success', message: `Expense '${title}' updated successfully.` });
+      } else {
+        await apiClient.post('/admin/outside-expenses', expensePayload);
+        setFeedback({ type: 'success', message: `Expense '${title}' recorded successfully.` });
+      }
+      await fetchExpenses();
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err.message || 'Failed to save expense.' });
+    } finally {
+      // Keep demo context in sync
+      if (editingId) {
+        updateOutsideExpense(editingId, {
+          title,
+          amount,
+          category,
+          date,
+          paymentMethod,
+          notes,
+        });
+      } else {
+        addOutsideExpense({
+          title,
+          amount,
+          category,
+          date,
+          billingPeriod: activePeriod,
+          paymentMethod,
+          notes,
+        });
+      }
+      setSubmitting(false);
+      setIsFormOpen(false);
     }
-    setIsFormOpen(false);
   };
 
-  const handleConfirmDelete = () => {
-    if (deleteTargetId) {
+  const handleConfirmDelete = async () => {
+    if (!deleteTargetId) return;
+
+    setFeedback(null);
+    try {
+      await apiClient.delete(`/admin/outside-expenses/${deleteTargetId}`);
+      setFeedback({ type: 'success', message: 'Expense deleted successfully.' });
+      await fetchExpenses();
+    } catch {
+      // Offline fallback
+    } finally {
       deleteOutsideExpense(deleteTargetId);
       setDeleteTargetId(null);
     }
   };
 
-  // Filtered & Sorted Expenses
-  const filteredExpenses = useMemo(() => {
+  // Filtered & Sorted fallback for demo data
+  const fallbackFilteredExpenses = useMemo(() => {
     return activeOutsideExpenses
       .filter((exp) => {
         const matchesSearch =
@@ -148,9 +243,11 @@ export const OutsideSpendingPage: React.FC = () => {
       });
   }, [activeOutsideExpenses, searchTerm, selectedCategory, selectedPaymentMethod, sortField, sortAsc]);
 
-  const totalFilteredAmount = useMemo(() => {
-    return filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
-  }, [filteredExpenses]);
+  const hasDbExpenses = dbExpenses.length > 0;
+  const displayedCount = hasDbExpenses ? dbExpenses.length : fallbackFilteredExpenses.length;
+  const displayedTotalAmount = hasDbExpenses
+    ? dbExpenses.reduce((sum, e) => sum + e.amountPaise / 100, 0)
+    : fallbackFilteredExpenses.reduce((sum, e) => sum + e.amount, 0);
 
   return (
     <div className="space-y-8">
@@ -158,16 +255,43 @@ export const OutsideSpendingPage: React.FC = () => {
         title="Outside Hostel Spending Management"
         description={`Categorized student living expenses for ${activePeriod} &bull; Street food, deliveries, groceries & personal supplies`}
         actions={
-          <Button
-            variant="primary"
-            size="sm"
-            iconLeft={<PlusCircle className="w-4 h-4" />}
-            onClick={handleOpenAdd}
-          >
-            Record Outside Expense
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              iconLeft={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}
+              onClick={fetchExpenses}
+            >
+              Refresh
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              iconLeft={<PlusCircle className="w-4 h-4" />}
+              onClick={handleOpenAdd}
+            >
+              Record Outside Expense
+            </Button>
+          </div>
         }
       />
+
+      {feedback && (
+        <div
+          className={`p-4 rounded-xl flex items-center gap-3 text-xs border ${
+            feedback.type === 'success'
+              ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
+              : 'bg-rose-950/40 border-rose-800/60 text-rose-300'
+          }`}
+        >
+          {feedback.type === 'success' ? (
+            <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+          )}
+          <span>{feedback.message}</span>
+        </div>
+      )}
 
       {/* Search & Filter Bar */}
       <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 shadow-lg space-y-4">
@@ -234,17 +358,17 @@ export const OutsideSpendingPage: React.FC = () => {
         {/* Filter Summary */}
         <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs text-slate-400">
           <span>
-            Showing <strong>{filteredExpenses.length}</strong> of <strong>{activeOutsideExpenses.length}</strong> transactions
+            Showing <strong>{displayedCount}</strong> transaction{displayedCount === 1 ? '' : 's'}
           </span>
           <div className="flex items-center gap-2">
-            <span>Filtered Total:</span>
-            <CurrencyDisplay amount={totalFilteredAmount} size="sm" className="text-slate-200" />
+            <span>Total:</span>
+            <CurrencyDisplay amount={displayedTotalAmount} size="sm" className="text-slate-200" />
           </div>
         </div>
       </div>
 
       {/* Outside Expense Table */}
-      {filteredExpenses.length === 0 ? (
+      {displayedCount === 0 ? (
         <EmptyState
           icon={<Receipt className="w-8 h-8 text-slate-500" />}
           title="No Matching Expenses Found"
@@ -268,50 +392,95 @@ export const OutsideSpendingPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">
-                {filteredExpenses.map((exp) => (
-                  <tr key={exp.id} className="hover:bg-slate-800/40 transition">
-                    <td className="py-3.5 px-4 font-bold text-slate-100 max-w-xs truncate">
-                      {exp.title}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700/60">
-                        {exp.category.replace('_', ' ')}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 font-mono font-bold text-indigo-400">
-                      {formatINR(exp.amount)}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-400 font-mono">
-                      {exp.date}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-300 uppercase font-mono text-[10px]">
-                      {exp.paymentMethod.replace('_', ' ')}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-400 max-w-xs truncate">
-                      {exp.notes || '—'}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          onClick={() => handleOpenEdit(exp)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition"
-                          title="Edit expense"
-                          aria-label="Edit expense"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => setDeleteTargetId(exp.id)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 transition"
-                          title="Delete expense"
-                          aria-label="Delete expense"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {hasDbExpenses
+                  ? dbExpenses.map((exp) => (
+                      <tr key={exp._id} className="hover:bg-slate-800/40 transition">
+                        <td className="py-3.5 px-4 font-bold text-slate-100 max-w-xs truncate">
+                          {exp.title}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700/60 capitalize">
+                            {exp.category.replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 font-mono font-bold text-indigo-400">
+                          {formatINR(exp.amountPaise / 100)}
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-400 font-mono">
+                          {exp.date}
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-300 uppercase font-mono text-[10px]">
+                          {exp.paymentMethod.replace('_', ' ')}
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-400 max-w-xs truncate">
+                          {exp.notes || '—'}
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              onClick={() => handleOpenEdit(exp)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition"
+                              title="Edit expense"
+                              aria-label="Edit expense"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => setDeleteTargetId(exp._id)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 transition"
+                              title="Delete expense"
+                              aria-label="Delete expense"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  : fallbackFilteredExpenses.map((exp) => (
+                      <tr key={exp.id} className="hover:bg-slate-800/40 transition">
+                        <td className="py-3.5 px-4 font-bold text-slate-100 max-w-xs truncate">
+                          {exp.title}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700/60 capitalize">
+                            {exp.category.replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 font-mono font-bold text-indigo-400">
+                          {formatINR(exp.amount)}
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-400 font-mono">
+                          {exp.date}
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-300 uppercase font-mono text-[10px]">
+                          {exp.paymentMethod.replace('_', ' ')}
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-400 max-w-xs truncate">
+                          {exp.notes || '—'}
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              onClick={() => handleOpenEdit(exp)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition"
+                              title="Edit expense"
+                              aria-label="Edit expense"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => setDeleteTargetId(exp.id)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 transition"
+                              title="Delete expense"
+                              aria-label="Delete expense"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
               </tbody>
             </table>
           </div>
@@ -382,8 +551,8 @@ export const OutsideSpendingPage: React.FC = () => {
             <Button variant="outline" size="sm" type="button" onClick={() => setIsFormOpen(false)}>
               Cancel
             </Button>
-            <Button variant="primary" size="sm" type="submit">
-              {editingId ? 'Update Record' : 'Save Expense'}
+            <Button variant="primary" size="sm" type="submit" disabled={submitting}>
+              {submitting ? 'Saving...' : editingId ? 'Update Record' : 'Save Expense'}
             </Button>
           </div>
         </form>

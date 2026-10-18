@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   PlusCircle,
   Edit2,
   ShieldCheck,
+  CheckCircle,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { useDemoData } from '../../context/DemoDataContext';
 import { PageHeader } from '../../components/layout/PageHeader';
@@ -14,6 +17,20 @@ import { CurrencyDisplay } from '../../components/ui/CurrencyDisplay';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { HostelPaymentStatus } from '../../types';
 import { formatINR } from '../../utils/currency';
+import { apiClient } from '../../services/apiClient';
+
+interface ApiHostelFeeRecord {
+  _id: string;
+  billingPeriod: string;
+  amountPaise: number;
+  status: HostelPaymentStatus;
+  dueDate?: string;
+  paidDate?: string;
+  receiptReference?: string;
+  remarks?: string;
+  isOverridden?: boolean;
+  createdAt?: string;
+}
 
 export const HostelFeeManagementPage: React.FC = () => {
   const {
@@ -31,11 +48,17 @@ export const HostelFeeManagementPage: React.FC = () => {
     paymentStatus: 'pending' as HostelPaymentStatus,
   };
 
+  // Backend state
+  const [dbRecords, setDbRecords] = useState<ApiHostelFeeRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
   // State for Edit Monthly Fee Modal
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editRate, setEditRate] = useState<number>(currentSnapshot.rate);
   const [editStatus, setEditStatus] = useState<HostelPaymentStatus>(currentSnapshot.paymentStatus);
   const [editRemarks, setEditRemarks] = useState<string>(currentSnapshot.remarks || '');
+  const [submitting, setSubmitting] = useState(false);
 
   // State for Add Schedule Modal
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
@@ -43,23 +66,98 @@ export const HostelFeeManagementPage: React.FC = () => {
   const [schedRate, setSchedRate] = useState(2600);
   const [schedNotes, setSchedNotes] = useState('Default room accommodation rate for new term');
 
+  const fetchHostelFees = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await apiClient.get<{ success: boolean; data: { records: ApiHostelFeeRecord[] } }>(
+        '/admin/hostel-fees'
+      );
+      if (res.success && res.data?.records) {
+        setDbRecords(res.data.records);
+      }
+    } catch {
+      // Graceful offline fallback: continue using local demo state
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchHostelFees();
+  }, [fetchHostelFees]);
+
+  // Find if backend has a record for activePeriod
+  const activeDbRecord = dbRecords.find((r) => r.billingPeriod === activePeriod);
+  const displayedRate = activeDbRecord ? activeDbRecord.amountPaise / 100 : currentSnapshot.rate;
+  const displayedStatus = activeDbRecord ? activeDbRecord.status : currentSnapshot.paymentStatus;
+  const displayedRemarks = activeDbRecord ? activeDbRecord.remarks : currentSnapshot.remarks;
+  const displayedReceipt = activeDbRecord ? activeDbRecord.receiptReference : currentSnapshot.receiptNumber;
+
   const handleOpenEdit = () => {
-    setEditRate(currentSnapshot.rate);
-    setEditStatus(currentSnapshot.paymentStatus);
-    setEditRemarks(currentSnapshot.remarks || '');
+    setEditRate(displayedRate);
+    setEditStatus(displayedStatus);
+    setEditRemarks(displayedRemarks || '');
     setEditModalOpen(true);
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateHostelFee(activePeriod, editRate, editStatus, editRemarks);
-    setEditModalOpen(false);
+    setSubmitting(true);
+    setFeedback(null);
+
+    try {
+      if (activeDbRecord) {
+        await apiClient.patch(`/admin/hostel-fees/${activeDbRecord._id}`, {
+          amountPaise: Math.round(editRate * 100),
+          status: editStatus,
+          remarks: editRemarks,
+        });
+      } else {
+        await apiClient.post('/admin/hostel-fees', {
+          billingPeriod: activePeriod,
+          amountPaise: Math.round(editRate * 100),
+          status: editStatus,
+          remarks: editRemarks,
+        });
+      }
+      setFeedback({ type: 'success', message: `Hostel fee record for ${activePeriod} updated successfully.` });
+      await fetchHostelFees();
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        message: err.message || 'Failed to update hostel fee record on server.',
+      });
+    } finally {
+      // Synchronize demo context so non-admin charts reflect changes immediately
+      updateHostelFee(activePeriod, editRate, editStatus, editRemarks);
+      setSubmitting(false);
+      setEditModalOpen(false);
+    }
   };
 
-  const handleSaveSchedule = (e: React.FormEvent) => {
+  const handleSaveSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
-    addHostelFeeSchedule(schedPeriod, schedRate, schedNotes);
-    setScheduleModalOpen(false);
+    setSubmitting(true);
+    setFeedback(null);
+
+    try {
+      await apiClient.post('/admin/hostel-fees', {
+        billingPeriod: schedPeriod,
+        amountPaise: Math.round(schedRate * 100),
+        remarks: schedNotes,
+      });
+      setFeedback({ type: 'success', message: `Schedule created for ${schedPeriod} at ₹${schedRate}.` });
+      await fetchHostelFees();
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        message: err.message || 'Failed to create schedule on server.',
+      });
+    } finally {
+      addHostelFeeSchedule(schedPeriod, schedRate, schedNotes);
+      setSubmitting(false);
+      setScheduleModalOpen(false);
+    }
   };
 
   return (
@@ -69,6 +167,14 @@ export const HostelFeeManagementPage: React.FC = () => {
         description="Independent shelter & utility accounting &bull; Default baseline: ₹2,600/month &bull; Historical immutability enforced"
         actions={
           <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              iconLeft={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}
+              onClick={fetchHostelFees}
+            >
+              Refresh
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -89,6 +195,23 @@ export const HostelFeeManagementPage: React.FC = () => {
         }
       />
 
+      {feedback && (
+        <div
+          className={`p-4 rounded-xl flex items-center gap-3 text-xs border ${
+            feedback.type === 'success'
+              ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
+              : 'bg-rose-950/40 border-rose-800/60 text-rose-300'
+          }`}
+        >
+          {feedback.type === 'success' ? (
+            <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+          )}
+          <span>{feedback.message}</span>
+        </div>
+      )}
+
       {/* Domain Rule Explanatory Card */}
       <div className="p-4 rounded-2xl bg-indigo-950/30 border border-indigo-800/40 flex items-start gap-3 text-xs text-indigo-300">
         <ShieldCheck className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />
@@ -108,7 +231,7 @@ export const HostelFeeManagementPage: React.FC = () => {
               <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                 Active Cycle Allotment
               </span>
-              <StatusBadge status={currentSnapshot.paymentStatus} variant={currentSnapshot.paymentStatus} />
+              <StatusBadge status={displayedStatus} variant={displayedStatus} />
             </div>
             <h2 className="text-xl sm:text-2xl font-extrabold text-slate-100">
               Hostel Fee Allotment &bull; {activePeriod}
@@ -120,7 +243,7 @@ export const HostelFeeManagementPage: React.FC = () => {
 
           <div className="text-right">
             <span className="text-xs text-slate-400 block">Applied Monthly Fee</span>
-            <CurrencyDisplay amount={currentSnapshot.rate} size="2xl" className="text-indigo-400" />
+            <CurrencyDisplay amount={displayedRate} size="2xl" className="text-indigo-400" />
             <span className="text-[11px] text-slate-500 block mt-0.5">
               Default baseline: {formatINR(appSettings.defaultHostelFee)}
             </span>
@@ -132,22 +255,22 @@ export const HostelFeeManagementPage: React.FC = () => {
           <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800">
             <span className="text-slate-500 block text-[11px] mb-1">Payment Status</span>
             <div className="flex items-center gap-2">
-              <span className="font-bold text-slate-200 capitalize">{currentSnapshot.paymentStatus}</span>
-              <StatusBadge status={currentSnapshot.paymentStatus} variant={currentSnapshot.paymentStatus} />
+              <span className="font-bold text-slate-200 capitalize">{displayedStatus}</span>
+              <StatusBadge status={displayedStatus} variant={displayedStatus} />
             </div>
           </div>
 
           <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800">
             <span className="text-slate-500 block text-[11px] mb-1">Receipt Reference</span>
             <span className="font-mono text-slate-200 font-bold">
-              {currentSnapshot.receiptNumber || 'Pending SBI Allotment No.'}
+              {displayedReceipt || 'Pending SBI Allotment No.'}
             </span>
           </div>
 
           <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800">
             <span className="text-slate-500 block text-[11px] mb-1">Audit Remarks</span>
             <span className="text-slate-300">
-              {currentSnapshot.remarks || 'Standard hostel accommodation rate applied.'}
+              {displayedRemarks || 'Standard hostel accommodation rate applied.'}
             </span>
           </div>
         </div>
@@ -165,7 +288,7 @@ export const HostelFeeManagementPage: React.FC = () => {
             </p>
           </div>
           <span className="text-xs font-mono text-slate-400">
-            {hostelSchedules.length} schedules recorded
+            {dbRecords.length > 0 ? dbRecords.length : hostelSchedules.length} schedules recorded
           </span>
         </div>
 
@@ -175,33 +298,55 @@ export const HostelFeeManagementPage: React.FC = () => {
               <tr className="border-b border-slate-800 text-slate-400 uppercase tracking-wider text-[11px]">
                 <th className="py-3 px-4 font-semibold">Billing Period</th>
                 <th className="py-3 px-4 font-semibold">Monthly Rate (INR)</th>
-                <th className="py-3 px-4 font-semibold">Effective Date</th>
+                <th className="py-3 px-4 font-semibold">Status</th>
                 <th className="py-3 px-4 font-semibold">Schedule Notes</th>
-                <th className="py-3 px-4 font-semibold text-right">Status</th>
+                <th className="py-3 px-4 font-semibold text-right">Audit</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60">
-              {hostelSchedules.map((sched) => (
-                <tr key={sched.id} className="hover:bg-slate-800/30 transition">
-                  <td className="py-3.5 px-4 font-bold text-slate-200">
-                    {sched.billingPeriod}
-                  </td>
-                  <td className="py-3.5 px-4 font-mono font-bold text-indigo-400">
-                    {formatINR(sched.monthlyRate)}
-                  </td>
-                  <td className="py-3.5 px-4 text-slate-400 font-mono">
-                    {new Date(sched.effectiveFrom).toLocaleDateString()}
-                  </td>
-                  <td className="py-3.5 px-4 text-slate-300 max-w-xs truncate">
-                    {sched.notes || 'Standard rate'}
-                  </td>
-                  <td className="py-3.5 px-4 text-right">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-                      Snapshotted
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {dbRecords.length > 0
+                ? dbRecords.map((rec) => (
+                    <tr key={rec._id} className="hover:bg-slate-800/30 transition">
+                      <td className="py-3.5 px-4 font-bold text-slate-200">
+                        {rec.billingPeriod}
+                      </td>
+                      <td className="py-3.5 px-4 font-mono font-bold text-indigo-400">
+                        {formatINR(rec.amountPaise / 100)}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <StatusBadge status={rec.status} variant={rec.status} />
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-300 max-w-xs truncate">
+                        {rec.remarks || 'Standard baseline rate'}
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                          {rec.isOverridden ? 'Adjusted' : 'Baseline'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                : hostelSchedules.map((sched) => (
+                    <tr key={sched.id} className="hover:bg-slate-800/30 transition">
+                      <td className="py-3.5 px-4 font-bold text-slate-200">
+                        {sched.billingPeriod}
+                      </td>
+                      <td className="py-3.5 px-4 font-mono font-bold text-indigo-400">
+                        {formatINR(sched.monthlyRate)}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <StatusBadge status="paid" variant="paid" />
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-300 max-w-xs truncate">
+                        {sched.notes || 'Standard rate'}
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                          Snapshotted
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
             </tbody>
           </table>
         </div>
@@ -247,8 +392,8 @@ export const HostelFeeManagementPage: React.FC = () => {
             <Button variant="outline" size="sm" type="button" onClick={() => setEditModalOpen(false)}>
               Cancel
             </Button>
-            <Button variant="primary" size="sm" type="submit">
-              Save Snapshot
+            <Button variant="primary" size="sm" type="submit" disabled={submitting}>
+              {submitting ? 'Saving...' : 'Save Snapshot'}
             </Button>
           </div>
         </form>
@@ -291,8 +436,8 @@ export const HostelFeeManagementPage: React.FC = () => {
             <Button variant="outline" size="sm" type="button" onClick={() => setScheduleModalOpen(false)}>
               Cancel
             </Button>
-            <Button variant="primary" size="sm" type="submit">
-              Create Schedule
+            <Button variant="primary" size="sm" type="submit" disabled={submitting}>
+              {submitting ? 'Creating...' : 'Create Schedule'}
             </Button>
           </div>
         </form>
