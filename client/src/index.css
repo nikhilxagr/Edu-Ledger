@@ -3,44 +3,190 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
-    color-scheme: dark;
-  }
-
-  body {
-    background-color: #020617; /* Slate 950 */
-    color: #f8fafc; /* Slate 50 */
+  :root, html, body {
+    color-scheme: light;
+    background-color: #f8fafc;
+    color: #0f172a;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+
+    /* Total White & Crisp Monochrome Tokens */
+    --color-slate-950: 255 255 255;       /* Main Canvas: Pure White */
+    --color-slate-900: 255 255 255;       /* Card Surfaces: Pure White */
+    --color-slate-800: 248 250 252;       /* Subtle Containers: Soft Slate-50 */
+    --color-slate-700: 226 232 240;       /* Borders: Crisp Slate-200 */
+    --color-slate-600: 203 213 225;       /* Dividers: Slate-300 */
+    --color-slate-500: 148 163 184;       /* Placeholders: Slate-400 */
+    --color-slate-400: 100 116 139;       /* Muted Text: Slate-500 */
+    --color-slate-300: 51 65 85;          /* Secondary Text: Slate-700 */
+    --color-slate-200: 30 41 59;          /* Headings: Slate-800 */
+    --color-slate-100: 15 23 42;          /* Deep Black: Slate-900 */
+    --color-slate-50: 2 6 23;             /* Absolute Black */
+
+    /* Monochrome Brand Tokens */
+    --color-indigo-50: 248 250 252;
+    --color-indigo-100: 241 245 249;
+    --color-indigo-200: 226 232 240;
+    --color-indigo-300: 148 163 184;
+    --color-indigo-400: 15 23 42;
+    --color-indigo-500: 30 41 59;
+    --color-indigo-600: 15 23 42;         /* Deep Black Primary Buttons */
+    --color-indigo-700: 2 6 23;
+    --color-indigo-800: 15 23 42;
+    --color-indigo-900: 30 41 59;
+    --color-indigo-950: 248 250 252;
+  }
+
+  body {
+    background-color: #f8fafc;
+    background-image: 
+      radial-gradient(at 0% 0%, rgba(241, 245, 249, 0.9) 0px, transparent 50%),
+      radial-gradient(at 100% 0%, rgba(255, 255, 255, 0.9) 0px, transparent 50%),
+      radial-gradient(at 50% 100%, rgba(241, 245, 249, 0.7) 0px, transparent 50%);
+    background-attachment: fixed;
+    color: #0f172a;
+    min-height: 100vh;
   }
 
   h1, h2, h3, h4, h5, h6 {
     font-family: 'Outfit', 'Inter', sans-serif;
     letter-spacing: -0.025em;
+    color: #0f172a;
   }
 }
 
-/* Custom dark scrollbar */
+/* Glassmorphism Utilities */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.04), 0 4px 10px -2px rgba(15, 23, 42, 0.02);
+}
+
+.glass-header {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.02);
+}
+
+.glass-sidebar {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-right: 1px solid rgba(226, 232, 240, 0.9);
+}
+
+.glass-subtle {
+  background: rgba(248, 250, 252, 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 240, 0.7);
+}
+
+/* Universal Light Overrides to Guarantee Total White Clean Look */
+[class*="bg-slate-950"] {
+  background-color: transparent !important;
+}
+
+[class*="bg-slate-900"]:not(button):not(.btn):not(a):not([class*="text-white"]):not(.badge) {
+  background-color: #ffffff !important;
+  border-color: rgba(226, 232, 240, 0.9) !important;
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.03), 0 2px 6px -1px rgba(15, 23, 42, 0.02) !important;
+}
+
+[class*="bg-slate-800"]:not(button):not(.btn):not(a):not([class*="text-white"]):not(.badge) {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+
+[class*="bg-indigo-950"] {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+
+[class*="bg-cyan-950"] {
+  background-color: #f0f9ff !important;
+  border-color: #bae6fd !important;
+}
+
+[class*="bg-purple-950"] {
+  background-color: #faf5ff !important;
+  border-color: #e9d5ff !important;
+}
+
+[class*="border-slate-800"],
+[class*="border-slate-700"] {
+  border-color: #e2e8f0 !important;
+}
+
+[class*="border-indigo-800"] {
+  border-color: #e2e8f0 !important;
+}
+
+.text-slate-950 {
+  color: #020617 !important;
+}
+
+.text-slate-900 {
+  color: #0f172a !important;
+}
+
+.text-slate-800 {
+  color: #1e293b !important;
+}
+
+.text-slate-700 {
+  color: #334155 !important;
+}
+
+.text-slate-600 {
+  color: #475569 !important;
+}
+
+.text-slate-100 {
+  color: #0f172a !important;
+}
+
+.text-slate-200 {
+  color: #1e293b !important;
+}
+
+.text-slate-300 {
+  color: #334155 !important;
+}
+
+.text-slate-400 {
+  color: #64748b !important;
+}
+
+.text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+/* Clean Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #090d16;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #cbd5e1;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #94a3b8;
 }
 
 /* Accessible focus visible utility */
 .focus-ring {
-  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950;
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 focus-visible:ring-offset-white;
 }
