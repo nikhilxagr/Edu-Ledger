@@ -48,31 +48,29 @@ export const Modal: React.FC<ModalProps> = ({
       aria-modal="true"
       aria-labelledby="modal-title"
     >
-      {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-black/40 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
 
-      {/* Modal Card */}
       <div
-        className={`relative w-full ${maxWidthClasses[maxWidth]} bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 z-10 text-slate-100 transform transition-all my-8`}
+        className={`relative w-full ${maxWidthClasses[maxWidth]} bg-white border border-neutral-200 rounded-2xl shadow-xl p-6 z-10 text-neutral-900 my-8`}
       >
         <div className="flex items-start justify-between mb-4">
           <div>
-            <h3 id="modal-title" className="text-lg font-bold text-slate-100">
+            <h3 id="modal-title" className="text-lg font-medium text-neutral-900">
               {title}
             </h3>
             {description && (
-              <p className="text-xs text-slate-400 mt-1">{description}</p>
+              <p className="text-xs text-neutral-500 mt-1">{description}</p>
             )}
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition focus-ring"
+            className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors focus-ring"
             aria-label="Close modal"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" strokeWidth={1.5} />
           </button>
         </div>
 

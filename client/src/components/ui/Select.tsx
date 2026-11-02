@@ -21,36 +21,38 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     return (
       <div className="w-full">
         {label && (
-          <label htmlFor={selectId} className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+          <label htmlFor={selectId} className="block text-xs font-medium text-neutral-700 mb-1.5">
             {label}
           </label>
         )}
 
-        <div className="relative rounded-xl shadow-sm">
+        <div className="relative rounded-xl">
           <select
             ref={ref}
             id={selectId}
-            className={`w-full appearance-none rounded-xl bg-slate-900 border text-slate-100 text-sm py-2 pl-3.5 pr-10 focus-ring transition-colors cursor-pointer ${
-              error ? 'border-rose-500 focus:border-rose-500' : 'border-slate-800 hover:border-slate-700 focus:border-indigo-500'
+            className={`w-full appearance-none rounded-xl bg-white border text-neutral-900 text-sm py-2 pl-3.5 pr-10 focus-ring transition-colors cursor-pointer ${
+              error
+                ? 'border-rose-500 focus:border-rose-600'
+                : 'border-neutral-200 hover:border-neutral-300 focus:border-neutral-900'
             } ${className}`}
             {...props}
           >
             {options.map((opt) => (
-              <option key={opt.value} value={opt.value} disabled={opt.disabled} className="bg-slate-900 text-slate-100">
+              <option key={opt.value} value={opt.value} disabled={opt.disabled} className="bg-white text-neutral-900">
                 {opt.label}
               </option>
             ))}
           </select>
 
-          <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
+          <ChevronDown className="w-4 h-4 text-neutral-500 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
         </div>
 
         {error ? (
-          <p className="mt-1.5 text-xs text-rose-400 font-medium" role="alert">
+          <p className="mt-1.5 text-xs text-rose-600 font-medium" role="alert">
             {error}
           </p>
         ) : helperText ? (
-          <p className="mt-1.5 text-xs text-slate-500">{helperText}</p>
+          <p className="mt-1.5 text-xs text-neutral-500">{helperText}</p>
         ) : null}
       </div>
     );
