@@ -15,14 +15,14 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="w-full">
         {label && (
-          <label htmlFor={inputId} className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+          <label htmlFor={inputId} className="block text-xs font-medium text-neutral-700 mb-1.5">
             {label}
           </label>
         )}
 
-        <div className="relative rounded-xl shadow-sm">
+        <div className="relative rounded-xl">
           {leftAddon && (
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 text-sm">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-400 text-sm">
               {leftAddon}
             </div>
           )}
@@ -30,27 +30,29 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           <input
             ref={ref}
             id={inputId}
-            className={`w-full rounded-xl bg-slate-900 border text-slate-100 placeholder-slate-500 text-sm py-2 px-3.5 focus-ring transition-colors ${
+            className={`w-full rounded-xl bg-white border text-neutral-900 placeholder-neutral-400 text-sm py-2 px-3.5 focus-ring transition-colors ${
               leftAddon ? 'pl-9' : ''
             } ${rightAddon ? 'pr-9' : ''} ${
-              error ? 'border-rose-500 focus:border-rose-500' : 'border-slate-800 hover:border-slate-700 focus:border-indigo-500'
+              error
+                ? 'border-rose-500 focus:border-rose-600'
+                : 'border-neutral-200 hover:border-neutral-300 focus:border-neutral-900'
             } ${className}`}
             {...props}
           />
 
           {rightAddon && (
-            <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 text-sm">
+            <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-neutral-500 text-sm">
               {rightAddon}
             </div>
           )}
         </div>
 
         {error ? (
-          <p className="mt-1.5 text-xs text-rose-400 font-medium" role="alert">
+          <p className="mt-1.5 text-xs text-rose-600 font-medium" role="alert">
             {error}
           </p>
         ) : helperText ? (
-          <p className="mt-1.5 text-xs text-slate-500">{helperText}</p>
+          <p className="mt-1.5 text-xs text-neutral-500">{helperText}</p>
         ) : null}
       </div>
     );
