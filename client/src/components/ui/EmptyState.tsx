@@ -21,13 +21,13 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 }) => {
   return (
     <div
-      className={`flex flex-col items-center justify-center p-8 text-center bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl ${className}`}
+      className={`flex flex-col items-center justify-center p-8 text-center bg-neutral-50 border border-dashed border-neutral-200 rounded-2xl ${className}`}
     >
-      <div className="w-12 h-12 rounded-2xl bg-slate-800 flex items-center justify-center text-slate-400 mb-3 border border-slate-700/50">
-        {icon || <Inbox className="w-6 h-6" />}
+      <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center text-neutral-500 mb-3 border border-neutral-200">
+        {icon || <Inbox className="w-6 h-6" strokeWidth={1.5} />}
       </div>
-      <h3 className="text-base font-bold text-slate-200 mb-1">{title}</h3>
-      <p className="text-xs text-slate-400 max-w-sm mb-4 leading-relaxed">
+      <h3 className="text-base font-medium text-neutral-900 mb-1">{title}</h3>
+      <p className="text-xs text-neutral-600 max-w-sm mb-4 leading-relaxed">
         {description}
       </p>
       {actionLabel && onAction && (

@@ -33,22 +33,22 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           <div
             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
               variant === 'danger'
-                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                : 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
+                ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                : 'bg-neutral-100 text-neutral-800 border border-neutral-200'
             }`}
           >
             {variant === 'danger' ? (
-              <AlertTriangle className="w-5 h-5" />
+              <AlertTriangle className="w-5 h-5" strokeWidth={1.5} />
             ) : (
-              <Info className="w-5 h-5" />
+              <Info className="w-5 h-5" strokeWidth={1.5} />
             )}
           </div>
-          <p className="text-sm text-slate-300 leading-relaxed pt-1">
+          <p className="text-sm text-neutral-700 leading-relaxed pt-1">
             {message}
           </p>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200">
           <Button variant="outline" size="sm" onClick={onClose} disabled={isLoading}>
             {cancelLabel}
           </Button>
