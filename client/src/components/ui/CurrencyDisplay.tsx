@@ -19,18 +19,18 @@ export const CurrencyDisplay: React.FC<CurrencyDisplayProps> = ({
   const formatted = formatINR(amount, showDecimals);
 
   const sizeClasses = {
-    sm: 'text-sm font-semibold',
-    md: 'text-base font-bold',
-    lg: 'text-xl font-bold tracking-tight',
-    xl: 'text-2xl sm:text-3xl font-extrabold tracking-tight',
-    '2xl': 'text-3xl sm:text-4xl font-extrabold tracking-tight',
+    sm: 'text-sm font-medium',
+    md: 'text-base font-medium',
+    lg: 'text-xl font-semibold tracking-tight',
+    xl: 'text-2xl sm:text-3xl font-semibold tracking-tight',
+    '2xl': 'text-3xl sm:text-4xl font-semibold tracking-tight',
   };
 
-  let colorClass = 'text-slate-100';
+  let colorClass = 'text-neutral-900';
   if (colored) {
-    if (amount > 0) colorClass = 'text-emerald-400';
-    else if (amount < 0) colorClass = 'text-rose-400';
-    else colorClass = 'text-slate-400';
+    if (amount > 0) colorClass = 'text-emerald-700';
+    else if (amount < 0) colorClass = 'text-rose-700';
+    else colorClass = 'text-neutral-500';
   }
 
   return (

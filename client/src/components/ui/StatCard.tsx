@@ -21,38 +21,38 @@ export const StatCard: React.FC<StatCardProps> = ({
   amount,
   subtitle,
   icon,
-  iconBgColor = 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20',
+  iconBgColor = 'bg-neutral-100 text-neutral-800 border border-neutral-200',
   statusBadge,
   highlight = false,
   alert = false,
 }) => {
-  let borderStyle = 'border-slate-800/80 bg-slate-900/90';
+  let cardStyles = 'bg-white border border-neutral-200 hover:border-neutral-300';
   if (highlight) {
-    borderStyle = 'border-indigo-500/40 bg-gradient-to-br from-indigo-950/40 via-slate-900/90 to-slate-900/90';
+    cardStyles = 'bg-white border-2 border-neutral-900';
   } else if (alert) {
-    borderStyle = 'border-rose-500/40 bg-gradient-to-br from-rose-950/30 via-slate-900/90 to-slate-900/90';
+    cardStyles = 'bg-rose-50/70 border border-rose-200';
   }
 
   return (
-    <div className={`p-5 rounded-2xl border ${borderStyle} shadow-lg shadow-black/20 backdrop-blur-sm transition-all duration-200 hover:border-slate-700/80`}>
+    <div className={`p-5 rounded-xl transition-colors duration-150 ${cardStyles}`}>
       <div className="flex items-center justify-between mb-3">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <span className="text-xs font-medium text-neutral-500">
           {title}
         </span>
-        <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-base ${iconBgColor}`}>
+        <div className={`w-9 h-9 rounded-lg flex items-center justify-center text-sm ${iconBgColor}`}>
           {icon}
         </div>
       </div>
 
       <div className="flex items-baseline justify-between gap-2 mb-2">
-        <CurrencyDisplay amount={amount} size="xl" />
+        <CurrencyDisplay amount={amount} size="xl" className="text-neutral-900" />
         {statusBadge && (
           <StatusBadge status={statusBadge.text} variant={statusBadge.variant} />
         )}
       </div>
 
       {subtitle && (
-        <p className="text-xs text-slate-400 truncate">
+        <p className="text-xs text-neutral-500 truncate">
           {subtitle}
         </p>
       )}
