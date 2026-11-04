@@ -8,17 +8,17 @@ export const ToastContainer: React.FC = () => {
   if (toasts.length === 0) return null;
 
   const icons = {
-    success: <CheckCircle2 className="w-5 h-5 text-emerald-400" />,
-    error: <AlertCircle className="w-5 h-5 text-rose-400" />,
-    warning: <AlertTriangle className="w-5 h-5 text-amber-400" />,
-    info: <Info className="w-5 h-5 text-indigo-400" />,
+    success: <CheckCircle2 className="w-5 h-5 text-emerald-700" strokeWidth={1.5} />,
+    error: <AlertCircle className="w-5 h-5 text-rose-700" strokeWidth={1.5} />,
+    warning: <AlertTriangle className="w-5 h-5 text-amber-700" strokeWidth={1.5} />,
+    info: <Info className="w-5 h-5 text-neutral-700" strokeWidth={1.5} />,
   };
 
   const borders = {
-    success: 'border-emerald-500/30',
-    error: 'border-rose-500/30',
-    warning: 'border-amber-500/30',
-    info: 'border-indigo-500/30',
+    success: 'border-emerald-200',
+    error: 'border-rose-200',
+    warning: 'border-amber-200',
+    info: 'border-neutral-200',
   };
 
   return (
@@ -29,23 +29,23 @@ export const ToastContainer: React.FC = () => {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className={`pointer-events-auto flex items-start gap-3 p-4 bg-slate-900/95 border ${borders[toast.type]} rounded-2xl shadow-xl backdrop-blur-md text-slate-100 transition-all duration-300 animate-in fade-in slide-in-from-bottom-2`}
+          className={`pointer-events-auto flex items-start gap-3 p-4 bg-white border ${borders[toast.type]} rounded-xl shadow-lg text-neutral-900 transition-opacity duration-200`}
         >
           <div className="shrink-0 pt-0.5">{icons[toast.type]}</div>
           <div className="flex-1 min-w-0">
-            <h4 className="text-xs font-bold text-slate-100">{toast.title}</h4>
+            <h4 className="text-xs font-semibold text-neutral-900">{toast.title}</h4>
             {toast.message && (
-              <p className="text-xs text-slate-400 mt-0.5 break-words">
+              <p className="text-xs text-neutral-600 mt-0.5 break-words">
                 {toast.message}
               </p>
             )}
           </div>
           <button
             onClick={() => removeToast(toast.id)}
-            className="shrink-0 p-1 rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition"
+            className="shrink-0 p-1 rounded-md text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors"
             aria-label="Dismiss notification"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" strokeWidth={1.5} />
           </button>
         </div>
       ))}
