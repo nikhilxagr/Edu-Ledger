@@ -24,11 +24,11 @@ export const MonthSelector: React.FC<MonthSelectorProps> = ({
   const isPublished = currentConfig?.isPublished ?? false;
 
   return (
-    <div className={`inline-flex items-center gap-3 bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 shadow-sm ${className}`}>
-      <div className="flex items-center gap-2 text-slate-400">
-        <Calendar className="w-4 h-4 text-indigo-400" />
-        <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
-          Period:
+    <div className={`inline-flex items-center gap-3 bg-white border border-neutral-200 rounded-xl px-3 py-1.5 ${className}`}>
+      <div className="flex items-center gap-2 text-neutral-500">
+        <Calendar className="w-4 h-4 text-neutral-700" strokeWidth={1.5} />
+        <span className="text-xs font-medium text-neutral-600">
+          Period
         </span>
       </div>
 
@@ -36,16 +36,16 @@ export const MonthSelector: React.FC<MonthSelectorProps> = ({
         <select
           value={activePeriod}
           onChange={(e) => setActivePeriod(e.target.value)}
-          className="appearance-none bg-slate-800/90 text-slate-100 text-sm font-semibold rounded-lg pl-3 pr-8 py-1.5 border border-slate-700/80 hover:border-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+          className="appearance-none bg-neutral-50 text-neutral-900 text-sm font-medium rounded-lg pl-3 pr-8 py-1.5 border border-neutral-200 hover:border-neutral-300 focus:outline-none focus:ring-2 focus:ring-neutral-900 cursor-pointer tabular-nums"
           aria-label="Select Billing Month"
         >
           {availablePeriods.map((period) => (
-            <option key={period} value={period} className="bg-slate-900 text-slate-100">
-              {formatPeriodLabel(period)} {periodConfigs[period]?.isPublished ? '✓' : '(Draft)'}
+            <option key={period} value={period} className="bg-white text-neutral-900">
+              {formatPeriodLabel(period)} {periodConfigs[period]?.isPublished ? '(Published)' : '(Draft)'}
             </option>
           ))}
         </select>
-        <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+        <ChevronDown className="w-4 h-4 text-neutral-500 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
       </div>
 
       {showPublicationBadge && (
