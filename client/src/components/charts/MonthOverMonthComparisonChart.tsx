@@ -68,7 +68,7 @@ export const MonthOverMonthComparisonChart: React.FC<MonthOverMonthComparisonCha
     <div className="w-full" style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
           <XAxis dataKey="metric" stroke="#64748b" fontSize={11} tickLine={false} />
           <YAxis
             stroke="#64748b"
@@ -83,8 +83,8 @@ export const MonthOverMonthComparisonChart: React.FC<MonthOverMonthComparisonCha
             iconType="circle"
             wrapperStyle={{ paddingBottom: '10px', fontSize: '12px' }}
           />
-          <Bar dataKey="previous" name={previousPeriodName} fill="#475569" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="current" name={currentPeriodName} fill="#6366f1" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="previous" name={previousPeriodName} fill="#94a3b8" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="current" name={currentPeriodName} fill="#0f172a" radius={[4, 4, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>

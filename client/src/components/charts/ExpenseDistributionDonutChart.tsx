@@ -61,7 +61,7 @@ export const ExpenseDistributionDonutChart: React.FC<ExpenseDistributionDonutCha
               dataKey="value"
             >
               {data.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.color} stroke="#0f172a" strokeWidth={2} />
+                <Cell key={`cell-${index}`} fill={entry.color} stroke="#ffffff" strokeWidth={2} />
               ))}
             </Pie>
             <Tooltip content={<CustomTooltip />} />
@@ -75,15 +75,15 @@ export const ExpenseDistributionDonutChart: React.FC<ExpenseDistributionDonutCha
           return (
             <div
               key={item.name}
-              className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80 flex items-center justify-between text-xs"
+              className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs shadow-2xs"
             >
               <div className="flex items-center gap-2 truncate">
                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                <span className="text-slate-300 truncate">{item.name}</span>
+                <span className="text-slate-700 truncate font-medium">{item.name}</span>
               </div>
               <div className="text-right shrink-0">
-                <span className="font-mono font-bold text-slate-100 block">{formatINR(item.value)}</span>
-                <span className="text-[10px] text-slate-400">{pct}% of total</span>
+                <span className="font-mono font-bold text-slate-900 block">{formatINR(item.value)}</span>
+                <span className="text-[10px] text-slate-500">{pct}% of total</span>
               </div>
             </div>
           );
