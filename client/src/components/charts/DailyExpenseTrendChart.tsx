@@ -93,19 +93,19 @@ export const DailyExpenseTrendChart: React.FC<DailyExpenseTrendChartProps> = ({
               <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
           <XAxis
             dataKey="dayLabel"
             stroke="#64748b"
             fontSize={11}
             tickLine={false}
-            axisLine={{ stroke: '#334155' }}
+            axisLine={{ stroke: '#e2e8f0' }}
           />
           <YAxis
             stroke="#64748b"
             fontSize={11}
             tickLine={false}
-            axisLine={{ stroke: '#334155' }}
+            axisLine={{ stroke: '#e2e8f0' }}
             tickFormatter={(val) => `₹${val}`}
           />
           <Tooltip content={<CustomTooltip />} />
