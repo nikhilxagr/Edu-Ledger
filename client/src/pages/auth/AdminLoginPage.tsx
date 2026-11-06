@@ -41,16 +41,13 @@ export const AdminLoginPage: React.FC = () => {
 
   return (
     <div className="max-w-md mx-auto py-12 px-4">
-      <div className="p-8 rounded-3xl bg-slate-900 border border-indigo-500/30 shadow-2xl shadow-indigo-950/50 space-y-6 relative overflow-hidden">
-        {/* Glow accent */}
-        <div className="absolute -top-12 -right-12 w-32 h-32 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-
+      <div className="p-8 rounded-3xl bg-slate-900 border border-slate-700 shadow-xl space-y-6 relative overflow-hidden">
         {/* Header */}
         <div className="text-center space-y-2">
-          <div className="w-14 h-14 rounded-2xl bg-indigo-600/10 border border-indigo-500/30 text-indigo-400 flex items-center justify-center font-bold text-2xl mx-auto mb-2 shadow-inner">
+          <div className="w-14 h-14 rounded-2xl bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 flex items-center justify-center font-bold text-2xl mx-auto mb-2 shadow-sm">
             <Shield className="w-7 h-7" />
           </div>
-          <div className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[10px] font-bold uppercase tracking-wider">
+          <div className="inline-block px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-bold uppercase tracking-wider">
             Restricted Administrative Area
           </div>
           <h1 className="text-2xl font-extrabold text-slate-100 tracking-tight">
@@ -62,9 +59,9 @@ export const AdminLoginPage: React.FC = () => {
         </div>
 
         {/* Security Notice */}
-        <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300 space-y-1">
-          <div className="flex items-center gap-2 text-indigo-400 font-semibold">
-            <KeyRound className="w-4 h-4 shrink-0" />
+        <div className="p-3.5 rounded-xl bg-slate-800/60 border border-slate-700 text-xs text-slate-300 space-y-1">
+          <div className="flex items-center gap-2 text-slate-100 font-semibold">
+            <KeyRound className="w-4 h-4 shrink-0 text-slate-400" />
             <span>Cryptographic Session Barrier</span>
           </div>
           <p className="text-slate-400 text-[11px] leading-relaxed">
@@ -86,7 +83,7 @@ export const AdminLoginPage: React.FC = () => {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="admin@studenttracker.local"
-            leftAddon={<Mail className="w-4 h-4 text-indigo-400" />}
+            leftAddon={<Mail className="w-4 h-4 text-slate-400" />}
             required
           />
 
@@ -96,7 +93,7 @@ export const AdminLoginPage: React.FC = () => {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••••••"
-            leftAddon={<Lock className="w-4 h-4 text-indigo-400" />}
+            leftAddon={<Lock className="w-4 h-4 text-slate-400" />}
             rightAddon={
               <button
                 type="button"

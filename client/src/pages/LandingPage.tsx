@@ -20,17 +20,17 @@ export const LandingPage: React.FC = () => {
     <div className="space-y-20 pb-12">
       {/* Hero Section */}
       <section className="text-center pt-8 sm:pt-14 max-w-4xl mx-auto space-y-6">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-semibold">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 text-xs font-semibold">
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Production Architecture &bull; Autumn 2026 Ready</span>
+          <span>Clean &bull; Minimalist &bull; Financial Governance</span>
         </div>
 
         <h1 className="text-4xl sm:text-6xl font-extrabold text-slate-100 tracking-tight leading-tight">
-          Financial Clarity for <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400">Student Hostel Living</span>
+          Financial Clarity for <span className="underline decoration-zinc-400 dark:decoration-zinc-600 underline-offset-8">Student Hostel Living</span>
         </h1>
 
         <p className="text-base sm:text-lg text-slate-400 max-w-2xl mx-auto leading-relaxed">
-          The first dedicated budgeting and expense platform designed around Indian student life: strict segregation of hostel accommodation fees, deduplicated dining hall billing, and publication-controlled monthly audits.
+          The dedicated budgeting and expense platform designed around Indian student life: strict segregation of hostel accommodation fees, dining hall billing, and publication-controlled monthly audits.
         </p>
 
         {/* Hero CTAs */}
@@ -54,10 +54,10 @@ export const LandingPage: React.FC = () => {
 
         {/* Key Metric Snapshot Banner */}
         <div className="pt-8">
-          <div className="inline-flex flex-wrap items-center justify-center gap-4 sm:gap-8 px-6 py-3 rounded-2xl bg-slate-900/90 border border-slate-800 text-xs text-slate-300 shadow-xl">
+          <div className="inline-flex flex-wrap items-center justify-center gap-4 sm:gap-8 px-6 py-3 rounded-2xl bg-slate-900 border border-slate-700 text-xs text-slate-300 shadow-sm">
             <div className="flex items-center gap-2">
-              <span className="text-slate-500">Baseline Room Fee:</span>
-              <strong className="text-indigo-400 font-mono text-sm">₹2,600 / mo</strong>
+              <span className="text-slate-400">Baseline Room Fee:</span>
+              <strong className="text-slate-100 font-mono text-sm">₹2,600 / mo</strong>
             </div>
             <div className="hidden sm:block text-slate-700">|</div>
             <div className="flex items-center gap-2">
