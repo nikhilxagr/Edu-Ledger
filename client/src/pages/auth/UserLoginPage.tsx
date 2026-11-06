@@ -46,7 +46,7 @@ export const UserLoginPage: React.FC = () => {
       <div className="p-8 rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl space-y-6">
         {/* Header */}
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-600/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xl mx-auto mb-2">
+          <div className="w-12 h-12 rounded-2xl bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 flex items-center justify-center font-bold text-xl mx-auto mb-2 shadow-sm">
             <LogIn className="w-6 h-6" />
           </div>
           <h1 className="text-2xl font-extrabold text-slate-100 tracking-tight">
@@ -58,8 +58,8 @@ export const UserLoginPage: React.FC = () => {
         </div>
 
         {/* Student portal info banner */}
-        <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300 flex items-start gap-2.5">
-          <Info className="w-4 h-4 shrink-0 text-indigo-400 mt-0.5" />
+        <div className="p-3.5 rounded-xl bg-slate-800/60 border border-slate-700 text-xs text-slate-300 flex items-start gap-2.5">
+          <Info className="w-4 h-4 shrink-0 text-slate-400 mt-0.5" />
           <span className="text-slate-300 text-[11px] leading-relaxed">
             Enter your student college credentials to access your individual hostel fee statement and mess expense summaries.
           </span>
