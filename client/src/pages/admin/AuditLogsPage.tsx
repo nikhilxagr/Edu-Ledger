@@ -164,64 +164,64 @@ export const AuditLogsPage: React.FC = () => {
 
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl border border-slate-800/80 bg-slate-900/90 shadow-lg shadow-black/20 backdrop-blur-sm">
+        <div className="p-5 rounded-2xl border border-slate-200 bg-white/95 shadow-sm">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Audit Records</span>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-indigo-500/10 border border-indigo-500/20">
-              <Activity className="w-5 h-5 text-indigo-400" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Audit Records</span>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-slate-100 border border-slate-200 text-slate-800">
+              <Activity className="w-5 h-5 text-slate-800" />
             </div>
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-100">{stats.totalEvents}</div>
+          <div className="text-2xl font-black font-mono text-slate-950">{stats.totalEvents}</div>
           <p className="text-[11px] text-slate-500 mt-1">Immutable system events</p>
         </div>
 
-        <div className="p-5 rounded-2xl border border-slate-800/80 bg-slate-900/90 shadow-lg shadow-black/20 backdrop-blur-sm">
+        <div className="p-5 rounded-2xl border border-slate-200 bg-white/95 shadow-sm">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Creation Events</span>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-emerald-500/10 border border-emerald-500/20">
-              <PlusCircle className="w-5 h-5 text-emerald-400" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Creation Events</span>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-emerald-50 border border-emerald-200 text-emerald-700">
+              <PlusCircle className="w-5 h-5 text-emerald-700" />
             </div>
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-100">{stats.createEvents}</div>
-          <p className="text-[11px] text-emerald-400/80 mt-1">New records created</p>
+          <div className="text-2xl font-black font-mono text-emerald-700">{stats.createEvents}</div>
+          <p className="text-[11px] text-emerald-700/80 mt-1 font-medium">New records created</p>
         </div>
 
-        <div className="p-5 rounded-2xl border border-slate-800/80 bg-slate-900/90 shadow-lg shadow-black/20 backdrop-blur-sm">
+        <div className="p-5 rounded-2xl border border-slate-200 bg-white/95 shadow-sm">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Modifications</span>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-blue-500/10 border border-blue-500/20">
-              <Edit className="w-5 h-5 text-blue-400" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Modifications</span>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-blue-50 border border-blue-200 text-blue-700">
+              <Edit className="w-5 h-5 text-blue-700" />
             </div>
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-100">{stats.updateEvents}</div>
-          <p className="text-[11px] text-blue-400/80 mt-1">Updates & rate overrides</p>
+          <div className="text-2xl font-black font-mono text-blue-700">{stats.updateEvents}</div>
+          <p className="text-[11px] text-blue-700/80 mt-1 font-medium">Updates & rate overrides</p>
         </div>
 
-        <div className="p-5 rounded-2xl border border-slate-800/80 bg-slate-900/90 shadow-lg shadow-black/20 backdrop-blur-sm">
+        <div className="p-5 rounded-2xl border border-slate-200 bg-white/95 shadow-sm">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Authentication Events</span>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-purple-500/10 border border-purple-500/20">
-              <LogIn className="w-5 h-5 text-purple-400" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Authentication Events</span>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-purple-50 border border-purple-200 text-purple-700">
+              <LogIn className="w-5 h-5 text-purple-700" />
             </div>
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-100">{stats.loginEvents}</div>
-          <p className="text-[11px] text-slate-500 mt-1">Logins & sessions</p>
+          <div className="text-2xl font-black font-mono text-purple-700">{stats.loginEvents}</div>
+          <p className="text-[11px] text-slate-500 mt-1 font-medium">Logins & sessions</p>
         </div>
       </div>
 
       {/* Cryptographic Immutability Standard Notice */}
-      <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex items-start gap-3 text-xs text-slate-300 shadow-sm">
-        <ShieldCheck className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />
+      <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex items-start gap-3.5 text-xs text-indigo-950 shadow-xs">
+        <ShieldCheck className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
         <div className="space-y-1">
-          <strong className="text-slate-100 block">Cryptographic Immutability Standard:</strong>
-          <p className="text-slate-400 text-[11px] leading-relaxed">
+          <strong className="text-indigo-950 block font-bold text-xs">Cryptographic Immutability Standard:</strong>
+          <p className="text-indigo-900/90 text-xs leading-relaxed">
             Audit logs are append-only. Each entry captures the actor identity, action type, affected entity, client IP address, timestamp, and modification summary. In production, these records cannot be purged or updated by any role or API route.
           </p>
         </div>
       </div>
 
       {/* Filter and Table Container */}
-      <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5">
+      <div className="p-6 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-5">
         {/* Filter Controls Bar */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-center">
           <div className="lg:col-span-2">
@@ -363,7 +363,7 @@ export const AuditLogsPage: React.FC = () => {
                 </tr>
               ) : (
                 logs.map((log) => (
-                  <tr key={log._id || log.id} className="hover:bg-slate-800/30 transition text-xs font-sans">
+                  <tr key={log._id || log.id} className="hover:bg-neutral-50 transition-colors text-xs font-sans">
                     <td className="py-3.5 px-4 text-slate-400 font-mono text-[11px] whitespace-nowrap">
                       {new Date(log.timestamp).toLocaleString()}
                     </td>
@@ -395,7 +395,7 @@ export const AuditLogsPage: React.FC = () => {
                         onClick={() => handleInspectLog(log)}
                         title="Inspect full audit record"
                       >
-                        <Eye className="w-3.5 h-3.5 text-slate-400 hover:text-slate-200" />
+                        <Eye className="w-3.5 h-3.5 text-neutral-500 hover:text-neutral-900" strokeWidth={1.5} />
                       </Button>
                     </td>
                   </tr>

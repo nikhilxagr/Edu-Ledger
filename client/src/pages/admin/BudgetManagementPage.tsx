@@ -240,28 +240,28 @@ export const BudgetManagementPage: React.FC = () => {
       )}
 
       {/* Main Budget Health Gauge Card */}
-      <div className="p-6 sm:p-8 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-800 gap-4">
+      <div className="p-6 sm:p-8 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-100 gap-4">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-1">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-1">
               Monthly Utilization Overview
             </span>
-            <h2 className="text-2xl font-extrabold text-slate-100">
+            <h2 className="text-2xl font-extrabold text-slate-900">
               Budget Health &bull; {activePeriod}
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-slate-500 mt-1">
               Target monthly ceiling: {formatINR(activeTotalBudget)}
             </p>
           </div>
 
           <div className="text-right">
-            <span className="text-xs text-slate-400 block">Remaining Balance</span>
+            <span className="text-xs text-slate-500 block">Remaining Balance</span>
             <CurrencyDisplay
               amount={activeRemainingBudget}
               size="2xl"
               colored
             />
-            <span className="text-xs text-slate-400 block mt-0.5">
+            <span className="text-xs text-slate-500 block mt-0.5 font-medium">
               {utilization}% of budget utilized
             </span>
           </div>
@@ -269,18 +269,18 @@ export const BudgetManagementPage: React.FC = () => {
 
         {/* Progress Bar Gauge */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-300">
-            <span>Spent: {formatINR(activeTotalExpense)}</span>
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+            <span>Spent: <strong className="text-slate-900">{formatINR(activeTotalExpense)}</strong></span>
             <span>Total Limit: {formatINR(activeTotalBudget)}</span>
           </div>
-          <div className="w-full h-3 rounded-full bg-slate-800 overflow-hidden">
+          <div className="w-full h-3 rounded-full bg-slate-100 border border-slate-200 overflow-hidden">
             <div
               className={`h-full rounded-full transition-all duration-500 ${
                 isOverBudget
                   ? 'bg-rose-500'
                   : utilization > 80
-                  ? 'bg-amber-400'
-                  : 'bg-indigo-500'
+                  ? 'bg-amber-500'
+                  : 'bg-slate-900'
               }`}
               style={{ width: `${Math.min(utilization, 100)}%` }}
             />
@@ -289,12 +289,12 @@ export const BudgetManagementPage: React.FC = () => {
       </div>
 
       {/* Category Allocations Breakdown Table */}
-      <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
+      <div className="p-6 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-4">
         <div>
-          <h3 className="text-base font-bold text-slate-100">
+          <h3 className="text-base font-bold text-slate-900">
             Category Budget Breakdown & Variance
           </h3>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-500">
             Comparison of allocated category ceilings versus actual expenditures
           </p>
         </div>
@@ -310,9 +310,9 @@ export const BudgetManagementPage: React.FC = () => {
                 <th className="py-3 px-4 font-semibold text-right">Health Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-neutral-200">
               {/* Row 1: Hostel Accommodation (₹2,600) */}
-              <tr className="hover:bg-slate-800/30 transition">
+              <tr className="hover:bg-neutral-50 transition-colors">
                 <td className="py-3 px-4 font-bold text-slate-200">Hostel Accommodation</td>
                 <td className="py-3 px-4 font-mono font-bold text-slate-300">
                   {formatINR(catBudgets.hostelAccommodation || 2600)}
@@ -331,7 +331,7 @@ export const BudgetManagementPage: React.FC = () => {
               </tr>
 
               {/* Row 2: Hostel Mess Dining */}
-              <tr className="hover:bg-slate-800/30 transition">
+              <tr className="hover:bg-neutral-50 transition-colors">
                 <td className="py-3 px-4 font-bold text-slate-200">Hostel Mess Dining</td>
                 <td className="py-3 px-4 font-mono font-bold text-slate-300">
                   {formatINR(catBudgets.hostelMess || 2800)}
@@ -350,7 +350,7 @@ export const BudgetManagementPage: React.FC = () => {
               </tr>
 
               {/* Row 3: Outside Living */}
-              <tr className="hover:bg-slate-800/30 transition">
+              <tr className="hover:bg-neutral-50 transition-colors">
                 <td className="py-3 px-4 font-bold text-slate-200">Outside Living & Food</td>
                 <td className="py-3 px-4 font-mono font-bold text-slate-300">
                   {formatINR(
