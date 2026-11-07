@@ -7,6 +7,7 @@ import {
   Receipt,
   PieChart,
   FileCheck2,
+  KeyRound,
   Users,
   History,
   Settings,
@@ -30,6 +31,7 @@ export const AdminLayout: React.FC = () => {
     { label: 'Hostel Fees', href: '/admin/hostel-fees', icon: <Home className="w-4 h-4" /> },
     { label: 'Mess & Dining', href: '/admin/mess', icon: <UtensilsCrossed className="w-4 h-4" /> },
     { label: 'Outside Expenses', href: '/admin/expenses', icon: <Receipt className="w-4 h-4" /> },
+    { label: 'Stays & Deposits', href: '/admin/stays', icon: <KeyRound className="w-4 h-4" /> },
     { label: 'Monthly Budgets', href: '/admin/budgets', icon: <PieChart className="w-4 h-4" /> },
     { label: 'Reports & Publish', href: '/admin/reports', icon: <FileCheck2 className="w-4 h-4" /> },
     { label: 'User Admin', href: '/admin/users', icon: <Users className="w-4 h-4" /> },
@@ -38,21 +40,21 @@ export const AdminLayout: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col font-sans">
       <div className="flex-1 flex overflow-hidden">
-        {/* Desktop Sidebar */}
-        <aside aria-label="Admin Sidebar" className="hidden lg:flex lg:flex-col w-64 border-r border-slate-800/80 bg-slate-900/60 backdrop-blur-md shrink-0">
+        {/* Desktop Sidebar (Frosted Glass) */}
+        <aside aria-label="Admin Sidebar" className="hidden lg:flex lg:flex-col w-64 border-r border-slate-200/90 bg-white/95 backdrop-blur-2xl shrink-0 shadow-xs">
           {/* Sidebar Header */}
-          <div className="h-16 px-6 flex items-center justify-between border-b border-slate-800/80">
+          <div className="h-16 px-6 flex items-center justify-between border-b border-slate-200/90">
             <Link to="/admin" className="flex items-center space-x-2.5">
-              <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-extrabold text-base shadow-sm shadow-indigo-500/20">
+              <div className="w-8 h-8 rounded-xl bg-slate-900 flex items-center justify-center text-white font-extrabold text-base shadow-sm">
                 ₹
               </div>
               <div>
-                <span className="font-extrabold text-sm text-slate-100 tracking-tight block">
+                <span className="font-extrabold text-sm text-slate-900 tracking-tight block">
                   Admin Portal
                 </span>
-                <span className="text-[10px] uppercase font-bold text-indigo-400 tracking-wider">
+                <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">
                   Super Admin
                 </span>
               </div>
@@ -67,10 +69,10 @@ export const AdminLayout: React.FC = () => {
                 to={item.href}
                 end={item.href === '/admin'}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-semibold tracking-wide transition-all ${
+                  `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors ${
                     isActive
-                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20 font-bold'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      ? 'bg-neutral-900 text-white font-semibold'
+                      : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
                   }`
                 }
               >
@@ -81,18 +83,18 @@ export const AdminLayout: React.FC = () => {
           </nav>
 
           {/* Sidebar Footer */}
-          <div className="p-4 border-t border-slate-800/80 bg-slate-950/40">
+          <div className="p-4 border-t border-neutral-200 bg-neutral-50">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-full bg-indigo-900/50 border border-indigo-700/50 flex items-center justify-center text-indigo-300 font-bold text-xs">
+                <div className="w-7 h-7 rounded-full bg-neutral-200 text-neutral-900 flex items-center justify-center font-semibold text-xs">
                   {currentUser?.fullName?.charAt(0) || 'A'}
                 </div>
                 <div className="truncate">
-                  <div className="text-xs font-bold text-slate-200 truncate">
+                  <div className="text-xs font-medium text-neutral-900 truncate">
                     {currentUser?.fullName || 'Super Admin'}
                   </div>
-                  <div className="text-[10px] text-slate-500 truncate">
-                    {currentUser?.email || 'admin@tracker.local'}
+                  <div className="text-[10px] text-neutral-500 truncate">
+                    {currentUser?.email || 'admin@studenttracker.local'}
                   </div>
                 </div>
               </div>
@@ -101,9 +103,9 @@ export const AdminLayout: React.FC = () => {
             <div className="flex items-center gap-2">
               <Link
                 to="/dashboard"
-                className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700/60 transition"
+                className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-white hover:bg-neutral-100 text-neutral-700 hover:text-neutral-900 text-xs font-medium border border-neutral-200 transition-colors"
               >
-                <ExternalLink className="w-3.5 h-3.5" />
+                <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} />
                 Public View
               </Link>
               <button
@@ -111,11 +113,11 @@ export const AdminLayout: React.FC = () => {
                   logout();
                   navigate('/login');
                 }}
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/40 hover:text-rose-400 text-slate-400 border border-slate-700/60 transition"
+                className="p-1.5 rounded-lg bg-white hover:bg-rose-50 text-neutral-500 hover:text-rose-600 border border-neutral-200 transition-colors"
                 title="Logout"
                 aria-label="Logout"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
           </div>
@@ -125,25 +127,25 @@ export const AdminLayout: React.FC = () => {
         {sidebarOpen && (
           <div className="fixed inset-0 z-50 lg:hidden flex">
             <div
-              className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm"
+              className="fixed inset-0 bg-black/40 backdrop-blur-xs"
               onClick={() => setSidebarOpen(false)}
             />
-            <div className="relative w-64 max-w-xs bg-slate-900 border-r border-slate-800 p-4 flex flex-col z-10">
-              <div className="flex items-center justify-between pb-4 mb-2 border-b border-slate-800">
+            <div className="relative w-64 max-w-xs bg-white border-r border-neutral-200 p-4 flex flex-col z-10 shadow-xl">
+              <div className="flex items-center justify-between pb-4 mb-2 border-b border-neutral-200">
                 <div className="flex items-center space-x-2">
-                  <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-extrabold text-base">
+                  <div className="w-8 h-8 rounded-lg bg-neutral-900 flex items-center justify-center text-white font-semibold text-base">
                     ₹
                   </div>
-                  <span className="font-extrabold text-sm text-slate-100">
+                  <span className="font-semibold text-sm text-neutral-900">
                     Admin Portal
                   </span>
                 </div>
                 <button
                   onClick={() => setSidebarOpen(false)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800"
+                  className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
                   aria-label="Close sidebar navigation"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-5 h-5" strokeWidth={1.5} />
                 </button>
               </div>
 
@@ -155,10 +157,10 @@ export const AdminLayout: React.FC = () => {
                     end={item.href === '/admin'}
                     onClick={() => setSidebarOpen(false)}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition ${
+                      `flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
                         isActive
-                          ? 'bg-indigo-600 text-white font-bold'
-                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                          ? 'bg-neutral-900 text-white font-semibold'
+                          : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
                       }`
                     }
                   >
@@ -168,13 +170,13 @@ export const AdminLayout: React.FC = () => {
                 ))}
               </nav>
 
-              <div className="pt-4 border-t border-slate-800 flex flex-col gap-2">
+              <div className="pt-4 border-t border-neutral-200 flex flex-col gap-2">
                 <Link
                   to="/dashboard"
                   onClick={() => setSidebarOpen(false)}
-                  className="flex items-center justify-center gap-2 py-2 rounded-lg bg-slate-800 text-slate-300 text-xs font-medium"
+                  className="flex items-center justify-center gap-2 py-2 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-medium"
                 >
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} />
                   Open Public Dashboard
                 </Link>
                 <button
@@ -182,7 +184,7 @@ export const AdminLayout: React.FC = () => {
                     logout();
                     navigate('/login');
                   }}
-                  className="flex items-center justify-center gap-2 py-2 rounded-lg bg-rose-950/40 text-rose-300 text-xs font-medium border border-rose-800/40"
+                  className="flex items-center justify-center gap-2 py-2 rounded-lg bg-rose-50 text-rose-700 text-xs font-medium border border-rose-200"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   Logout
@@ -194,23 +196,23 @@ export const AdminLayout: React.FC = () => {
 
         {/* Content Area with Top Navbar */}
         <div className="flex-1 flex flex-col overflow-y-auto">
-          {/* Top Navbar */}
-          <header className="h-16 border-b border-slate-800/80 bg-slate-950/70 backdrop-blur-md px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-30">
+          {/* Top Navbar (Frosted Glass) */}
+          <header className="h-16 border-b border-slate-200/90 bg-white/90 backdrop-blur-xl px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setSidebarOpen(true)}
-                className="lg:hidden p-2 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-900 focus-ring"
+                className="lg:hidden p-2 rounded-lg text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 focus-ring"
                 aria-label="Open sidebar"
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <div className="hidden sm:flex items-center gap-2 text-xs font-medium text-slate-400">
-                <ShieldAlert className="w-4 h-4 text-indigo-400" />
+              <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-slate-500">
+                <ShieldAlert className="w-4 h-4 text-slate-800" />
                 <span>Super Admin Session Active</span>
               </div>
             </div>
 
-            {/* Global Context Month Selector */}
+            {/* Global Context Controls */}
             <div className="flex items-center gap-3">
               <MonthSelector />
             </div>

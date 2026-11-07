@@ -9,6 +9,11 @@ import {
   LayoutDashboard,
   FileText,
   Home,
+  CalendarDays,
+  CreditCard,
+  BedDouble,
+  Receipt,
+  KeyRound,
   LogOut,
   ChevronDown,
   GraduationCap,
@@ -47,48 +52,58 @@ export const PublicLayout: React.FC = () => {
   }, []);
 
   const navLinks = [
-    { label: 'Home', href: '/', icon: <Home className="w-4 h-4" /> },
-    { label: 'Public Dashboard', href: '/dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
-    { label: 'Published Reports', href: '/reports', icon: <FileText className="w-4 h-4" /> },
+    { label: 'Home', href: '/', icon: <Home className="w-4 h-4" strokeWidth={1.5} /> },
+    { label: 'Meal Calendar', href: '/calendar', icon: <CalendarDays className="w-4 h-4" strokeWidth={1.5} /> },
+    { label: 'Payments', href: '/payments', icon: <CreditCard className="w-4 h-4" strokeWidth={1.5} /> },
+    { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard className="w-4 h-4" strokeWidth={1.5} /> },
+    { label: 'Reports', href: '/reports', icon: <FileText className="w-4 h-4" strokeWidth={1.5} /> },
   ];
 
+  const memberLinks = isAuthenticated
+    ? [
+        { label: 'Room Fees', href: '/room-fees', icon: <BedDouble className="w-4 h-4" strokeWidth={1.5} /> },
+        { label: 'Shared Expenses', href: '/expenses', icon: <Receipt className="w-4 h-4" strokeWidth={1.5} /> },
+        { label: 'My Stay', href: '/my-stay', icon: <KeyRound className="w-4 h-4" strokeWidth={1.5} /> },
+      ]
+    : [];
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-600 selection:text-white">
-      {/* Main Top Header - Glassmorphism Navigation */}
-      <header className="border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-xl sticky top-0 z-40 transition-all">
+    <div className="min-h-screen bg-[#f8fafc] text-neutral-900 flex flex-col font-sans selection:bg-neutral-900 selection:text-white">
+      {/* Main Top Header - Clean Monochrome Light Navigation */}
+      <header className="border-b border-neutral-200 bg-white/95 backdrop-blur-xl sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           {/* Brand Logo */}
           <Link to="/" className="flex items-center space-x-3 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-indigo-700 flex items-center justify-center text-white font-extrabold text-xl shadow-lg shadow-indigo-500/25 group-hover:scale-105 group-hover:shadow-indigo-500/40 transition-all duration-200">
+            <div className="w-9 h-9 rounded-lg bg-neutral-900 text-white flex items-center justify-center font-semibold text-lg transition-transform duration-200 group-hover:scale-105">
               ₹
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-base font-extrabold text-slate-100 tracking-tight group-hover:text-white transition">
+                <span className="text-base font-semibold text-neutral-900 tracking-tight">
                   Student Spend Tracker
                 </span>
-                <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 uppercase tracking-wider">
-                  INR Only
+                <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-neutral-100 text-neutral-600 border border-neutral-200">
+                  INR
                 </span>
               </div>
-              <span className="text-[11px] font-semibold text-indigo-400/90 tracking-wide block">
+              <span className="text-[11px] text-neutral-500 block">
                 Hostel Accommodation & Dining Finance
               </span>
             </div>
           </Link>
 
           {/* Desktop Nav Links */}
-          <nav aria-label="Main Navigation" className="hidden md:flex items-center space-x-1">
+          <nav aria-label="Main Navigation" className="hidden lg:flex items-center space-x-1">
             {navLinks.map((link) => (
               <NavLink
                 key={link.href}
                 to={link.href}
                 end={link.href === '/'}
                 className={({ isActive }) =>
-                  `flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium transition duration-150 ${
+                  `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-150 ${
                     isActive
-                      ? 'bg-slate-900 text-indigo-400 font-semibold border border-slate-800 shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
+                      ? 'bg-neutral-900 text-white'
+                      : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
                   }`
                 }
               >
@@ -107,9 +122,8 @@ export const PublicLayout: React.FC = () => {
                   <Button
                     variant="primary"
                     size="sm"
-                    iconLeft={<Shield className="w-4 h-4" />}
+                    iconLeft={<Shield className="w-4 h-4" strokeWidth={1.5} />}
                     onClick={() => navigate('/admin')}
-                    className="shadow-md shadow-indigo-600/20"
                   >
                     Admin Console
                   </Button>
@@ -117,54 +131,65 @@ export const PublicLayout: React.FC = () => {
 
                 <button
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800/80 border border-slate-800 text-left transition focus-ring"
+                  className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white hover:bg-neutral-50 border border-neutral-200 text-left transition-colors"
                   aria-expanded={userDropdownOpen}
                 >
-                  <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-600 to-violet-500 text-white flex items-center justify-center font-bold text-xs shadow-inner">
+                  <div className="w-7 h-7 rounded-lg bg-neutral-900 text-white flex items-center justify-center font-medium text-xs">
                     {currentUser?.fullName?.charAt(0).toUpperCase() || (isAdmin ? 'A' : 'S')}
                   </div>
                   <div className="text-left">
-                    <div className="text-xs font-bold text-slate-200 leading-tight">
-                      {currentUser?.fullName || (isAdmin ? 'Super Admin' : 'Student')}
+                    <div className="text-xs font-medium text-neutral-900 leading-tight">
+                      {currentUser?.fullName || (isAdmin ? 'Admin' : 'Member')}
                     </div>
                     <div className="flex items-center gap-1">
                       {isAdmin ? (
-                        <span className="text-[10px] font-bold text-indigo-400 flex items-center gap-0.5">
-                          <ShieldCheck className="w-2.5 h-2.5" /> Super Admin
+                        <span className="text-[10px] font-medium text-neutral-600 flex items-center gap-0.5">
+                          <ShieldCheck className="w-2.5 h-2.5" strokeWidth={1.5} /> {currentUser?.role === 'super_admin' ? 'Super Admin' : 'Admin'}
                         </span>
                       ) : (
-                        <span className="text-[10px] font-bold text-emerald-400 flex items-center gap-0.5">
-                          <GraduationCap className="w-2.5 h-2.5" /> Student
+                        <span className="text-[10px] font-medium text-emerald-700 flex items-center gap-0.5">
+                          <GraduationCap className="w-2.5 h-2.5" strokeWidth={1.5} /> {currentUser?.role === 'member' ? 'Member' : 'Student'}
                         </span>
                       )}
                     </div>
                   </div>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 ml-1" />
+                  <ChevronDown className="w-3.5 h-3.5 text-neutral-500 ml-1" strokeWidth={1.5} />
                 </button>
 
                 {/* Profile Dropdown */}
                 {userDropdownOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-100">
-                    <div className="px-3 py-2 border-b border-slate-800/80 mb-1">
-                      <div className="text-xs font-bold text-slate-200 truncate">{currentUser?.fullName}</div>
-                      <div className="text-[11px] text-slate-400 truncate">{currentUser?.email}</div>
+                  <div className="absolute right-0 top-full mt-2 w-56 rounded-xl bg-white border border-neutral-200 shadow-lg p-2 z-50">
+                    <div className="px-3 py-2 border-b border-neutral-100 mb-1">
+                      <div className="text-xs font-medium text-neutral-900 truncate">{currentUser?.fullName}</div>
+                      <div className="text-[11px] text-neutral-500 truncate">{currentUser?.email}</div>
                     </div>
                     {isAdmin && (
                       <Link
                         to="/admin"
                         onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-indigo-400 hover:bg-slate-800 transition"
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-neutral-700 hover:text-neutral-900 hover:bg-neutral-100"
                       >
-                        <Shield className="w-3.5 h-3.5 text-indigo-400" />
+                        <Shield className="w-3.5 h-3.5 text-neutral-600" strokeWidth={1.5} />
                         Admin Dashboard
                       </Link>
                     )}
+                    {memberLinks.map((mLink) => (
+                      <Link
+                        key={mLink.href}
+                        to={mLink.href}
+                        onClick={() => setUserDropdownOpen(false)}
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-neutral-700 hover:text-neutral-900 hover:bg-neutral-100"
+                      >
+                        {mLink.icon}
+                        {mLink.label}
+                      </Link>
+                    ))}
                     <Link
                       to="/dashboard"
                       onClick={() => setUserDropdownOpen(false)}
-                      className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-slate-100 hover:bg-slate-800 transition"
+                      className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-neutral-700 hover:text-neutral-900 hover:bg-neutral-100"
                     >
-                      <LayoutDashboard className="w-3.5 h-3.5 text-slate-400" />
+                      <LayoutDashboard className="w-3.5 h-3.5 text-neutral-600" strokeWidth={1.5} />
                       Public Analytics
                     </Link>
                     <button
@@ -173,9 +198,9 @@ export const PublicLayout: React.FC = () => {
                         logout();
                         navigate('/');
                       }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-rose-400 hover:bg-rose-950/30 transition text-left mt-1"
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-rose-700 hover:bg-rose-50 text-left mt-1"
                     >
-                      <LogOut className="w-3.5 h-3.5" />
+                      <LogOut className="w-3.5 h-3.5" strokeWidth={1.5} />
                       Sign Out
                     </button>
                   </div>
@@ -188,16 +213,16 @@ export const PublicLayout: React.FC = () => {
                 <div className="relative" ref={loginMenuRef}>
                   <button
                     onClick={() => setLoginDropdownOpen(!loginDropdownOpen)}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-semibold text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700/80 hover:border-slate-600 transition shadow-sm"
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium text-neutral-800 bg-white hover:bg-neutral-100 border border-neutral-200 transition-colors"
                   >
-                    <LogIn className="w-4 h-4 text-indigo-400" />
+                    <LogIn className="w-4 h-4 text-neutral-700" strokeWidth={1.5} />
                     <span>Sign In</span>
-                    <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                    <ChevronDown className="w-3.5 h-3.5 text-neutral-500" strokeWidth={1.5} />
                   </button>
 
                   {loginDropdownOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-slate-900/95 border border-slate-800 shadow-2xl p-3 z-50 backdrop-blur-md animate-in fade-in zoom-in-95 duration-100">
-                      <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 py-1 mb-1">
+                    <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-white border border-neutral-200 shadow-lg p-3 z-50">
+                      <div className="text-xs font-medium text-neutral-500 px-2 py-1 mb-1">
                         Select Login Role
                       </div>
 
@@ -205,42 +230,42 @@ export const PublicLayout: React.FC = () => {
                       <Link
                         to="/login"
                         onClick={() => setLoginDropdownOpen(false)}
-                        className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-800/80 border border-transparent hover:border-slate-700/60 transition group"
+                        className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-neutral-100 border border-transparent hover:border-neutral-200 transition-colors group"
                       >
-                        <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                          <GraduationCap className="w-5 h-5" />
+                        <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                          <GraduationCap className="w-5 h-5" strokeWidth={1.5} />
                         </div>
                         <div className="flex-1">
-                          <div className="text-xs font-bold text-slate-100 group-hover:text-emerald-400 transition flex items-center justify-between">
+                          <div className="text-xs font-semibold text-neutral-900 flex items-center justify-between">
                             Student Login
-                            <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition" />
+                            <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" strokeWidth={1.5} />
                           </div>
-                          <div className="text-[11px] text-slate-400 leading-snug mt-0.5">
-                            View published fee statements & dining records
+                          <div className="text-[11px] text-neutral-600 leading-snug mt-0.5">
+                            View published fee statements &amp; dining records
                           </div>
                         </div>
                       </Link>
 
-                      <div className="my-1.5 border-t border-slate-800/80" />
+                      <div className="my-1.5 border-t border-neutral-100" />
 
                       {/* Super Admin Card */}
                       <Link
                         to="/admin/login"
                         onClick={() => setLoginDropdownOpen(false)}
-                        className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-indigo-950/40 border border-transparent hover:border-indigo-500/30 transition group"
+                        className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-neutral-100 border border-transparent hover:border-neutral-200 transition-colors group"
                       >
-                        <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                          <Shield className="w-5 h-5" />
+                        <div className="w-9 h-9 rounded-xl bg-neutral-100 border border-neutral-200 text-neutral-800 flex items-center justify-center shrink-0">
+                          <Shield className="w-5 h-5" strokeWidth={1.5} />
                         </div>
                         <div className="flex-1">
-                          <div className="text-xs font-bold text-slate-100 group-hover:text-indigo-400 transition flex items-center justify-between">
+                          <div className="text-xs font-semibold text-neutral-900 flex items-center justify-between">
                             Super Admin Portal
-                            <span className="text-[9px] px-1.5 py-0.2 rounded font-extrabold bg-indigo-500/20 text-indigo-300">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded font-medium bg-neutral-100 text-neutral-700 border border-neutral-200">
                               Warden
                             </span>
                           </div>
-                          <div className="text-[11px] text-slate-400 leading-snug mt-0.5">
-                            Manage fees, mess pricing & audit logs
+                          <div className="text-[11px] text-neutral-600 leading-snug mt-0.5">
+                            Manage fees, mess pricing &amp; audit logs
                           </div>
                         </div>
                       </Link>
@@ -253,8 +278,7 @@ export const PublicLayout: React.FC = () => {
                   <Button
                     variant="outline"
                     size="sm"
-                    iconLeft={<Shield className="w-3.5 h-3.5 text-indigo-400" />}
-                    className="border-indigo-500/30 hover:border-indigo-500/50 hover:bg-indigo-500/10 text-indigo-300 font-semibold"
+                    iconLeft={<Shield className="w-3.5 h-3.5" />}
                   >
                     Admin Portal
                   </Button>
@@ -265,7 +289,6 @@ export const PublicLayout: React.FC = () => {
                   <Button
                     variant="primary"
                     size="sm"
-                    className="bg-indigo-600 hover:bg-indigo-500 shadow-md shadow-indigo-600/25"
                   >
                     Sign Up
                   </Button>
@@ -275,10 +298,10 @@ export const PublicLayout: React.FC = () => {
           </div>
 
           {/* Mobile hamburger */}
-          <div className="flex md:hidden">
+          <div className="flex lg:hidden">
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-900 focus-ring"
+              className="p-2 rounded-lg text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 focus-ring"
               aria-label="Toggle navigation menu"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -288,19 +311,19 @@ export const PublicLayout: React.FC = () => {
 
         {/* Mobile dropdown menu */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-b border-slate-800 bg-slate-950 px-4 pt-2 pb-5 space-y-3">
+          <div className="lg:hidden border-b border-neutral-200 bg-white px-4 pt-2 pb-5 space-y-3">
             <div className="space-y-1">
-              {navLinks.map((link) => (
+              {[...navLinks, ...memberLinks].map((link) => (
                 <NavLink
                   key={link.href}
                   to={link.href}
                   end={link.href === '/'}
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition ${
+                    `flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                       isActive
-                        ? 'bg-slate-900 text-indigo-400 font-semibold'
-                        : 'text-slate-400 hover:text-slate-200'
+                        ? 'bg-neutral-900 text-white'
+                        : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
                     }`
                   }
                 >
@@ -392,20 +415,20 @@ export const PublicLayout: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-900 bg-slate-950 py-10 text-xs text-slate-500">
+      <footer className="border-t border-slate-200/90 bg-white/80 py-10 text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center space-x-2">
-            <span className="font-bold text-slate-400">Student Spend Tracker</span>
+            <span className="font-bold text-slate-800">Student Spend Tracker</span>
             <span>&bull;</span>
             <span>Indian Rupee (₹) Financial Standard</span>
             <span>&bull;</span>
             <span>Baseline Hostel Fee: ₹2,600/mo</span>
           </div>
           <div className="flex items-center space-x-4">
-            <Link to="/dashboard" className="hover:text-slate-300 transition">Dashboard</Link>
-            <Link to="/reports" className="hover:text-slate-300 transition">Published Audits</Link>
-            <Link to="/admin/login" className="hover:text-indigo-400 transition flex items-center gap-1">
-              <Shield className="w-3 h-3 text-indigo-400" /> Admin Portal
+            <Link to="/dashboard" className="hover:text-slate-900 transition">Dashboard</Link>
+            <Link to="/reports" className="hover:text-slate-900 transition">Published Audits</Link>
+            <Link to="/admin/login" className="hover:text-slate-900 transition flex items-center gap-1 font-semibold">
+              <Shield className="w-3.5 h-3.5 text-slate-900" /> Admin Portal
             </Link>
           </div>
         </div>
