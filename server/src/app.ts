@@ -9,6 +9,7 @@ import { requestId } from './middleware/requestId.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { csrfOriginProtection } from './middleware/auth.middleware.js';
 import { apiRoutes } from './routes/index.js';
 import { healthRoutes } from './routes/health.routes.js';
 
@@ -28,6 +29,10 @@ app.use(requestLogger);
 
 // 5. Global Rate Limiter
 app.use(globalRateLimiter);
+
+// 5b. Global Same-Origin CSRF Enforcement for Mutating Requests
+app.use('/api', csrfOriginProtection);
+app.use('/api/v1', csrfOriginProtection);
 
 // 6. Request Body Parsing with strict size limits
 app.use(express.json({ limit: '100kb' }));

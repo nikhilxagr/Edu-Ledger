@@ -39,6 +39,14 @@ export const envSchema = z.object({
   SUPER_ADMIN_EMAIL: z.string().email('SUPER_ADMIN_EMAIL must be a valid email').optional(),
   SUPER_ADMIN_PASSWORD: z.string().min(8, 'SUPER_ADMIN_PASSWORD must be at least 8 characters').optional(),
   SUPER_ADMIN_NAME: z.string().min(2).default('Primary Super Admin'),
+  APP_TIMEZONE: z.string().default('Asia/Kolkata'),
+  MEAL_MAX_PHYSICAL_PLATES: z
+    .string()
+    .optional()
+    .transform((val) => (val ? parseInt(val, 10) : undefined)),
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().optional(),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
