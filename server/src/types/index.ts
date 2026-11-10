@@ -3,13 +3,14 @@
  * All monetary amounts are represented strictly in integer paise (1 INR = 100 Paise).
  */
 
-export type UserRole = 'super_admin' | 'public_user';
+export type UserRole = 'super_admin' | 'admin' | 'member' | 'public_user';
 export type UserStatus = 'active' | 'suspended';
 
 export interface AuthTokenPayload {
   userId: string;
   email: string;
   role: UserRole;
+  memberId?: string | null;
   tokenVersion?: number;
   iat?: number;
   exp?: number;
@@ -20,6 +21,7 @@ export interface SafeUser {
   displayName: string;
   email: string;
   role: UserRole;
+  memberId?: string | null;
   status: UserStatus;
   tokenVersion?: number;
   sessionsRevokedAt?: Date | string;
@@ -55,7 +57,14 @@ export type AuditAction =
   | 'PUBLISH'
   | 'UNPUBLISH'
   | 'LOGIN'
-  | 'SETTINGS_CHANGE';
+  | 'SETTINGS_CHANGE'
+  | 'ARCHIVE'
+  | 'REACTIVATE'
+  | 'VOID'
+  | 'CLOSE'
+  | 'REOPEN'
+  | 'TRANSFER'
+  | 'RECLASSIFY';
 
 export type AuditEntityType =
   | 'hostel_fee'
@@ -66,7 +75,21 @@ export type AuditEntityType =
   | 'published_report'
   | 'user'
   | 'setting'
-  | 'system';
+  | 'system'
+  | 'student'
+  | 'room'
+  | 'room_assignment'
+  | 'room_fee_plan'
+  | 'room_charge'
+  | 'room_payment'
+  | 'expense_reimbursement'
+  | 'hostel_stay'
+  | 'deposit'
+  | 'clearance'
+  | 'payment'
+  | 'settlement'
+  | 'reminder'
+  | 'push_subscription';
 
 export interface CategoryBudgetsPaise {
   hostelAccommodationPaise?: number;
