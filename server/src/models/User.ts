@@ -1,11 +1,13 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 import { UserRole, UserStatus } from '../types/index.js';
+import { isSafeStudentId } from '../utils/studentId.js';
 
 export interface IUser extends Document {
   displayName: string;
   email: string;
   passwordHash: string;
   role: UserRole;
+  memberId?: string | null;
   status: UserStatus;
   tokenVersion: number;
   sessionsRevokedAt?: Date;
@@ -40,11 +42,19 @@ const UserSchema = new Schema<IUser>(
     role: {
       type: String,
       enum: {
-        values: ['super_admin', 'public_user'],
-        message: 'Role must be either super_admin or public_user',
+        values: ['super_admin', 'admin', 'member', 'public_user'],
+        message: 'Role must be super_admin, admin, member, or public_user',
       },
       default: 'public_user',
       index: true,
+    },
+    memberId: {
+      type: String,
+      default: null,
+      validate: {
+        validator: (val: string | null | undefined) => val == null || isSafeStudentId(val),
+        message: 'memberId must be null or a valid safe student identifier',
+      },
     },
     status: {
       type: String,
@@ -78,6 +88,14 @@ UserSchema.methods.toSafeJSON = function (): Record<string, unknown> {
   delete obj.__v;
   return obj;
 };
+
+UserSchema.index(
+  { memberId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { memberId: { $type: 'string' } },
+  }
+);
 
 export const User: Model<IUser> =
   mongoose.models.User || mongoose.model<IUser>('User', UserSchema);
