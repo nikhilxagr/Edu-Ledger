@@ -150,6 +150,101 @@ export const requireSuperAdmin = (
 };
 
 /**
+ * Optional session extractor: populates req.user when a valid active session exists,
+ * otherwise proceeds silently as public viewer.
+ */
+export const attachOptionalUser = async (
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const token = extractAuthToken(req);
+    if (!token) return next();
+    const payload = verifyAuthToken(token);
+    if (!payload?.userId) return next();
+    const user = await User.findById(payload.userId);
+    if (!user || user.status !== 'active') return next();
+    const tokenVersionMismatch =
+      payload.tokenVersion !== undefined &&
+      user.tokenVersion !== undefined &&
+      payload.tokenVersion < user.tokenVersion;
+    if (tokenVersionMismatch) return next();
+    req.user = user;
+  } catch {
+    // Graceful fallback to unauthenticated viewer
+  }
+  next();
+};
+
+/**
+ * Middleware enforcing Admin or Super Admin role.
+ * Must be executed after requireAuthenticatedUser.
+ */
+export const requireAdminOrAbove = (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): void => {
+  if (!req.user) {
+    res.status(401).json({
+      success: false,
+      error: {
+        code: 'UNAUTHORIZED',
+        message: 'Authentication required.',
+      },
+    });
+    return;
+  }
+
+  if (req.user.role !== 'super_admin' && req.user.role !== 'admin') {
+    res.status(403).json({
+      success: false,
+      error: {
+        code: 'FORBIDDEN',
+        message: 'Access denied: Admin or Super Admin privileges are required.',
+      },
+    });
+    return;
+  }
+
+  next();
+};
+
+/**
+ * Middleware enforcing an active Member (with linked student identity) or Admin/Super Admin.
+ */
+export const requireMemberOrAbove = (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): void => {
+  if (!req.user) {
+    res.status(401).json({
+      success: false,
+      error: {
+        code: 'UNAUTHORIZED',
+        message: 'Authentication required.',
+      },
+    });
+    return;
+  }
+
+  if (req.user.role === 'public_user') {
+    res.status(403).json({
+      success: false,
+      error: {
+        code: 'FORBIDDEN',
+        message: 'Access denied: Member or Administrative account required.',
+      },
+    });
+    return;
+  }
+
+  next();
+};
+
+/**
  * State-changing CSRF and Origin verification middleware.
  */
 export const csrfOriginProtection = (
@@ -164,7 +259,19 @@ export const csrfOriginProtection = (
   }
 
   const origin = req.headers.origin;
-  if (origin && origin !== env.CLIENT_ORIGIN) {
+  if (!origin) {
+    return next();
+  }
+
+  const normalizedOrigin = origin.replace(/\/$/, '');
+  const normalizedClientOrigin = env.CLIENT_ORIGIN.replace(/\/$/, '');
+
+  const isAllowed =
+    normalizedOrigin === normalizedClientOrigin ||
+    (env.NODE_ENV !== 'production' &&
+      /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(normalizedOrigin));
+
+  if (!isAllowed) {
     res.status(403).json({
       success: false,
       error: {
