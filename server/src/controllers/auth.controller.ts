@@ -8,6 +8,7 @@ import {
   setAuthCookie,
   clearAuthCookie,
 } from '../services/auth.service.js';
+import { createSocketTicket } from '../socket.js';
 import { logger } from '../utils/logger.js';
 
 export const signup = async (
@@ -50,6 +51,7 @@ export const signup = async (
       userId: user._id.toString(),
       email: user.email,
       role: user.role,
+      memberId: user.memberId ?? null,
       tokenVersion: user.tokenVersion || 0,
     });
     setAuthCookie(res, token);
@@ -134,6 +136,7 @@ export const login = async (
       userId: user._id.toString(),
       email: user.email,
       role: user.role,
+      memberId: user.memberId ?? null,
       tokenVersion: user.tokenVersion || 0,
     });
     setAuthCookie(res, token);
@@ -194,8 +197,8 @@ export const adminLogin = async (
       return;
     }
 
-    // Enforce Super Admin role
-    if (user.role !== 'super_admin') {
+    // Enforce Admin or Super Admin role on admin portal login
+    if (user.role !== 'super_admin' && user.role !== 'admin') {
       logger.warn('Non-admin user attempted administrative login', {
         attemptedEmail: normalizedEmail,
         actualRole: user.role,
@@ -219,6 +222,7 @@ export const adminLogin = async (
       userId: user._id.toString(),
       email: user.email,
       role: user.role,
+      memberId: user.memberId ?? null,
       tokenVersion: user.tokenVersion || 0,
     });
     setAuthCookie(res, token);
@@ -279,6 +283,22 @@ export const getCurrentUser = (req: Request, res: Response): void => {
   });
 };
 
+export const getSocketTicket = (req: Request, res: Response): void => {
+  if (!req.user) {
+    res.status(401).json({
+      success: false,
+      error: { code: 'UNAUTHORIZED', message: 'Authentication required.' },
+    });
+    return;
+  }
+  const ticket = createSocketTicket(req.user);
+  res.status(200).json({
+    success: true,
+    ticket,
+    expiresInSeconds: 60,
+  });
+};
+
 export const verifyAdminSession = (req: Request, res: Response): void => {
   res.status(200).json({
     success: true,
@@ -289,4 +309,87 @@ export const verifyAdminSession = (req: Request, res: Response): void => {
     },
     message: 'Super Admin authorization confirmed.',
   });
+};
+
+export const changeOwnPassword = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        error: { code: 'UNAUTHORIZED', message: 'Authentication required.' },
+      });
+      return;
+    }
+
+    const { currentPassword, newPassword } = req.body || {};
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 8) {
+      res.status(400).json({
+        success: false,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Current password and a new password (min 8 characters) are required.',
+        },
+      });
+      return;
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      res.status(404).json({
+        success: false,
+        error: { code: 'USER_NOT_FOUND', message: 'User account not found.' },
+      });
+      return;
+    }
+
+    const valid = await verifyPassword(user.passwordHash, currentPassword);
+    if (!valid) {
+      res.status(401).json({
+        success: false,
+        error: { code: 'INVALID_CREDENTIALS', message: 'Current password is incorrect.' },
+      });
+      return;
+    }
+
+    user.passwordHash = await hashPassword(newPassword);
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+    user.sessionsRevokedAt = new Date();
+    await user.save();
+
+    const token = generateAuthToken({
+      userId: user._id.toString(),
+      email: user.email,
+      role: user.role,
+      memberId: user.memberId ?? null,
+      tokenVersion: user.tokenVersion,
+    });
+    setAuthCookie(res, token);
+
+    try {
+      await AuditLog.create({
+        performedBy: user._id,
+        performerEmail: user.email,
+        action: 'UPDATE',
+        entityType: 'user',
+        entityId: user._id.toString(),
+        changesSummary: `User ${user.email} changed own password and rotated session version.`,
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+    } catch (auditErr: any) {
+      logger.warn('Failed to record password change audit log', { error: auditErr.message });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: { user: user.toSafeJSON() },
+      message: 'Password updated and other sessions revoked.',
+    });
+  } catch (error) {
+    next(error);
+  }
 };

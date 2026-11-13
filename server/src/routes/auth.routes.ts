@@ -6,6 +6,8 @@ import {
   logout,
   getCurrentUser,
   verifyAdminSession,
+  changeOwnPassword,
+  getSocketTicket,
 } from '../controllers/auth.controller.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 import {
@@ -47,6 +49,12 @@ router.post('/logout', csrfOriginProtection, logout);
 
 // Authenticated User Profile Route
 router.get('/me', requireAuthenticatedUser, getCurrentUser);
+
+// Short-lived Socket.IO authentication ticket
+router.get('/socket-ticket', requireAuthenticatedUser, getSocketTicket);
+
+// Self-service password change (rotates tokenVersion & cookie)
+router.post('/password', csrfOriginProtection, requireAuthenticatedUser, changeOwnPassword);
 
 // Protected Super Admin Verification Probe
 router.get('/admin/verify', requireAuthenticatedUser, requireSuperAdmin, verifyAdminSession);
