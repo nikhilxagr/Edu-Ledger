@@ -19,7 +19,7 @@ export const listUsersQuerySchema = z.object({
     }),
   search: z.string().trim().max(100).optional(),
   status: z.enum(['all', 'active', 'suspended']).optional().default('all'),
-  role: z.enum(['all', 'super_admin', 'public_user']).optional().default('all'),
+  role: z.enum(['all', 'super_admin', 'admin', 'member', 'public_user']).optional().default('all'),
   sortBy: z
     .enum(['createdAt', 'displayName', 'email', 'lastLoginAt', 'status', 'role'])
     .optional()
@@ -40,5 +40,20 @@ export const updateUserStatusSchema = z.object({
   reason: z.string().trim().max(500, 'Reason cannot exceed 500 characters').optional(),
 });
 
+export const provisionUserSchema = z.object({
+  displayName: z.string().trim().min(2).max(100),
+  email: z.string().trim().email(),
+  password: z.string().min(8).max(256),
+  role: z.enum(['admin', 'member', 'public_user']),
+  memberId: z.string().trim().optional().nullable(),
+});
+
+export const resetUserPasswordSchema = z.object({
+  newPassword: z.string().min(8).max(256),
+  reason: z.string().trim().max(300).optional(),
+});
+
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
 export type UpdateUserStatusInput = z.infer<typeof updateUserStatusSchema>;
+export type ProvisionUserInput = z.infer<typeof provisionUserSchema>;
+export type ResetUserPasswordInput = z.infer<typeof resetUserPasswordSchema>;

@@ -1,7 +1,15 @@
 import { User, IUser } from '../models/User.js';
 import { AuditLog } from '../models/AuditLog.js';
-import { BadRequestError, NotFoundError } from '../utils/errors.js';
-import { ListUsersQuery, UpdateUserStatusInput } from '../validators/user.validators.js';
+import { hashPassword } from './auth.service.js';
+import { studentResolver } from './studentResolver.service.js';
+import { assertSafeStudentId } from '../utils/studentId.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../utils/errors.js';
+import {
+  ListUsersQuery,
+  ProvisionUserInput,
+  ResetUserPasswordInput,
+  UpdateUserStatusInput,
+} from '../validators/user.validators.js';
 
 function escapeRegex(text: string): string {
   return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
@@ -189,4 +197,89 @@ export const revokeUserSessions = async (
     message: `All active sessions for user ${targetUser.email} have been revoked.`,
     sessionsRevokedAt: targetUser.sessionsRevokedAt,
   };
+};
+
+export const provisionAccount = async (
+  input: ProvisionUserInput,
+  actor: IUser,
+  ipAddress?: string,
+  userAgent?: string
+) => {
+  const email = input.email.toLowerCase().trim();
+  const existing = await User.findOne({ email });
+  if (existing) {
+    throw new ConflictError(`An account with email '${email}' already exists.`);
+  }
+
+  let linkedMemberId: string | null = null;
+  if (input.role === 'member') {
+    if (!input.memberId) {
+      throw new BadRequestError('A studentId (memberId) is required when provisioning a member account.');
+    }
+    linkedMemberId = assertSafeStudentId(input.memberId);
+    await studentResolver.assertKnown(linkedMemberId);
+    const alreadyLinked = await User.findOne({ memberId: linkedMemberId });
+    if (alreadyLinked) {
+      throw new ConflictError(`Student '${linkedMemberId}' already has a linked login account.`);
+    }
+  }
+
+  const passwordHash = await hashPassword(input.password);
+  const created = await User.create({
+    displayName: input.displayName.trim(),
+    email,
+    passwordHash,
+    role: input.role,
+    memberId: linkedMemberId,
+    status: 'active',
+    tokenVersion: 0,
+  });
+
+  await AuditLog.create({
+    performedBy: actor._id,
+    performerEmail: actor.email,
+    action: 'CREATE',
+    entityType: 'user',
+    entityId: created._id.toString(),
+    changesSummary: `Provisioned ${input.role} account for ${email}${linkedMemberId ? ` (linked to ${linkedMemberId})` : ''}.`,
+    details: { role: input.role, memberId: linkedMemberId, email },
+    ipAddress,
+    userAgent,
+  });
+
+  return created.toSafeJSON();
+};
+
+export const resetUserPassword = async (
+  targetUserId: string,
+  input: ResetUserPasswordInput,
+  actor: IUser,
+  ipAddress?: string,
+  userAgent?: string
+) => {
+  const targetUser = await User.findById(targetUserId);
+  if (!targetUser) {
+    throw new NotFoundError(`User with identifier '${targetUserId}' was not found.`);
+  }
+
+  targetUser.passwordHash = await hashPassword(input.newPassword);
+  targetUser.tokenVersion = (targetUser.tokenVersion || 0) + 1;
+  targetUser.sessionsRevokedAt = new Date();
+  await targetUser.save();
+
+  await AuditLog.create({
+    performedBy: actor._id,
+    performerEmail: actor.email,
+    action: 'UPDATE',
+    entityType: 'user',
+    entityId: targetUser._id.toString(),
+    changesSummary: `Super Admin reset password for ${targetUser.email} and revoked existing sessions.${
+      input.reason ? ` Reason: ${input.reason}` : ''
+    }`,
+    details: { targetEmail: targetUser.email, reason: input.reason || null },
+    ipAddress,
+    userAgent,
+  });
+
+  return targetUser.toSafeJSON();
 };
