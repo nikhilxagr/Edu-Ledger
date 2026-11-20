@@ -2,9 +2,11 @@ import { Server } from 'node:http';
 import { app } from './app.js';
 import { env } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
+import { createSocketServer } from './socket.js';
 import { logger } from './utils/logger.js';
 
 let server: Server | null = null;
+let io: ReturnType<typeof createSocketServer> | null = null;
 let isShuttingDown = false;
 
 export const startServer = async (): Promise<Server> => {
@@ -40,6 +42,7 @@ export const startServer = async (): Promise<Server> => {
     logger.info(`🔍 Readiness: http://localhost:${env.PORT}/api/health/ready`);
   });
 
+  io = createSocketServer(server);
   return server;
 };
 
@@ -52,6 +55,10 @@ export const gracefulShutdown = async (signal: string): Promise<void> => {
 
   // Stop accepting new HTTP requests
   if (server) {
+    if (io) {
+      io.disconnectSockets(true);
+      io.close();
+    }
     server.close(async () => {
       logger.info('HTTP server closed successfully.');
       try {
