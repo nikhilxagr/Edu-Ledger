@@ -2,7 +2,7 @@
  * Student Spend Tracker - Core Domain Types
  */
 
-export type UserRole = 'super_admin' | 'public_user';
+export type UserRole = 'super_admin' | 'admin' | 'member' | 'public_user';
 export type UserStatus = 'active' | 'suspended';
 
 export interface User {
@@ -12,6 +12,7 @@ export interface User {
   displayName?: string;
   role: UserRole;
   status: UserStatus;
+  memberId?: string | null;
   lastLoginAt?: string;
   createdAt: string;
 }
@@ -167,4 +168,144 @@ export interface ToastMessage {
   type: 'success' | 'error' | 'info' | 'warning';
   title: string;
   message?: string;
+}
+
+// ==========================================
+// MealKhata v3.0 Multi-Student & Triple-Ledger Types
+// ==========================================
+
+export interface StudentRecord {
+  studentId: string;
+  displayName: string;
+  joinedOn: string;
+  archivedOn: string | null;
+  status: 'active' | 'archived';
+  rosterOrder: number;
+  notes?: string;
+  revision: number;
+}
+
+export type MealParticipationStatus = 'not_set' | 'taking' | 'skip';
+
+export interface MealSlotCostView {
+  pricePaise: number;
+  baseTotalPaise: number;
+  totalPlates: number;
+  totalUnits: number;
+  memberUnits: Record<string, number>;
+  memberAmountsPaise: Record<string, number>;
+}
+
+export interface MealSlotView {
+  mealType: MealType;
+  statuses: Record<string, MealParticipationStatus>;
+  customAllocation: {
+    mode: 'shared' | 'individual';
+    totalPlates: number;
+    memberUnits: Record<string, number>;
+  } | null;
+  effectiveAllocation: {
+    mode: 'shared' | 'individual';
+    totalPlates: number;
+    memberUnits: Record<string, number>;
+  };
+  pricePaise: number;
+  defaultPricePaise: number;
+  priceOverride: {
+    pricePaise: number;
+    reason?: string | null;
+    updatedAt?: string;
+  } | null;
+  cost: MealSlotCostView;
+}
+
+export interface MealDayView {
+  date: string;
+  billingPeriod: string;
+  today: string;
+  isMonthClosed: boolean;
+  revision: number;
+  participantOrder: string[];
+  participantNames: Record<string, string>;
+  meals: Record<MealType, MealSlotView>;
+  dayTotalCostPaise: number;
+  permissions: {
+    canEdit: boolean;
+    canConfigureAllocation: boolean;
+    canConfigurePrice: boolean;
+    editableMemberIds: string[];
+  };
+}
+
+export interface RoomRecord {
+  roomId: string;
+  roomNumber: string;
+  floor: string;
+  capacity: number;
+  baseMonthlyFeePaise: number;
+  status: 'active' | 'maintenance' | 'retired';
+  notes?: string;
+}
+
+export interface RoomChargeView {
+  chargeId: string;
+  memberId: string;
+  memberName?: string;
+  roomId: string;
+  roomNumber: string;
+  month: string;
+  baseAmountPaise: number;
+  adjustmentTotalPaise: number;
+  netAmountPaise: number;
+  paidAmountPaise: number;
+  remainingAmountPaise: number;
+  overpaidAmountPaise: number;
+  dueDate: string;
+  status: 'issued' | 'cancelled';
+  paymentStatus: 'unpaid' | 'partial' | 'paid' | 'overpaid' | 'cancelled';
+}
+
+export interface SharedExpenseAllocation {
+  memberId: string;
+  memberName?: string;
+  amountPaise: number;
+}
+
+export interface SharedExpenseView {
+  expenseId: string;
+  date: string;
+  billingPeriod: string;
+  category: string;
+  description: string;
+  totalAmountPaise: number;
+  paidByMemberId: string;
+  paidByName?: string;
+  splitType: 'equal' | 'personal' | 'custom';
+  allocations: SharedExpenseAllocation[];
+  status: 'recorded' | 'voided';
+  createdAt: string;
+}
+
+export interface HostelStayView {
+  stayId: string;
+  memberId: string;
+  joinedOn: string;
+  expectedLeaveOn: string | null;
+  actualLeftOn: string | null;
+  status: 'ACTIVE' | 'CHECKOUT_REQUESTED' | 'CHECKOUT_PENDING' | 'CHECKED_OUT' | 'CANCELLED';
+  initialRoomId: string;
+  currentRoomId: string | null;
+  revision: number;
+  auditTrail: Array<{ event: string; timestamp: string; actorRole: string; note: string | null }>;
+}
+
+export interface SystemSettingsView {
+  key: 'singleton';
+  financialStartDate: string | null;
+  institutionName: string;
+  hostelName: string;
+  academicTerm: string;
+  defaultHostelFeePaise: number;
+  defaultMealRatesPaise: Record<MealType, number>;
+  revision: number;
 }
