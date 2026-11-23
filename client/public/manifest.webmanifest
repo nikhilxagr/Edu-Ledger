@@ -1,0 +1,17 @@
+{
+  "name": "Student Spend Tracker",
+  "short_name": "SpendTracker",
+  "description": "Hostel accommodation, shared meals, expenses, and triple-ledger settlement portal.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#171717",
+  "icons": [
+    {
+      "src": "/vite.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
