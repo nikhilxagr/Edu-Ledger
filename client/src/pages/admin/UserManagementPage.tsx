@@ -25,6 +25,7 @@ import { Select } from '../../components/ui/Select';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Modal } from '../../components/ui/Modal';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { StudentRosterPanel } from '../../components/admin/StudentRosterPanel';
 
 interface SafeUserRecord {
   _id: string;
@@ -78,6 +79,7 @@ interface UserDetailResponse {
 
 export const UserManagementPage: React.FC = () => {
   const { currentUser } = useAuth();
+  const [activeTab, setActiveTab] = useState<'accounts' | 'roster'>('accounts');
 
   const [users, setUsers] = useState<SafeUserRecord[]>([]);
   const [stats, setStats] = useState<UserStats>({ total: 0, active: 0, suspended: 0, admins: 0 });
@@ -260,8 +262,38 @@ export const UserManagementPage: React.FC = () => {
     <div className="space-y-8">
       <PageHeader
         title="User Administration & Roles"
-        description="Inspect registered students, enforce role-based access control, manage account statuses, and revoke active sessions"
+        description="Inspect registered students, enforce role-based access control, manage account statuses, and provision roster identities"
       />
+
+      <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-1">
+        <button
+          type="button"
+          onClick={() => setActiveTab('accounts')}
+          className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+            activeTab === 'accounts'
+              ? 'bg-neutral-900 text-white'
+              : 'text-neutral-600 hover:text-neutral-900'
+          }`}
+        >
+          User accounts & sessions
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('roster')}
+          className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+            activeTab === 'roster'
+              ? 'bg-neutral-900 text-white'
+              : 'text-neutral-600 hover:text-neutral-900'
+          }`}
+        >
+          Student roster & provisioning
+        </button>
+      </div>
+
+      {activeTab === 'roster' ? (
+        <StudentRosterPanel onUsersChanged={fetchUsers} />
+      ) : (
+        <>
 
       {/* Notifications Banner */}
       {notification && (
@@ -291,64 +323,64 @@ export const UserManagementPage: React.FC = () => {
 
       {/* Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl border border-slate-800/80 bg-slate-900/90 shadow-lg shadow-black/20 backdrop-blur-sm">
+        <div className="p-5 rounded-2xl border border-slate-200 bg-white/95 shadow-sm">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Registered</span>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-indigo-500/10 border border-indigo-500/20">
-              <Users className="w-5 h-5 text-indigo-400" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Registered</span>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-slate-100 border border-slate-200 text-slate-800">
+              <Users className="w-5 h-5 text-slate-800" />
             </div>
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-100">{stats.total}</div>
+          <div className="text-2xl font-black font-mono text-slate-950">{stats.total}</div>
           <p className="text-[11px] text-slate-500 mt-1">All registered accounts</p>
         </div>
 
-        <div className="p-5 rounded-2xl border border-slate-800/80 bg-slate-900/90 shadow-lg shadow-black/20 backdrop-blur-sm">
+        <div className="p-5 rounded-2xl border border-slate-200 bg-white/95 shadow-sm">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Accounts</span>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-emerald-500/10 border border-emerald-500/20">
-              <UserCheck className="w-5 h-5 text-emerald-400" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Active Accounts</span>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-emerald-50 border border-emerald-200 text-emerald-700">
+              <UserCheck className="w-5 h-5 text-emerald-700" />
             </div>
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-100">{stats.active}</div>
-          <p className="text-[11px] text-emerald-400/80 mt-1">Authorized to access platform</p>
+          <div className="text-2xl font-black font-mono text-emerald-700">{stats.active}</div>
+          <p className="text-[11px] text-emerald-700/80 mt-1 font-medium">Authorized to access platform</p>
         </div>
 
-        <div className="p-5 rounded-2xl border border-slate-800/80 bg-slate-900/90 shadow-lg shadow-black/20 backdrop-blur-sm">
+        <div className="p-5 rounded-2xl border border-slate-200 bg-white/95 shadow-sm">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Suspended Accounts</span>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-rose-500/10 border border-rose-500/20">
-              <UserX className="w-5 h-5 text-rose-400" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Suspended Accounts</span>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-rose-50 border border-rose-200 text-rose-700">
+              <UserX className="w-5 h-5 text-rose-700" />
             </div>
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-100">{stats.suspended}</div>
-          <p className="text-[11px] text-rose-400/80 mt-1">Locked from protected features</p>
+          <div className="text-2xl font-black font-mono text-rose-700">{stats.suspended}</div>
+          <p className="text-[11px] text-rose-700/80 mt-1 font-medium">Locked from protected features</p>
         </div>
 
-        <div className="p-5 rounded-2xl border border-slate-800/80 bg-slate-900/90 shadow-lg shadow-black/20 backdrop-blur-sm">
+        <div className="p-5 rounded-2xl border border-slate-200 bg-white/95 shadow-sm">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Super Administrators</span>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-amber-500/10 border border-amber-500/20">
-              <Shield className="w-5 h-5 text-amber-400" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Super Administrators</span>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-amber-50 border border-amber-200 text-amber-700">
+              <Shield className="w-5 h-5 text-amber-700" />
             </div>
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-100">{stats.admins}</div>
-          <p className="text-[11px] text-slate-500 mt-1">Seeded governance staff</p>
+          <div className="text-2xl font-black font-mono text-slate-950">{stats.admins}</div>
+          <p className="text-[11px] text-slate-500 mt-1 font-medium">Seeded governance staff</p>
         </div>
       </div>
 
       {/* RBAC Security Disclaimer */}
-      <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex items-start gap-3 text-xs text-slate-300 shadow-sm">
-        <ShieldAlert className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />
+      <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex items-start gap-3.5 text-xs text-indigo-950 shadow-xs">
+        <ShieldAlert className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
         <div className="space-y-1">
-          <strong className="text-slate-100 block">RBAC & Data Preservation Standard:</strong>
-          <p className="text-slate-400 text-[11px] leading-relaxed">
+          <strong className="text-indigo-950 block font-bold text-xs">RBAC & Data Preservation Standard:</strong>
+          <p className="text-indigo-900/90 text-xs leading-relaxed">
             Registered students hold the immutable <code>public_user</code> role and are strictly prohibited from mutating financial records or accessing administrative routes. Suspending an account terminates its active sessions immediately while preserving historical financial records, meal attendance, and published reports.
           </p>
         </div>
       </div>
 
       {/* Filter and Table Container */}
-      <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5">
+      <div className="p-6 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-5">
         {/* Controls Bar */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-center">
           <div className="lg:col-span-2">
@@ -468,7 +500,7 @@ export const UserManagementPage: React.FC = () => {
                   const isSuperAdmin = user.role === 'super_admin';
 
                   return (
-                    <tr key={user._id || user.id} className="hover:bg-slate-800/30 transition text-xs font-sans">
+                    <tr key={user._id || user.id} className="hover:bg-neutral-50 transition-colors text-xs font-sans">
                       <td className="py-3.5 px-4 font-bold text-slate-100 flex items-center gap-2">
                         <span>{user.displayName}</span>
                         {isCurrentAdmin && (
@@ -515,7 +547,7 @@ export const UserManagementPage: React.FC = () => {
                             onClick={() => handleViewDetails(user)}
                             title="View Account Details & Audit Trail"
                           >
-                            <Eye className="w-3.5 h-3.5 text-slate-400 hover:text-slate-200" />
+                            <Eye className="w-3.5 h-3.5 text-neutral-500 hover:text-neutral-900" strokeWidth={1.5} />
                           </Button>
 
                           {/* Revoke Sessions Button */}
@@ -777,6 +809,8 @@ export const UserManagementPage: React.FC = () => {
         variant="danger"
         isLoading={revokeModal.isLoading}
       />
+        </>
+      )}
     </div>
   );
 };
