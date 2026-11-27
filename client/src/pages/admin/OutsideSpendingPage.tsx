@@ -23,6 +23,9 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { OutsideExpense, OutsideExpenseCategory, PaymentMethod } from '../../types';
 import { formatINR } from '../../utils/currency';
 import { apiClient } from '../../services/apiClient';
+import { DailyExpenseQuickLogger } from '../../components/features/DailyExpenseQuickLogger';
+import { getTodayIST } from '../../utils/plates';
+import { Link } from 'react-router-dom';
 
 interface ApiOutsideExpense {
   _id: string;
@@ -64,7 +67,10 @@ export const OutsideSpendingPage: React.FC = () => {
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState<number>(0);
   const [category, setCategory] = useState<OutsideExpenseCategory>('street_food');
-  const [date, setDate] = useState(`${activePeriod}-16`);
+  const [date, setDate] = useState(() => {
+    const t = getTodayIST();
+    return t.startsWith(activePeriod) ? t : `${activePeriod}-01`;
+  });
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi');
   const [notes, setNotes] = useState('');
 
@@ -256,6 +262,12 @@ export const OutsideSpendingPage: React.FC = () => {
         description={`Categorized student living expenses for ${activePeriod} &bull; Street food, deliveries, groceries & personal supplies`}
         actions={
           <div className="flex items-center gap-2">
+            <Link
+              to="/expenses"
+              className="rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 hover:bg-neutral-50"
+            >
+              Shared splits & reimbursements
+            </Link>
             <Button
               variant="outline"
               size="sm"
@@ -280,21 +292,24 @@ export const OutsideSpendingPage: React.FC = () => {
         <div
           className={`p-4 rounded-xl flex items-center gap-3 text-xs border ${
             feedback.type === 'success'
-              ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
-              : 'bg-rose-950/40 border-rose-800/60 text-rose-300'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : 'bg-rose-50 border-rose-200 text-rose-900'
           }`}
         >
           {feedback.type === 'success' ? (
-            <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+            <CheckCircle className="w-4 h-4 text-emerald-700 shrink-0" />
           ) : (
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-rose-700 shrink-0" />
           )}
           <span>{feedback.message}</span>
         </div>
       )}
 
+      {/* Dedicated Outside Food & Daily Spending Logging Engine */}
+      <DailyExpenseQuickLogger mode="outside-only" onDataChanged={fetchExpenses} />
+
       {/* Search & Filter Bar */}
-      <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 shadow-lg space-y-4">
+      <div className="p-4 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <Input
             placeholder="Search by title or notes..."
@@ -324,15 +339,15 @@ export const OutsideSpendingPage: React.FC = () => {
                   setSortAsc(false);
                 }
               }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold border transition ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-medium border transition-colors ${
                 sortField === 'date'
-                  ? 'bg-indigo-950/60 text-indigo-400 border-indigo-700/60'
-                  : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                  ? 'bg-neutral-900 text-white border-transparent'
+                  : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-100'
               }`}
             >
-              <Calendar className="w-3.5 h-3.5" />
+              <Calendar className="w-3.5 h-3.5" strokeWidth={1.5} />
               <span>Date</span>
-              <ArrowUpDown className="w-3 h-3 ml-1" />
+              <ArrowUpDown className="w-3 h-3 ml-1" strokeWidth={1.5} />
             </button>
 
             <button
@@ -343,10 +358,10 @@ export const OutsideSpendingPage: React.FC = () => {
                   setSortAsc(false);
                 }
               }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold border transition ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-medium border transition-colors ${
                 sortField === 'amount'
-                  ? 'bg-indigo-950/60 text-indigo-400 border-indigo-700/60'
-                  : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                  ? 'bg-neutral-900 text-white border-transparent'
+                  : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-100'
               }`}
             >
               <span>Amount</span>
@@ -356,13 +371,13 @@ export const OutsideSpendingPage: React.FC = () => {
         </div>
 
         {/* Filter Summary */}
-        <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs text-slate-400">
+        <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-500">
           <span>
-            Showing <strong>{displayedCount}</strong> transaction{displayedCount === 1 ? '' : 's'}
+            Showing <strong className="text-slate-900">{displayedCount}</strong> transaction{displayedCount === 1 ? '' : 's'}
           </span>
           <div className="flex items-center gap-2">
             <span>Total:</span>
-            <CurrencyDisplay amount={displayedTotalAmount} size="sm" className="text-slate-200" />
+            <CurrencyDisplay amount={displayedTotalAmount} size="sm" className="text-slate-900 font-bold" />
           </div>
         </div>
       </div>
@@ -377,105 +392,105 @@ export const OutsideSpendingPage: React.FC = () => {
           onAction={handleOpenAdd}
         />
       ) : (
-        <div className="rounded-2xl bg-slate-900 border border-slate-800 shadow-xl overflow-hidden">
+        <div className="rounded-2xl bg-white border border-neutral-200 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-slate-800 bg-slate-950/40 text-slate-400 uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-4 font-semibold">Title / Description</th>
-                  <th className="py-3 px-4 font-semibold">Category</th>
-                  <th className="py-3 px-4 font-semibold">Amount (INR)</th>
-                  <th className="py-3 px-4 font-semibold">Date</th>
-                  <th className="py-3 px-4 font-semibold">Payment</th>
-                  <th className="py-3 px-4 font-semibold">Notes</th>
-                  <th className="py-3 px-4 font-semibold text-right">Actions</th>
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-600 text-xs">
+                  <th className="py-3 px-4 font-medium">Title / Description</th>
+                  <th className="py-3 px-4 font-medium">Category</th>
+                  <th className="py-3 px-4 font-medium">Amount (INR)</th>
+                  <th className="py-3 px-4 font-medium">Date</th>
+                  <th className="py-3 px-4 font-medium">Payment</th>
+                  <th className="py-3 px-4 font-medium">Notes</th>
+                  <th className="py-3 px-4 font-medium text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-neutral-100">
                 {hasDbExpenses
                   ? dbExpenses.map((exp) => (
-                      <tr key={exp._id} className="hover:bg-slate-800/40 transition">
-                        <td className="py-3.5 px-4 font-bold text-slate-100 max-w-xs truncate">
+                      <tr key={exp._id} className="hover:bg-neutral-50 transition-colors">
+                        <td className="py-3.5 px-4 font-medium text-neutral-900 max-w-xs truncate">
                           {exp.title}
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700/60 capitalize">
+                          <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-neutral-100 text-neutral-700 border border-neutral-200 capitalize">
                             {exp.category.replace('_', ' ')}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 font-mono font-bold text-indigo-400">
+                        <td className="py-3.5 px-4 font-mono font-semibold text-neutral-900 tabular-nums">
                           {formatINR(exp.amountPaise / 100)}
                         </td>
-                        <td className="py-3.5 px-4 text-slate-400 font-mono">
+                        <td className="py-3.5 px-4 text-neutral-500 font-mono tabular-nums">
                           {exp.date}
                         </td>
-                        <td className="py-3.5 px-4 text-slate-300 uppercase font-mono text-[10px]">
+                        <td className="py-3.5 px-4 text-neutral-700 uppercase font-mono text-[10px]">
                           {exp.paymentMethod.replace('_', ' ')}
                         </td>
-                        <td className="py-3.5 px-4 text-slate-400 max-w-xs truncate">
+                        <td className="py-3.5 px-4 text-neutral-500 max-w-xs truncate">
                           {exp.notes || '—'}
                         </td>
                         <td className="py-3.5 px-4 text-right">
                           <div className="inline-flex items-center gap-1">
                             <button
                               onClick={() => handleOpenEdit(exp)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition"
+                              className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors"
                               title="Edit expense"
                               aria-label="Edit expense"
                             >
-                              <Edit2 className="w-3.5 h-3.5" />
+                              <Edit2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                             </button>
                             <button
                               onClick={() => setDeleteTargetId(exp._id)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 transition"
+                              className="p-1.5 rounded-lg text-neutral-500 hover:text-rose-700 hover:bg-rose-50 transition-colors"
                               title="Delete expense"
                               aria-label="Delete expense"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                             </button>
                           </div>
                         </td>
                       </tr>
                     ))
                   : fallbackFilteredExpenses.map((exp) => (
-                      <tr key={exp.id} className="hover:bg-slate-800/40 transition">
-                        <td className="py-3.5 px-4 font-bold text-slate-100 max-w-xs truncate">
+                      <tr key={exp.id} className="hover:bg-neutral-50 transition-colors">
+                        <td className="py-3.5 px-4 font-medium text-neutral-900 max-w-xs truncate">
                           {exp.title}
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700/60 capitalize">
+                          <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-neutral-100 text-neutral-700 border border-neutral-200 capitalize">
                             {exp.category.replace('_', ' ')}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 font-mono font-bold text-indigo-400">
+                        <td className="py-3.5 px-4 font-mono font-semibold text-neutral-900 tabular-nums">
                           {formatINR(exp.amount)}
                         </td>
-                        <td className="py-3.5 px-4 text-slate-400 font-mono">
+                        <td className="py-3.5 px-4 text-neutral-500 font-mono tabular-nums">
                           {exp.date}
                         </td>
-                        <td className="py-3.5 px-4 text-slate-300 uppercase font-mono text-[10px]">
+                        <td className="py-3.5 px-4 text-neutral-700 uppercase font-mono text-[10px]">
                           {exp.paymentMethod.replace('_', ' ')}
                         </td>
-                        <td className="py-3.5 px-4 text-slate-400 max-w-xs truncate">
+                        <td className="py-3.5 px-4 text-neutral-500 max-w-xs truncate">
                           {exp.notes || '—'}
                         </td>
                         <td className="py-3.5 px-4 text-right">
                           <div className="inline-flex items-center gap-1">
                             <button
                               onClick={() => handleOpenEdit(exp)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition"
+                              className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors"
                               title="Edit expense"
                               aria-label="Edit expense"
                             >
-                              <Edit2 className="w-3.5 h-3.5" />
+                              <Edit2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                             </button>
                             <button
                               onClick={() => setDeleteTargetId(exp.id)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 transition"
+                              className="p-1.5 rounded-lg text-neutral-500 hover:text-rose-700 hover:bg-rose-50 transition-colors"
                               title="Delete expense"
                               aria-label="Delete expense"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                             </button>
                           </div>
                         </td>
