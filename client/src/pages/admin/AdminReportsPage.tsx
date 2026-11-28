@@ -22,6 +22,7 @@ import { CurrencyDisplay } from '../../components/ui/CurrencyDisplay';
 import { MonthSelector } from '../../components/ui/MonthSelector';
 import { apiClient } from '../../services/apiClient';
 import { formatINR } from '../../utils/currency';
+import { SettlementPanel } from '../../components/admin/SettlementPanel';
 
 interface ApiReportDetails {
   report: {
@@ -383,6 +384,8 @@ export const AdminReportsPage: React.FC = () => {
         }
       />
 
+      <SettlementPanel billingPeriod={activePeriod} />
+
       {/* Feedback Banner */}
       {feedback && (
         <div
@@ -480,72 +483,72 @@ export const AdminReportsPage: React.FC = () => {
       </div>
 
       {/* Statement Audit Preview */}
-      <div className="p-6 sm:p-8 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-800 gap-4">
+      <div className="p-6 sm:p-8 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-4">
           <div>
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">
               Authoritative Statement Audit Preview
             </span>
-            <h3 className="text-xl font-extrabold text-slate-100 flex items-center gap-2">
+            <h3 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
               Monthly Spend Statement &bull; {activePeriod}
             </h3>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-slate-500">
               National Institute of Engineering &bull; Student Expense Tracker
             </span>
           </div>
           <div className="text-right">
-            <span className="text-xs text-slate-400 block">Total Recognized Expenditure</span>
-            <CurrencyDisplay amount={totalExpense} size="xl" className="text-indigo-400 font-extrabold" />
+            <span className="text-xs text-slate-500 block">Total Recognized Expenditure</span>
+            <CurrencyDisplay amount={totalExpense} size="xl" className="text-slate-950 font-black" />
           </div>
         </div>
 
         {/* 4-Column Executive Metric Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
           {/* Hostel Fee */}
-          <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
-            <span className="text-slate-500 block uppercase tracking-wider text-[10px]">
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 shadow-2xs space-y-2">
+            <span className="text-slate-500 block uppercase tracking-wider text-[10px] font-semibold">
               Hostel Accommodation Charges
             </span>
-            <CurrencyDisplay amount={hostelFee} size="lg" />
-            <p className="text-[11px] text-slate-400">
+            <CurrencyDisplay amount={hostelFee} size="lg" className="text-slate-950 font-black" />
+            <p className="text-[11px] text-slate-500">
               ₹2,600 baseline rate snapshot &bull; Segregated from dining
             </p>
           </div>
 
           {/* Mess Dining */}
-          <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
-            <span className="text-slate-500 block uppercase tracking-wider text-[10px]">
+          <div className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/80 shadow-2xs space-y-2">
+            <span className="text-emerald-800 block uppercase tracking-wider text-[10px] font-semibold">
               Hostel Mess Dining Charges
             </span>
-            <CurrencyDisplay amount={messExpense} size="lg" className="text-emerald-400" />
-            <p className="text-[11px] text-slate-400">
+            <CurrencyDisplay amount={messExpense} size="lg" className="text-emerald-700 font-black" />
+            <p className="text-[11px] text-slate-500">
               Mode: {snapshot?.messBillingMode === 'fixed' || live?.paymentLedger.mess.mode === 'fixed' ? 'Fixed Monthly Plan' : 'Per-Meal Dynamic Attendance'}
             </p>
           </div>
 
           {/* Outside Living */}
-          <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
-            <span className="text-slate-500 block uppercase tracking-wider text-[10px]">
+          <div className="p-4 rounded-xl bg-amber-50/60 border border-amber-200/80 shadow-2xs space-y-2">
+            <span className="text-amber-800 block uppercase tracking-wider text-[10px] font-semibold">
               Outside Living & Food Spend
             </span>
-            <CurrencyDisplay amount={outsideSpend} size="lg" className="text-amber-400" />
-            <p className="text-[11px] text-slate-400">
+            <CurrencyDisplay amount={outsideSpend} size="lg" className="text-amber-700 font-black" />
+            <p className="text-[11px] text-slate-500">
               7 itemized student spend categories
             </p>
           </div>
 
           {/* Monthly Budget */}
-          <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
-            <span className="text-slate-500 block uppercase tracking-wider text-[10px]">
+          <div className="p-4 rounded-xl bg-blue-50/60 border border-blue-200/80 shadow-2xs space-y-2">
+            <span className="text-blue-800 block uppercase tracking-wider text-[10px] font-semibold">
               Monthly Budget Performance
             </span>
             <div className="flex items-baseline justify-between">
-              <CurrencyDisplay amount={budget} size="lg" className="text-blue-400" />
-              <span className="text-[11px] font-bold text-slate-300">
+              <CurrencyDisplay amount={budget} size="lg" className="text-blue-700 font-black" />
+              <span className="text-[11px] font-bold text-slate-700">
                 {budgetUtil.toFixed(1)}% util
               </span>
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500">
               {budget > 0 ? `Remaining: ${formatINR(remainingBudget)}` : 'No budget set'}
             </p>
           </div>
