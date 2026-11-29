@@ -11,6 +11,7 @@ import { useDemoData } from '../../context/DemoDataContext';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
+import { LiveSettingsPanel } from '../../components/admin/LiveSettingsPanel';
 
 export const SettingsPage: React.FC = () => {
   const { appSettings, updateAppSettings } = useDemoData();
@@ -57,16 +58,16 @@ export const SettingsPage: React.FC = () => {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Section 1: Hostel Fee Baseline Standard */}
-        <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
+        <div className="p-6 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-4">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center shrink-0">
-              <Home className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-800 border border-slate-200 flex items-center justify-center shrink-0">
+              <Home className="w-5 h-5 text-slate-800" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-100">
+              <h2 className="text-base font-bold text-slate-900">
                 Default Hostel Accommodation Fee
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Baseline room fee applied when initializing new monthly billing periods
               </p>
             </div>
@@ -85,16 +86,16 @@ export const SettingsPage: React.FC = () => {
         </div>
 
         {/* Section 2: Default Meal Rates for Per-Meal Billing */}
-        <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
+        <div className="p-6 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-4">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
-              <UtensilsCrossed className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0">
+              <UtensilsCrossed className="w-5 h-5 text-emerald-700" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-100">
+              <h2 className="text-base font-bold text-slate-900">
                 Default Meal Rates (Per-Meal Billing Engine)
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Unit prices pre-filled when administrators log dining hall meal attendance
               </p>
             </div>
@@ -133,16 +134,16 @@ export const SettingsPage: React.FC = () => {
         </div>
 
         {/* Section 3: Institutional Metadata */}
-        <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
+        <div className="p-6 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-4">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center shrink-0">
-              <Building className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center shrink-0">
+              <Building className="w-5 h-5 text-blue-700" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-100">
+              <h2 className="text-base font-bold text-slate-900">
                 Institutional Header Information
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Displayed on public dashboards, published monthly statements, and PDF exports
               </p>
             </div>
@@ -174,15 +175,15 @@ export const SettingsPage: React.FC = () => {
         </div>
 
         {/* Section 4: Currency Standard */}
-        <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-2">
-          <div className="flex items-center gap-2 text-indigo-400 text-xs font-bold uppercase tracking-wider">
-            <Coins className="w-4 h-4" />
+        <div className="p-6 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-2">
+          <div className="flex items-center gap-2 text-indigo-700 text-xs font-bold uppercase tracking-wider">
+            <Coins className="w-4 h-4 text-indigo-600" />
             <span>Currency Standard Policy</span>
           </div>
-          <h2 className="text-sm font-bold text-slate-200">
+          <h2 className="text-sm font-bold text-slate-900">
             Indian Rupee (INR - ₹) Formatting Standard
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-500">
             The platform is strictly locked to Indian Rupees (INR) using standard Indian numbering formatting (e.g. ₹2,600, ₹15,000, ₹1,25,000). Multi-currency toggles are deliberately omitted to adhere to project specifications.
           </p>
         </div>
@@ -209,6 +210,8 @@ export const SettingsPage: React.FC = () => {
           </Button>
         </div>
       </form>
+
+      <LiveSettingsPanel />
     </div>
   );
 };
