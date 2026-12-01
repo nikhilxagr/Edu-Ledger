@@ -27,10 +27,10 @@
 export const DEFAULT_HOSTEL_FEE_PAISE = 260000; // ₹2,600 in integer paise
 
 export const DEFAULT_MEAL_RATES_PAISE = {
-  breakfast: 3500, // ₹35
+  breakfast: 5000, // ₹50 (₹25 when shared between 2)
   lunch: 7000,     // ₹70
   snacks: 2500,    // ₹25
-  dinner: 6500,    // ₹65
+  dinner: 7000,    // ₹70 (₹35 for 2-share, ~₹46.67 for 3-share on 2 plates)
 } as const;
 
 export const OUTSIDE_CATEGORIES = [
