@@ -25,6 +25,7 @@ import {
   PeriodConfig,
 } from '../services/mockData';
 import { formatINR } from '../utils/currency';
+import { getCurrentMonthIST } from '../utils/plates';
 
 interface DemoDataContextType {
   activePeriod: string;
@@ -77,7 +78,10 @@ interface DemoDataContextType {
 const DemoDataContext = createContext<DemoDataContextType | undefined>(undefined);
 
 export const DemoDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activePeriod, setActivePeriod] = useState<string>('2026-10');
+  const [activePeriod, setActivePeriod] = useState<string>(() => {
+    const cur = getCurrentMonthIST();
+    return cur >= '2026-12' ? cur : '2026-12';
+  });
   const [periodConfigs, setPeriodConfigs] = useState<Record<string, PeriodConfig>>(INITIAL_PERIOD_CONFIGS);
   const [hostelSchedules, setHostelSchedules] = useState<HostelFeeSchedule[]>(INITIAL_HOSTEL_SCHEDULES);
   const [mealRecords, setMealRecords] = useState<MealRecord[]>(INITIAL_MEAL_RECORDS);
