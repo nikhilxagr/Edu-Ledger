@@ -9,7 +9,9 @@ import {
   RefreshCw,
   AlertCircle,
   CheckCircle,
+  CalendarDays,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useDemoData } from '../../context/DemoDataContext';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
@@ -21,6 +23,7 @@ import { CurrencyDisplay } from '../../components/ui/CurrencyDisplay';
 import { MealType, MessBillingMode, HostelPaymentStatus } from '../../types';
 import { formatINR } from '../../utils/currency';
 import { apiClient } from '../../services/apiClient';
+import { DailyExpenseQuickLogger } from '../../components/features/DailyExpenseQuickLogger';
 
 interface ApiMessPeriod {
   _id: string;
@@ -80,7 +83,7 @@ export const MessManagementPage: React.FC = () => {
     return today.startsWith(activePeriod) ? today : `${activePeriod}-01`;
   });
   const [mealType, setMealType] = useState<MealType>('breakfast');
-  const [mealRate, setMealRate] = useState(40);
+  const [mealRate, setMealRate] = useState(50);
   const [mealAttended, setMealAttended] = useState(true);
   const [mealNotes, setMealNotes] = useState('');
   const [submittingMeal, setSubmittingMeal] = useState(false);
@@ -90,7 +93,7 @@ export const MessManagementPage: React.FC = () => {
     const initialDate = today.startsWith(activePeriod) ? today : `${activePeriod}-01`;
     setMealDate(initialDate);
     setMealType(type);
-    setMealRate(type === 'breakfast' ? 40 : type === 'dinner' ? 80 : appSettings.defaultMealRates[type] || 50);
+    setMealRate(type === 'breakfast' ? 50 : type === 'dinner' ? 70 : appSettings.defaultMealRates[type] || 50);
     setMealNotes('');
     setMealAttended(true);
     setMealModalOpen(true);
@@ -247,6 +250,13 @@ export const MessManagementPage: React.FC = () => {
         }
         actions={
           <div className="flex items-center gap-2">
+            <Link
+              to="/calendar"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 hover:bg-neutral-50"
+            >
+              <CalendarDays className="w-4 h-4" strokeWidth={1.5} />
+              Multi-student calendar
+            </Link>
             <Button
               variant="outline"
               size="sm"
@@ -269,18 +279,18 @@ export const MessManagementPage: React.FC = () => {
                 <Button
                   variant="outline"
                   size="sm"
-                  iconLeft={<PlusCircle className="w-4 h-4 text-amber-400" />}
+                  iconLeft={<PlusCircle className="w-4 h-4 text-amber-600" />}
                   onClick={() => openAddMeal('breakfast')}
-                  className="border-amber-500/30 hover:border-amber-500/50 hover:bg-amber-500/10 text-amber-300 font-semibold"
+                  className="border border-amber-300 hover:border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold shadow-2xs"
                 >
                   + Add Breakfast
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  iconLeft={<PlusCircle className="w-4 h-4 text-indigo-400" />}
+                  iconLeft={<PlusCircle className="w-4 h-4 text-indigo-600" />}
                   onClick={() => openAddMeal('dinner')}
-                  className="border-indigo-500/30 hover:border-indigo-500/50 hover:bg-indigo-500/10 text-indigo-300 font-semibold"
+                  className="border border-indigo-300 hover:border-indigo-400 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-bold shadow-2xs"
                 >
                   + Add Dinner
                 </Button>
@@ -300,51 +310,54 @@ export const MessManagementPage: React.FC = () => {
 
       {feedback && (
         <div
-          className={`p-4 rounded-xl flex items-center gap-3 text-xs border ${
+          className={`p-4 rounded-xl flex items-center gap-3 text-xs border shadow-sm ${
             feedback.type === 'success'
-              ? 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300'
-              : 'bg-rose-950/40 border-rose-800/60 text-rose-300'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
           }`}
         >
           {feedback.type === 'success' ? (
-            <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+            <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
           ) : (
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
           )}
           <span>{feedback.message}</span>
         </div>
       )}
 
       {/* Deduplication Anti-Double-Billing Warning Banner */}
-      <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3 text-xs text-amber-300">
-        <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+      <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-200 flex items-start gap-3.5 text-xs text-amber-950 shadow-xs">
+        <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
         <div className="space-y-1">
-          <strong className="text-amber-200 block">Anti-Duplication Billing Rule:</strong>
-          <p className="text-amber-300/90 text-[11px] leading-relaxed">
-            The hostel dining engine supports two mutually exclusive modes. When a <strong className="text-amber-100">Fixed Monthly Mess Fee</strong> is recorded, individual meal attendance records do not add duplicate food charges. When <strong className="text-amber-100">Per-Meal Billing</strong> is enabled, total dining cost is dynamically aggregated from verified meal attendances.
+          <strong className="text-amber-950 block font-bold text-xs">Anti-Duplication Billing Rule:</strong>
+          <p className="text-amber-900/90 text-xs leading-relaxed">
+            The hostel dining engine supports two mutually exclusive modes. When a <strong className="text-amber-950 font-bold">Fixed Monthly Mess Fee</strong> is recorded, individual meal attendance records do not add duplicate food charges. When <strong className="text-amber-950 font-bold">Per-Meal Billing</strong> is enabled, total dining cost is dynamically aggregated from verified meal attendances.
           </p>
         </div>
       </div>
 
+      {/* Dedicated Hostel Meal Daily Logging Engine */}
+      <DailyExpenseQuickLogger mode="mess-only" onDataChanged={fetchMessData} />
+
       {/* Mode Toggle Switcher Card */}
-      <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+      <div className="p-6 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
-            <h2 className="text-base font-bold text-slate-100">
+            <h2 className="text-base font-bold text-slate-900">
               Active Billing Mode for {activePeriod}
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500">
               Switching modes recalculates the period's total mess expense immediately
             </p>
           </div>
 
-          <div className="inline-flex p-1 bg-slate-950 border border-slate-800 rounded-xl">
+          <div className="inline-flex p-1 bg-slate-100 border border-slate-200 rounded-xl">
             <button
               onClick={() => handleModeSwitch('fixed')}
               className={`px-4 py-2 rounded-lg text-xs font-bold transition ${
                 isFixedMode
-                  ? 'bg-purple-600 text-white shadow-md'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#0f172a] text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Fixed Monthly Fee Mode
@@ -353,8 +366,8 @@ export const MessManagementPage: React.FC = () => {
               onClick={() => handleModeSwitch('per_meal')}
               className={`px-4 py-2 rounded-lg text-xs font-bold transition ${
                 !isFixedMode
-                  ? 'bg-cyan-600 text-white shadow-md'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#0f172a] text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Per-Meal Dynamic Mode
@@ -364,46 +377,46 @@ export const MessManagementPage: React.FC = () => {
 
         {/* Current Mode Status Display */}
         {isFixedMode ? (
-          <div className="p-4 rounded-xl bg-purple-950/20 border border-purple-800/30 flex items-center justify-between">
+          <div className="p-4 rounded-xl bg-purple-50/80 border border-purple-200 flex items-center justify-between shadow-2xs">
             <div className="space-y-1">
-              <span className="text-xs font-bold text-purple-300 block">
+              <span className="text-xs font-bold text-purple-950 block">
                 Fixed Subscription Plan Active: {formatINR(fixedAmount)}
               </span>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-purple-800">
                 Any meal attendance logs for {activePeriod} are recorded as attendance checks only and contribute ₹0.00 to expenses.
               </p>
             </div>
-            <CurrencyDisplay amount={fixedAmount} size="xl" className="text-purple-400" />
+            <CurrencyDisplay amount={fixedAmount} size="xl" className="text-purple-950 font-black font-mono" />
           </div>
         ) : (
-          <div className="p-4 rounded-xl bg-cyan-950/20 border border-cyan-800/30 flex items-center justify-between">
+          <div className="p-4 rounded-xl bg-sky-50/80 border border-sky-200 flex items-center justify-between shadow-2xs">
             <div className="space-y-1">
-              <span className="text-xs font-bold text-cyan-300 block">
+              <span className="text-xs font-bold text-sky-950 block">
                 Per-Meal Attendance Tracking Active
               </span>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-sky-800">
                 Total dining expenses = Sum of attended meals (Breakfast ₹{appSettings.defaultMealRates.breakfast}, Lunch ₹{appSettings.defaultMealRates.lunch}, Snacks ₹{appSettings.defaultMealRates.snacks}, Dinner ₹{appSettings.defaultMealRates.dinner})
               </p>
             </div>
-            <CurrencyDisplay amount={calculatedTotal} size="xl" className="text-cyan-400" />
+            <CurrencyDisplay amount={calculatedTotal} size="xl" className="text-sky-950 font-black font-mono" />
           </div>
         )}
       </div>
 
       {/* Itemized Meal Attendance & Consumption Log */}
-      <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
+      <div className="p-6 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-100">
+            <h2 className="text-base font-bold text-slate-900">
               Meal Logs & Consumption Registry
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500">
               {isFixedMode
                 ? 'Showing attendance verification (charges absorbed in fixed monthly fee)'
                 : 'Itemized dynamic dining charges'}
             </p>
           </div>
-          <span className="text-xs font-mono text-slate-400">
+          <span className="text-xs font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
             {displayedMeals ? displayedMeals.length : activeMealRecords.length} records in {activePeriod}
           </span>
         </div>
@@ -411,7 +424,7 @@ export const MessManagementPage: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-slate-800 text-slate-400 uppercase tracking-wider text-[11px]">
+              <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-600 uppercase tracking-wider text-[11px]">
                 <th className="py-3 px-4 font-semibold">Date</th>
                 <th className="py-3 px-4 font-semibold">Meal Type</th>
                 <th className="py-3 px-4 font-semibold">Unit Rate (INR)</th>
@@ -421,35 +434,35 @@ export const MessManagementPage: React.FC = () => {
                 <th className="py-3 px-4 font-semibold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-neutral-100">
               {displayedMeals
                 ? displayedMeals.map((m) => (
-                    <tr key={m._id} className="hover:bg-slate-800/30 transition">
-                      <td className="py-3 px-4 font-mono font-medium text-slate-300">
+                    <tr key={m._id} className="hover:bg-neutral-50 transition-colors">
+                      <td className="py-3 px-4 font-mono font-medium text-slate-800">
                         {m.date}
                       </td>
-                      <td className="py-3 px-4 font-bold text-slate-200 capitalize">
+                      <td className="py-3 px-4 font-bold text-slate-900 capitalize">
                         {m.mealType}
                       </td>
-                      <td className="py-3 px-4 font-mono text-slate-400">
+                      <td className="py-3 px-4 font-mono text-slate-600">
                         {formatINR(m.ratePaise / 100)}
                       </td>
                       <td className="py-3 px-4">
                         {m.attended ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-400 text-[11px]">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Consumed
+                          <span className="inline-flex items-center gap-1 text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 text-[11px] font-bold">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Consumed
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-slate-500 text-[11px]">
-                            <XCircle className="w-3.5 h-3.5" /> Missed
+                          <span className="inline-flex items-center gap-1 text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-[11px] font-medium">
+                            <XCircle className="w-3.5 h-3.5 text-slate-400" /> Missed
                           </span>
                         )}
                       </td>
-                      <td className="py-3 px-4 font-mono font-bold text-slate-100">
+                      <td className="py-3 px-4 font-mono font-black text-slate-950">
                         {!m.isChargeable ? (
-                          <span className="text-slate-500 line-through">
+                          <span className="text-slate-400 line-through">
                             {formatINR(m.costPaise / 100)}
-                            <span className="text-[10px] ml-1 no-underline font-normal text-purple-400">
+                            <span className="text-[10px] ml-1 no-underline font-normal text-purple-700">
                               (Fixed)
                             </span>
                           </span>
@@ -457,13 +470,13 @@ export const MessManagementPage: React.FC = () => {
                           formatINR(m.costPaise / 100)
                         )}
                       </td>
-                      <td className="py-3 px-4 text-slate-400 max-w-xs truncate">
+                      <td className="py-3 px-4 text-slate-600 max-w-xs truncate">
                         {m.notes || '—'}
                       </td>
                       <td className="py-3 px-4 text-right">
                         <button
                           onClick={() => handleDeleteMeal(m._id)}
-                          className="p-1 rounded text-slate-500 hover:text-rose-400 transition"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
                           title="Delete log"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -472,32 +485,32 @@ export const MessManagementPage: React.FC = () => {
                     </tr>
                   ))
                 : activeMealRecords.map((m) => (
-                    <tr key={m.id} className="hover:bg-slate-800/30 transition">
-                      <td className="py-3 px-4 font-mono font-medium text-slate-300">
+                    <tr key={m.id} className="hover:bg-neutral-50 transition-colors">
+                      <td className="py-3 px-4 font-mono font-medium text-slate-800">
                         {m.date}
                       </td>
-                      <td className="py-3 px-4 font-bold text-slate-200 capitalize">
+                      <td className="py-3 px-4 font-bold text-slate-900 capitalize">
                         {m.mealType}
                       </td>
-                      <td className="py-3 px-4 font-mono text-slate-400">
+                      <td className="py-3 px-4 font-mono text-slate-600">
                         {formatINR(m.rate)}
                       </td>
                       <td className="py-3 px-4">
                         {m.attended ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-400 text-[11px]">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Consumed
+                          <span className="inline-flex items-center gap-1 text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 text-[11px] font-bold">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Consumed
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-slate-500 text-[11px]">
-                            <XCircle className="w-3.5 h-3.5" /> Missed
+                          <span className="inline-flex items-center gap-1 text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-[11px] font-medium">
+                            <XCircle className="w-3.5 h-3.5 text-slate-400" /> Missed
                           </span>
                         )}
                       </td>
-                      <td className="py-3 px-4 font-mono font-bold text-slate-100">
+                      <td className="py-3 px-4 font-mono font-black text-slate-950">
                         {isFixedMode ? (
-                          <span className="text-slate-500 line-through">
+                          <span className="text-slate-400 line-through">
                             {formatINR(m.cost)}
-                            <span className="text-[10px] ml-1 no-underline font-normal text-purple-400">
+                            <span className="text-[10px] ml-1 no-underline font-normal text-purple-700">
                               (Fixed)
                             </span>
                           </span>
@@ -505,13 +518,13 @@ export const MessManagementPage: React.FC = () => {
                           formatINR(m.cost)
                         )}
                       </td>
-                      <td className="py-3 px-4 text-slate-400 max-w-xs truncate">
+                      <td className="py-3 px-4 text-slate-600 max-w-xs truncate">
                         {m.notes || '—'}
                       </td>
                       <td className="py-3 px-4 text-right">
                         <button
                           onClick={() => handleDeleteMeal(m.id)}
-                          className="p-1 rounded text-slate-500 hover:text-rose-400 transition"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
                           title="Delete log"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -534,7 +547,7 @@ export const MessManagementPage: React.FC = () => {
         <form onSubmit={handleAddMeal} className="space-y-4">
           {/* Quick Meal Type Buttons */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
               Select Meal Type
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -542,29 +555,29 @@ export const MessManagementPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setMealType('breakfast');
-                  setMealRate(40);
+                  setMealRate(50);
                 }}
-                className={`py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                className={`py-2 px-3 rounded-xl text-xs font-medium border transition-colors flex items-center justify-center gap-1.5 ${
                   mealType === 'breakfast'
-                    ? 'bg-amber-500/20 border-amber-500 text-amber-300 shadow-sm shadow-amber-500/20'
-                    : 'bg-slate-900 border-slate-700/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                    ? 'bg-neutral-900 border-neutral-900 text-white'
+                    : 'bg-neutral-50 border-neutral-200 text-neutral-700 hover:bg-neutral-100'
                 }`}
               >
-                🍳 Breakfast
+                Breakfast (₹50)
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setMealType('dinner');
-                  setMealRate(80);
+                  setMealRate(70);
                 }}
-                className={`py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                className={`py-2 px-3 rounded-xl text-xs font-medium border transition-colors flex items-center justify-center gap-1.5 ${
                   mealType === 'dinner'
-                    ? 'bg-indigo-500/20 border-indigo-500 text-indigo-300 shadow-sm shadow-indigo-500/20'
-                    : 'bg-slate-900 border-slate-700/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                    ? 'bg-neutral-900 border-neutral-900 text-white'
+                    : 'bg-neutral-50 border-neutral-200 text-neutral-700 hover:bg-neutral-100'
                 }`}
               >
-                🍲 Dinner
+                Dinner (₹70)
               </button>
               <button
                 type="button"
@@ -572,13 +585,13 @@ export const MessManagementPage: React.FC = () => {
                   setMealType('lunch');
                   setMealRate(70);
                 }}
-                className={`py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                className={`py-2 px-3 rounded-xl text-xs font-medium border transition-colors flex items-center justify-center gap-1.5 ${
                   mealType === 'lunch'
-                    ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300 shadow-sm shadow-emerald-500/20'
-                    : 'bg-slate-900 border-slate-700/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                    ? 'bg-neutral-900 border-neutral-900 text-white'
+                    : 'bg-neutral-50 border-neutral-200 text-neutral-700 hover:bg-neutral-100'
                 }`}
               >
-                🥗 Lunch
+                Lunch (₹70)
               </button>
               <button
                 type="button"
@@ -586,13 +599,13 @@ export const MessManagementPage: React.FC = () => {
                   setMealType('snacks');
                   setMealRate(25);
                 }}
-                className={`py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${
+                className={`py-2 px-3 rounded-xl text-xs font-medium border transition-colors flex items-center justify-center gap-1.5 ${
                   mealType === 'snacks'
-                    ? 'bg-purple-500/20 border-purple-500 text-purple-300 shadow-sm shadow-purple-500/20'
-                    : 'bg-slate-900 border-slate-700/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                    ? 'bg-neutral-900 border-neutral-900 text-white'
+                    : 'bg-neutral-50 border-neutral-200 text-neutral-700 hover:bg-neutral-100'
                 }`}
               >
-                ☕ Snacks
+                Snacks (₹25)
               </button>
             </div>
           </div>
@@ -621,9 +634,9 @@ export const MessManagementPage: React.FC = () => {
               type="checkbox"
               checked={mealAttended}
               onChange={(e) => setMealAttended(e.target.checked)}
-              className="w-4 h-4 rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-indigo-500"
+              className="w-4 h-4 rounded bg-white border-slate-300 text-slate-900 focus:ring-slate-900"
             />
-            <label htmlFor="attended-checkbox" className="text-xs text-slate-300 font-medium">
+            <label htmlFor="attended-checkbox" className="text-xs text-slate-700 font-medium">
               Attended / Consumed Meal (Calculates into expense)
             </label>
           </div>
@@ -636,7 +649,7 @@ export const MessManagementPage: React.FC = () => {
             placeholder="e.g. Special Sunday festive lunch"
           />
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
             <Button variant="outline" size="sm" type="button" onClick={() => setMealModalOpen(false)}>
               Cancel
             </Button>
@@ -682,7 +695,7 @@ export const MessManagementPage: React.FC = () => {
             placeholder="Full month dining subscription"
           />
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
             <Button variant="outline" size="sm" type="button" onClick={() => setFixedModalOpen(false)}>
               Cancel
             </Button>
