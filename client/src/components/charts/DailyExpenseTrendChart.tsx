@@ -29,8 +29,8 @@ export const DailyExpenseTrendChart: React.FC<DailyExpenseTrendChartProps> = ({
 }) => {
   if (!data || data.length === 0) {
     return (
-      <div className="h-64 flex items-center justify-center text-xs text-slate-500">
-        No daily spending records available for this period.
+      <div className="h-64 flex items-center justify-center text-xs text-neutral-500">
+        No daily spending records available for this period
       </div>
     );
   }
@@ -45,32 +45,32 @@ export const DailyExpenseTrendChart: React.FC<DailyExpenseTrendChartProps> = ({
     if (active && payload && payload.length) {
       const dayData = payload[0].payload as DailyTrendItem;
       return (
-        <div className="bg-slate-900/95 border border-slate-700/80 rounded-xl p-3 shadow-xl backdrop-blur-md text-xs text-slate-200">
-          <div className="font-bold text-slate-100 mb-1.5 border-b border-slate-800 pb-1">
+        <div className="bg-white border border-neutral-200 rounded-xl p-3 shadow-sm text-xs text-neutral-900">
+          <div className="font-semibold text-neutral-900 mb-1.5 border-b border-neutral-100 pb-1">
             {dayData.date}
           </div>
           <div className="space-y-1">
             {dayData.hostel > 0 && (
-              <div className="flex items-center justify-between gap-4 text-indigo-400">
-                <span>Hostel Fee:</span>
-                <span className="font-mono font-bold">{formatINR(dayData.hostel)}</span>
+              <div className="flex items-center justify-between gap-4 text-neutral-600">
+                <span>Hostel fee</span>
+                <span className="font-mono tabular-nums font-medium text-neutral-900">{formatINR(dayData.hostel)}</span>
               </div>
             )}
             {dayData.mess > 0 && (
-              <div className="flex items-center justify-between gap-4 text-emerald-400">
-                <span>Mess Dining:</span>
-                <span className="font-mono font-bold">{formatINR(dayData.mess)}</span>
+              <div className="flex items-center justify-between gap-4 text-emerald-700">
+                <span>Mess dining</span>
+                <span className="font-mono tabular-nums font-medium">{formatINR(dayData.mess)}</span>
               </div>
             )}
             {dayData.outside > 0 && (
-              <div className="flex items-center justify-between gap-4 text-amber-400">
-                <span>Outside Living:</span>
-                <span className="font-mono font-bold">{formatINR(dayData.outside)}</span>
+              <div className="flex items-center justify-between gap-4 text-amber-700">
+                <span>Outside living</span>
+                <span className="font-mono tabular-nums font-medium">{formatINR(dayData.outside)}</span>
               </div>
             )}
-            <div className="flex items-center justify-between gap-4 font-bold text-white border-t border-slate-800 pt-1 mt-1">
-              <span>Day Total:</span>
-              <span className="font-mono">{formatINR(dayData.total)}</span>
+            <div className="flex items-center justify-between gap-4 font-semibold text-neutral-900 border-t border-neutral-100 pt-1 mt-1">
+              <span>Day total</span>
+              <span className="font-mono tabular-nums">{formatINR(dayData.total)}</span>
             </div>
           </div>
         </div>

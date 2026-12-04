@@ -28,31 +28,31 @@ export const CategoryBreakdownBarChart: React.FC<CategoryBreakdownBarChartProps>
 }) => {
   if (!data || data.length === 0) {
     return (
-      <div className="h-48 flex items-center justify-center text-xs text-slate-500">
-        No outside expenses recorded for this month.
+      <div className="h-48 flex items-center justify-center text-xs text-neutral-500">
+        No outside expenses recorded for this month
       </div>
     );
   }
 
   const categoryColors = [
-    '#6366f1', // Indigo
-    '#3b82f6', // Blue
-    '#06b6d4', // Cyan
-    '#10b981', // Emerald
-    '#f59e0b', // Amber
-    '#ec4899', // Pink
-    '#8b5cf6', // Violet
+    '#4f46e5', // Indigo
+    '#2563eb', // Blue
+    '#0891b2', // Cyan
+    '#059669', // Emerald
+    '#d97706', // Amber
+    '#db2777', // Pink
+    '#7c3aed', // Violet
   ];
 
   const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
       const item = payload[0].payload as CategoryItem;
       return (
-        <div className="bg-slate-900 border border-slate-700 rounded-xl p-2.5 shadow-xl text-xs text-slate-100">
-          <div className="font-bold text-slate-200">{item.label}</div>
-          <div className="mt-1 font-mono text-sm text-indigo-400 font-bold">
+        <div className="bg-white border border-neutral-200 rounded-xl p-2.5 shadow-sm text-xs text-neutral-900">
+          <div className="font-semibold text-neutral-900">{item.label}</div>
+          <div className="mt-1 font-mono tabular-nums text-sm text-neutral-900 font-semibold">
             {formatINR(item.amount)}
-            <span className="text-xs text-slate-400 ml-1.5 font-sans font-normal">
+            <span className="text-xs text-neutral-500 ml-1.5 font-sans font-normal">
               ({item.percentage}% of outside spend)
             </span>
           </div>

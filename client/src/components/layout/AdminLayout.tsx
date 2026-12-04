@@ -27,27 +27,27 @@ export const AdminLayout: React.FC = () => {
   const navigate = useNavigate();
 
   const navItems = [
-    { label: 'Overview', href: '/admin', icon: <LayoutDashboard className="w-4 h-4" /> },
-    { label: 'Hostel Fees', href: '/admin/hostel-fees', icon: <Home className="w-4 h-4" /> },
-    { label: 'Mess & Dining', href: '/admin/mess', icon: <UtensilsCrossed className="w-4 h-4" /> },
-    { label: 'Outside Expenses', href: '/admin/expenses', icon: <Receipt className="w-4 h-4" /> },
-    { label: 'Stays & Deposits', href: '/admin/stays', icon: <KeyRound className="w-4 h-4" /> },
-    { label: 'Monthly Budgets', href: '/admin/budgets', icon: <PieChart className="w-4 h-4" /> },
-    { label: 'Reports & Publish', href: '/admin/reports', icon: <FileCheck2 className="w-4 h-4" /> },
-    { label: 'User Admin', href: '/admin/users', icon: <Users className="w-4 h-4" /> },
-    { label: 'Audit Logs', href: '/admin/audit-logs', icon: <History className="w-4 h-4" /> },
-    { label: 'Settings', href: '/admin/settings', icon: <Settings className="w-4 h-4" /> },
+    { label: 'Overview', href: '/admin', icon: <LayoutDashboard className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+    { label: 'Hostel Fees', href: '/admin/hostel-fees', icon: <Home className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+    { label: 'Mess & Dining', href: '/admin/mess', icon: <UtensilsCrossed className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+    { label: 'Outside Expenses', href: '/admin/expenses', icon: <Receipt className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+    { label: 'Stays & Deposits', href: '/admin/stays', icon: <KeyRound className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+    { label: 'Monthly Budgets', href: '/admin/budgets', icon: <PieChart className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+    { label: 'Reports & Publish', href: '/admin/reports', icon: <FileCheck2 className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+    { label: 'User Admin', href: '/admin/users', icon: <Users className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+    { label: 'Audit Logs', href: '/admin/audit-logs', icon: <History className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+    { label: 'Settings', href: '/admin/settings', icon: <Settings className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
   ];
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 flex flex-col font-sans">
-      <div className="flex-1 flex overflow-hidden">
-        {/* Desktop Sidebar (Frosted Glass) */}
-        <aside aria-label="Admin Sidebar" className="hidden lg:flex lg:flex-col w-64 border-r border-slate-200/90 bg-white/95 backdrop-blur-2xl shrink-0 shadow-xs">
+    <div className="h-screen overflow-hidden bg-[#fafafa] text-neutral-900 flex flex-col font-sans">
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        {/* Desktop Sidebar (Static Viewport Height) */}
+        <aside aria-label="Admin Sidebar" className="hidden lg:flex lg:flex-col w-64 h-full border-r border-neutral-200 bg-white shrink-0">
           {/* Sidebar Header */}
-          <div className="h-16 px-6 flex items-center justify-between border-b border-slate-200/90">
+          <div className="h-16 px-6 flex items-center justify-between border-b border-neutral-200 shrink-0">
             <Link to="/admin" className="flex items-center space-x-2.5">
-              <div className="w-8 h-8 rounded-xl bg-slate-900 flex items-center justify-center text-white font-extrabold text-base shadow-sm">
+              <div className="w-8 h-8 rounded-xl bg-neutral-900 flex items-center justify-center text-white font-semibold text-base shrink-0">
                 ₹
               </div>
               <div>
@@ -62,14 +62,14 @@ export const AdminLayout: React.FC = () => {
           </div>
 
           {/* Navigation Links */}
-          <nav aria-label="Admin Navigation Links" className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+          <nav aria-label="Admin Navigation Links" className="flex-1 px-3 py-3 space-y-1 overflow-y-auto min-h-0">
             {navItems.map((item) => (
               <NavLink
                 key={item.href}
                 to={item.href}
                 end={item.href === '/admin'}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors ${
+                  `flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-medium transition-colors ${
                     isActive
                       ? 'bg-neutral-900 text-white font-semibold'
                       : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
@@ -83,7 +83,7 @@ export const AdminLayout: React.FC = () => {
           </nav>
 
           {/* Sidebar Footer */}
-          <div className="p-4 border-t border-neutral-200 bg-neutral-50">
+          <div className="p-4 border-t border-neutral-200 bg-neutral-50 shrink-0">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-full bg-neutral-200 text-neutral-900 flex items-center justify-center font-semibold text-xs">
@@ -94,7 +94,7 @@ export const AdminLayout: React.FC = () => {
                     {currentUser?.fullName || 'Super Admin'}
                   </div>
                   <div className="text-[10px] text-neutral-500 truncate">
-                    {currentUser?.email || 'admin@studenttracker.local'}
+                    {currentUser?.email || 'nikhilagrahari.admin@gmail.com'}
                   </div>
                 </div>
               </div>
@@ -194,21 +194,21 @@ export const AdminLayout: React.FC = () => {
           </div>
         )}
 
-        {/* Content Area with Top Navbar */}
-        <div className="flex-1 flex flex-col overflow-y-auto">
-          {/* Top Navbar (Frosted Glass) */}
-          <header className="h-16 border-b border-slate-200/90 bg-white/90 backdrop-blur-xl px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-30 shadow-xs">
+        {/* Content Area with Static Top Navbar & Independent Scrollable Main */}
+        <div className="flex-1 flex flex-col min-w-0 min-h-0">
+          {/* Static Top Navbar */}
+          <header className="h-16 shrink-0 border-b border-neutral-200 bg-white px-4 sm:px-6 lg:px-8 flex items-center justify-between z-30">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setSidebarOpen(true)}
                 className="lg:hidden p-2 rounded-lg text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 focus-ring"
                 aria-label="Open sidebar"
               >
-                <Menu className="w-5 h-5" />
+                <Menu className="w-5 h-5" strokeWidth={1.5} />
               </button>
-              <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-slate-500">
-                <ShieldAlert className="w-4 h-4 text-slate-800" />
-                <span>Super Admin Session Active</span>
+              <div className="hidden sm:flex items-center gap-2 text-xs font-medium text-neutral-600">
+                <ShieldAlert className="w-4 h-4 text-neutral-800" strokeWidth={1.5} />
+                <span>Super Admin session active</span>
               </div>
             </div>
 
@@ -218,9 +218,11 @@ export const AdminLayout: React.FC = () => {
             </div>
           </header>
 
-          {/* Main Nested Admin Content */}
-          <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-            <Outlet />
+          {/* Scrollable Main Nested Admin Content */}
+          <main className="flex-1 overflow-y-auto min-h-0">
+            <div className="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+              <Outlet />
+            </div>
           </main>
         </div>
       </div>

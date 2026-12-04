@@ -16,18 +16,18 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   breadcrumbs,
 }) => {
   return (
-    <div className="mb-6 sm:mb-8 pb-4 border-b border-slate-800/80">
+    <div className="mb-6 sm:mb-8 pb-4 border-b border-neutral-200">
       {breadcrumbs && breadcrumbs.length > 0 && (
-        <nav aria-label="Breadcrumb" className="flex items-center space-x-2 text-xs text-slate-400 mb-2 font-medium">
+        <nav aria-label="Breadcrumb" className="flex items-center space-x-2 text-xs text-neutral-500 mb-2 font-medium">
           {breadcrumbs.map((crumb, idx) => (
             <React.Fragment key={idx}>
-              {idx > 0 && <span className="text-slate-600">/</span>}
+              {idx > 0 && <span className="text-neutral-300">/</span>}
               {crumb.href ? (
-                <a href={crumb.href} className="hover:text-indigo-400 transition">
+                <a href={crumb.href} className="hover:text-neutral-900 transition-colors">
                   {crumb.label}
                 </a>
               ) : (
-                <span className="text-slate-300">{crumb.label}</span>
+                <span className="text-neutral-700">{crumb.label}</span>
               )}
             </React.Fragment>
           ))}
@@ -37,13 +37,13 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-100 tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-semibold text-neutral-900 tracking-tight">
               {title}
             </h1>
             {badge && <div>{badge}</div>}
           </div>
           {description && (
-            <p className="text-sm text-slate-400 mt-1 max-w-2xl">
+            <p className="text-sm text-neutral-600 mt-1 max-w-2xl">
               {description}
             </p>
           )}

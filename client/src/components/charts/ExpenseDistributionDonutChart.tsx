@@ -34,13 +34,13 @@ export const ExpenseDistributionDonutChart: React.FC<ExpenseDistributionDonutCha
       const item = payload[0].payload;
       const pct = total > 0 ? Math.round((item.value / total) * 100) : 0;
       return (
-        <div className="bg-slate-900 border border-slate-700 rounded-xl p-2.5 shadow-xl text-xs text-slate-100">
-          <div className="font-bold flex items-center gap-2">
+        <div className="bg-white border border-neutral-200 rounded-xl p-2.5 shadow-sm text-xs text-neutral-900">
+          <div className="font-semibold flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
             {item.name}
           </div>
-          <div className="mt-1 font-mono text-sm text-white">
-            {formatINR(item.value)} <span className="text-xs text-slate-400">({pct}%)</span>
+          <div className="mt-1 font-mono tabular-nums text-sm text-neutral-900">
+            {formatINR(item.value)} <span className="text-xs text-neutral-500">({pct}%)</span>
           </div>
         </div>
       );
@@ -73,19 +73,19 @@ export const ExpenseDistributionDonutChart: React.FC<ExpenseDistributionDonutCha
         {data.map((item) => {
           const pct = total > 0 ? Math.round((item.value / total) * 100) : 0;
           return (
-            <div
-              key={item.name}
-              className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs shadow-2xs"
-            >
-              <div className="flex items-center gap-2 truncate">
-                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                <span className="text-slate-700 truncate font-medium">{item.name}</span>
+              <div
+                key={item.name}
+                className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between text-xs"
+              >
+                <div className="flex items-center gap-2 truncate">
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                  <span className="text-neutral-700 truncate font-medium">{item.name}</span>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="font-mono tabular-nums font-semibold text-neutral-900 block">{formatINR(item.value)}</span>
+                  <span className="text-[10px] text-neutral-500">{pct}% of total</span>
+                </div>
               </div>
-              <div className="text-right shrink-0">
-                <span className="font-mono font-bold text-slate-900 block">{formatINR(item.value)}</span>
-                <span className="text-[10px] text-slate-500">{pct}% of total</span>
-              </div>
-            </div>
           );
         })}
       </div>

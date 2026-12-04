@@ -36,23 +36,23 @@ export const MonthOverMonthComparisonChart: React.FC<MonthOverMonthComparisonCha
     if (active && payload && payload.length) {
       const item = data.find((d) => d.metric === label);
       return (
-        <div className="bg-slate-900 border border-slate-700 rounded-xl p-3 shadow-xl text-xs text-slate-100">
-          <div className="font-bold text-slate-200 mb-1.5 border-b border-slate-800 pb-1">
+        <div className="bg-white border border-neutral-200 rounded-xl p-3 shadow-sm text-xs text-neutral-900">
+          <div className="font-semibold text-neutral-900 mb-1.5 border-b border-neutral-100 pb-1">
             {label}
           </div>
           <div className="space-y-1">
-            <div className="flex items-center justify-between gap-4 text-slate-400">
-              <span>{previousPeriodName}:</span>
-              <span className="font-mono">{formatINR(payload[0]?.value || 0)}</span>
+            <div className="flex items-center justify-between gap-4 text-neutral-600">
+              <span>{previousPeriodName}</span>
+              <span className="font-mono tabular-nums">{formatINR(payload[0]?.value || 0)}</span>
             </div>
-            <div className="flex items-center justify-between gap-4 text-indigo-400 font-bold">
-              <span>{currentPeriodName}:</span>
-              <span className="font-mono">{formatINR(payload[1]?.value || 0)}</span>
+            <div className="flex items-center justify-between gap-4 text-neutral-900 font-semibold">
+              <span>{currentPeriodName}</span>
+              <span className="font-mono tabular-nums">{formatINR(payload[1]?.value || 0)}</span>
             </div>
             {item && (
-              <div className="flex items-center justify-between gap-4 pt-1 mt-1 border-t border-slate-800 text-[11px]">
-                <span>Variance:</span>
-                <span className={item.diff > 0 ? 'text-rose-400' : 'text-emerald-400'}>
+              <div className="flex items-center justify-between gap-4 pt-1 mt-1 border-t border-neutral-100 text-[11px]">
+                <span className="text-neutral-500">Variance</span>
+                <span className={item.diff > 0 ? 'text-rose-700 font-mono tabular-nums' : 'text-emerald-700 font-mono tabular-nums'}>
                   {item.diff > 0 ? `+${formatINR(item.diff)}` : formatINR(item.diff)} ({item.diffPct}%)
                 </span>
               </div>

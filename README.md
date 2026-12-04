@@ -1,340 +1,289 @@
 # Edu Ledger
 
-A production-grade, secure, full-stack MERN application built for personal and hostel living expense management, featuring monthly hostel accommodation fee tracking, mess dining plates & sharing, outside food & grocery spending, open read-only User View overview + direct CSV/PDF exports, and Admin-only management controls.
+A production-ready full-stack MERN + TypeScript platform for student hostel accommodation, mess dining, daily living expenses, budgets, and transparent monthly financial statements.
+
+Visitors get a clean, read-only **User View** overview (`/`, `/dashboard`, `/reports`) with direct CSV and PDF statement downloads (no login required, no admin redirect). All data creation, editing, publishing, and user/audit governance live behind a protected **Admin-only Console** (`/admin/login`).
 
 ---
 
-## 🚀 Key Highlights
+## Key Capabilities
 
-- **Currency Native to India**: All monetary values are strictly represented internally as **integer paise** (`1 INR = 100 Paise`), eliminating floating-point drift, and formatted in Indian Rupees (₹ INR) using the Indian numbering system (`₹2,600`, `₹1,50,000`).
-- **Strict Separation of Hostel Fee vs Mess Charges**: Baseline hostel accommodation fee is **₹2,600/month** (`260000` paise). It is preserved historically and never mixed with food/mess charges.
-- **Deduplication-Enforced Mess Billing**: Supports two mutually exclusive modes per billing period:
-  1. *Per-Meal Billing* (Breakfast, Lunch, Evening Snacks, Dinner).
-  2. *Fixed Monthly Mess Fee*.
-  Prevents duplicate food charges when fixed fee is active.
-- **Three-Tier Access Control (RBAC)**:
-  - **Public Visitor**: Read-only access to published public dashboards, aggregated metrics, and authorized PDF/CSV reports.
-  - **Registered User**: Authenticated consumer with read-only access to published financial summaries. Public signup *never* grants admin access.
-  - **Super Admin**: Separate administrative portal (`/admin/login`) with exclusive authorization to create, edit, delete financial records, configure budgets, toggle publication, and inspect audit logs.
-- **Server-Side Probes & Security**:
-  - `GET /api/health`: Application liveness probe.
-  - `GET /api/health/ready`: Database dependency readiness probe with zero disclosure of cluster strings or credentials.
-  - Helmet headers, IP rate limiting, structured logging with sensitive field redaction, and strict Zod environment validation.
+- **Integer Paise Precision (`INR`)**: Every rupee amount is stored and calculated in integer paise (`1 INR = 100 Paise`) to avoid floating-point rounding drift and formatted consistently in `₹` (`tabular-nums`).
+- **Hostel Accommodation Ledger**: Fixed baseline room rent of **₹2,600/month** (`DEFAULT_HOSTEL_FEE_PAISE=260000`), tracked independently from dining and outside spending with `pending`, `paid`, and `waived` states.
+- **Flexible Mess Dining & Plate Sharing**:
+  - Supports **Per-Meal** billing and **Fixed Monthly** billing modes per cycle without double-counting charges.
+  - Supports single & shared plate calculations (**Breakfast**: `₹50` single / `₹25` for 2-person share; **Dinner**: `₹70` daily / `₹35` for 2-person share / 3-person share options) plus 6-plate daily meal calendar management.
+- **Voice-Assisted & Quick Daily Expense Logging**: Embedded Web Speech command parser (`VoiceCommandBar`) and quick daily logger for mess meals and outside living expenses (street food, online delivery, groceries, travel, miscellaneous).
+- **Read-Only User View & Redirect-Free Exports**:
+  - Public routes (`/`, `/dashboard`, `/reports`, `/calendar`, `/payments`) expose sanitized totals, cost-center charts, and downloadable statements without leaking admin emails or internal controls.
+  - Direct CSV (`EduLedger-YYYY-MM.csv`) and PDF (`EduLedger-YYYY-MM.pdf`) downloads work straight from public pages with CSV formula-injection protection.
+- **Admin-Only Security Model**:
+  - Public self-registration and non-admin student login are disabled by default (`ALLOW_PUBLIC_SIGNUP=false`); `/login` and `/signup` redirect directly to `/admin/login`.
+  - Argon2id password hashing, JWT tokens + `HttpOnly` cookies (`SameSite=None; Secure` in production for Vercel ↔ Render), `helmet`, rate limiting, CSRF origin checks, and automatic first-boot Super Admin provisioning.
+- **Realtime Sync & PWA Support**: Socket.IO live workspace broadcasts, offline/install banners, and manifest + service worker headers.
 
 ---
 
-## 🛠 Technology Stack
+## Technology Stack
 
-| Layer | Technology |
+| Layer | Technologies |
 |---|---|
-| **Frontend** | React 18, TypeScript (strict), Vite, Tailwind CSS, Lucide React |
-| **State & Data Fetching** | DemoDataContext (In-Memory Phase 1/2), TanStack Query, React Hook Form, Zod |
-| **Visualizations** | Recharts (Responsive bar, line, and donut charts) |
-| **Routing** | React Router v6 |
-| **Backend** | Node.js, Express.js, TypeScript (strict mode) |
-| **Database** | MongoDB Atlas, Mongoose ODM |
-| **Security & Logging** | Helmet, CORS, Express-Rate-Limit, Zod, Structured Logger with redaction |
-| **Testing** | Vitest, Supertest, React Testing Library (60 passing tests across monorepo) |
-| **Deployment Targets** | Vercel (Frontend), Render (Backend), MongoDB Atlas (Database) |
+| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, React Router v6, TanStack Query, React Hook Form, Zod, Recharts, Lucide React, Socket.IO Client |
+| **Backend** | Node.js (`>=20.0.0`), Express 4, TypeScript, Mongoose 8, Socket.IO, Argon2, JSON Web Token, Helmet, CORS, Express Rate Limit, PDFKit, CSV-Stringify, Zod |
+| **Database** | MongoDB Atlas / MongoDB (integer paise schema invariants + automated indexing) |
+| **Testing** | Vitest, Supertest, Testing Library (`17` server test files / `161` tests, `5` client test files / `17` tests) |
+| **Deployment** | Vercel (Frontend SPA) · Render (Node Web Service) · MongoDB Atlas |
 
 ---
 
-## 📂 Repository Structure
+## Project Structure
 
-```
-student-spend-tracker/
-├── .editorconfig          # Multi-editor formatting standards
-├── .gitignore             # Comprehensive secret & build ignore rules
-├── package.json           # Root workspace orchestrator
-├── README.md              # Project overview & quick start
-├── docs/                  # Architectural documentation suite
-│   ├── PROJECT_SPEC.md       # Complete product requirements & business rules
-│   ├── ARCHITECTURE.md       # System design, C4 diagrams, security topology
-│   ├── DATABASE_DESIGN.md    # MongoDB schemas, Mongoose models, indexes, integer paise rules
-│   ├── API_SPEC.md           # RESTful endpoints, Zod schemas, health probes, status codes
-│   ├── SECURITY.md           # Threat model, sensitive field redaction, CORS, rate limits
-│   └── IMPLEMENTATION_PLAN.md# Phased engineering plan, testing strategy, quality gates
-├── client/                # React + Vite + Tailwind CSS frontend application
-└── server/                # Express + TypeScript + Mongoose backend API
-    ├── src/
-    │   ├── app.ts            # Express application setup, middlewares, routes
-    │   ├── server.ts         # Network listener with graceful shutdown & signal handlers
-    │   ├── config/           # env.ts (Zod validation), database.ts, cors.ts, rateLimit.ts
-    │   ├── models/           # 8 Mongoose models with validation & compound indexes
-    │   ├── controllers/      # health.controller.ts
-    │   ├── routes/           # health.routes.ts, index.ts
-    │   ├── middleware/       # requestId.ts, requestLogger.ts, notFound.ts, errorHandler.ts
-    │   ├── utils/            # money.ts (integer paise), logger.ts (redaction), errors.ts
-    │   └── tests/            # Vitest unit & Supertest API integration tests
-    ├── .env.example          # Environment variable template
+```text
+edu-ledger/
+├── .editorconfig                 # Consistent editor formatting rules
+├── .gitignore                    # Secret (.env), build, and cache exclusions
+├── package.json                  # Monorepo workspaces & root scripts (Node >=20, npm >=10)
+├── render.yaml                   # Render Blueprint backend configuration
+├── vercel.json                   # Root Vercel settings
+├── README.md                     # Project overview, architecture & deployment guide
+├── docs/                         # Specification & security docs
+│   ├── PROJECT_SPEC.md
+│   ├── ARCHITECTURE.md
+│   ├── DATABASE_DESIGN.md
+│   ├── API_SPEC.md
+│   ├── SECURITY.md
+│   ├── SECURITY_AUDIT.md
+│   └── IMPLEMENTATION_PLAN.md
+│
+├── client/                       # React + Vite + Tailwind CSS Frontend (Workspace)
+│   ├── index.html
+│   ├── package.json
+│   ├── tailwind.config.js
+│   ├── postcss.config.js
+│   ├── vite.config.ts
+│   ├── vercel.json               # SPA rewrites & PWA service-worker headers
+│   ├── public/                   # manifest.webmanifest, sw.js, icons
+│   └── src/
+│       ├── App.tsx
+│       ├── main.tsx
+│       ├── router.tsx            # Public User View + AdminGuard protected routes
+│       ├── index.css             # Minimal light paper palette (#FAFAFA / #FFFFFF)
+│       ├── components/
+│       │   ├── admin/            # LiveSettingsPanel, RoomRegistryPanel, SettlementPanel, StudentRosterPanel, UnifiedFinanceCard
+│       │   ├── charts/           # CategoryBreakdownBarChart, DailyExpenseTrendChart, ExpenseDistributionDonutChart, MonthOverMonthComparisonChart
+│       │   ├── features/         # DailyExpenseQuickLogger, VoiceCommandBar
+│       │   ├── layout/           # AdminLayout (static sidebar + header), PublicLayout, PageHeader
+│       │   ├── mess/             # PlateSharingModal
+│       │   ├── pwa/              # PwaStatusBanners
+│       │   └── ui/               # Button, ConfirmDialog, CurrencyDisplay, EmptyState, Input, LoadingState, Modal, MonthSelector, PrototypeBanner, Select, StatCard, StatusBadge, ThemeToggle, ToastContainer
+│       ├── context/              # AuthContext, DemoDataContext, ThemeContext
+│       ├── lib/                  # socket.ts
+│       ├── pages/
+│       │   ├── LandingPage.tsx
+│       │   ├── PublicDashboardPage.tsx
+│       │   ├── PublicReportsPage.tsx
+│       │   ├── CalendarPage.tsx
+│       │   ├── PaymentsPage.tsx
+│       │   ├── RoomFeesPage.tsx          # AdminGuard protected
+│       │   ├── SharedExpensesPage.tsx    # AdminGuard protected
+│       │   ├── MyStayPage.tsx            # AdminGuard protected
+│       │   ├── UnauthorizedPage.tsx
+│       │   ├── NotFoundPage.tsx
+│       │   ├── auth/             # AdminLoginPage (/admin/login)
+│       │   └── admin/            # AdminDashboardPage, HostelFeeManagementPage, MessManagementPage, OutsideSpendingPage, AdminStaysPage, BudgetManagementPage, AdminReportsPage, UserManagementPage, AuditLogsPage, SettingsPage
+│       ├── services/             # apiClient.ts, mockData.ts
+│       ├── utils/                # currency.ts, plates.ts, voiceCommandParser.ts
+│       └── test/                 # Vitest + React Testing Library specs (5 files, 17 tests)
+│
+└── server/                       # Express + TypeScript + Mongoose Backend (Workspace)
+    ├── .env.example              # Environment variable template
     ├── package.json
-    └── tsconfig.json
+    ├── tsconfig.json
+    └── src/
+        ├── app.ts                # Express app: helmet, cors, rate-limit, CSRF guard, routes
+        ├── server.ts             # Startup DB connect, auto super-admin seed, Socket.IO & shutdown
+        ├── socket.ts             # Socket.IO server & ticket authentication
+        ├── config/               # env.ts (Zod schema), database.ts, db.ts, cors.ts, rateLimit.ts
+        ├── controllers/          # analytics, auditLog, auth, budget, health, hostelFee, mess, outsideExpense, public, report, user
+        ├── middleware/           # auth.middleware, errorHandler, notFound, requestId, requestLogger, validateRequest
+        ├── models/               # 17 Mongoose schemas + index.ts barrel
+        ├── routes/               # auth, public, health, students, meal-days, room-fees, expenses, stays, payments, settlements, finance, settings, push, admin/*
+        ├── scripts/              # seedSuperAdmin.ts, resetSuperAdmin.ts, backupDatabase.ts, restoreDatabase.ts, verifyIndexes.ts, verifyData.ts
+        ├── services/             # analytics, auth, budget, expenseSplit, hostelFee, mealDay, mess, messSettlement, outsideExpense, plateAllocation, report, roomRegistry, sharedExpense, stay, student, studentResolver, systemSettings, unifiedFinance, user, auditLog
+        ├── types/                # Shared TypeScript interfaces
+        ├── utils/                # csvGenerator.ts, pdfGenerator.ts, money.ts, currency.ts, date.ts, errors.ts, financialTransaction.ts, logger.ts, studentId.ts
+        ├── validators/           # Zod request schemas for auth, budgets, financial inputs, reports, users, audit logs
+        └── tests/                # Vitest + Supertest integration & unit suites (17 files, 161 tests)
 ```
 
 ---
 
-## ⚙️ Environment Configuration
+## Database Collections
 
+All schemas live in `server/src/models/`:
+
+- **Core Expense Ledger**: `users` (`User`), `auditlogs` (`AuditLog`), `hostelfeerecords` (`HostelFeeRecord`), `messbillingperiods` (`MessBillingPeriod`), `mealrecords` (`MealRecord`), `outsideexpenses` (`OutsideExpense`), `monthlybudgets` (`MonthlyBudget`), `publishedreports` (`PublishedReport`), `system_settings` (`SystemSettings`).
+- **Dining Calendar, Splits, Room Fees, Stays & Notifications**: `meal_days` (`MealDay`), `students` (`Student`), `student_audit_events` (`StudentAuditEvent`), `mess_payments` / `payment_settings` / `monthly_settlements` (`MessPayment`), `expenses` / `expense_reimbursements` (`SharedExpense`), `room_members` / `room_stays` / `room_charges` / `room_payments` (`RoomRegistry`), `hostel_stays` / `hostel_deposit_transactions` / `hostel_clearances` (`HostelStay`), `reminder_settings` / `push_subscriptions` (`ReminderPush`).
+
+> In production (`NODE_ENV=production`), `autoIndex` is disabled so MongoDB Atlas only creates collections when records are actually written.
+
+---
+
+## Environment Variables
+
+### Backend (`server/.env`)
 Copy `server/.env.example` to `server/.env`:
 
 ```ini
 NODE_ENV=development
-PORT=5000
+PORT=5001
 MONGODB_URI=mongodb://127.0.0.1:27017/student_spend_tracker
 CLIENT_ORIGIN=http://localhost:5173
+ALLOW_VERCEL_PREVIEWS=true
+ALLOW_PUBLIC_SIGNUP=false
+APP_TIMEZONE=Asia/Kolkata
+MEAL_MAX_PHYSICAL_PLATES=4
 LOG_LEVEL=info
 DEFAULT_HOSTEL_FEE_PAISE=260000
+
+JWT_SECRET=replace-with-a-secure-random-32-char-string-in-production!
+JWT_EXPIRES_IN=7d
+COOKIE_SECRET=replace-with-a-secure-random-16-char-cookie-secret!
+COOKIE_NAME=sst_auth_token
+
+# Initial / reset Super Admin credentials
+SUPER_ADMIN_EMAIL=nikhilagrahari.admin@gmail.com
+SUPER_ADMIN_PASSWORD=ChangeThisStrongAdminPass123!
+SUPER_ADMIN_NAME=Nikhil Agrahari
 ```
 
-> **Security Note**: Never commit `.env` files. In production, provide a secure `mongodb+srv://` connection string from MongoDB Atlas with TLS enabled. The backend fails fast if required environment variables fail validation.
+### Frontend (`client/.env` for local or Vercel env vars)
+```ini
+VITE_API_BASE_URL=http://localhost:5001/api
+```
+
+> **Never commit `.env` files.** `.gitignore` blocks all `.env` / `*.env` files while keeping `.env.example`. Production startup rejects dev placeholder secrets in `JWT_SECRET` and `COOKIE_SECRET`.
 
 ---
 
-## 🚦 Getting Started
+## Local Development
 
 ### 1. Install Dependencies
 ```bash
 npm install
 ```
 
-### 2. Run Automated Test Suites
+### 2. Provision or Reset Your Admin Account
 ```bash
-# Run all tests across frontend and backend workspaces (160 tests passing)
-npm run test --workspace=client    # 10/10 frontend tests passing (3 test files)
-npm run test --workspace=server    # 150/150 backend tests passing (16 test files)
-```
-
-### 3. Build Workspaces
-```bash
-npm run build --workspace=client   # Compiles Vite production bundle
-npm run build --workspace=server   # Compiles TypeScript server into dist/
-```
-
-### 4. Super Admin Provisioning (Operational CLI Command)
-```bash
-# Seed initial Super Admin (reads SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD from server/.env)
+# Create initial Super Admin if none exists
 npm run seed:admin --workspace=server
-```
 
-### 5. Start Development Servers
+# Or update/reset existing Super Admin credentials from server/.env
+npm run reset:admin --workspace=server
+```
+*(When the backend starts cleanly and no `super_admin` user exists in the connected database yet, `startServer()` also auto-provisions the admin user once using `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD`, and `SUPER_ADMIN_NAME`.)*
+
+### 3. Run Development Servers
 ```bash
-# Start backend server with tsx watch:
+# Terminal 1: Backend API + Socket.IO (tsx watch)
 npm run dev --workspace=server
 
-# Start frontend Vite dev server:
+# Terminal 2: Frontend Vite Dev Server (http://localhost:5173)
 npm run dev --workspace=client
 ```
 
----
-
-## 🔍 Health & Readiness Probes
-
-The backend exposes standardized monitoring endpoints:
-
-- **Liveness Probe**: `GET /api/health`
-  - Returns `200 OK` with uptime, timestamp, and environment metadata confirming the HTTP server is responsive.
-- **Readiness Probe**: `GET /api/health/ready`
-  - Returns `200 OK` when MongoDB is actively connected (`readyState: 1`).
-  - Returns `503 Service Unavailable` when MongoDB is disconnected or connecting, without leaking database credentials or host details.
-
----
-
-## 🛡️ Authentication Endpoints (Phase 3)
-
-- `POST /api/auth/signup`: Registers students with server-enforced `public_user` role.
-- `POST /api/auth/login`: Standard user login with Argon2id password verification.
-- `POST /api/auth/admin/login`: Super Admin gateway strictly verifying `role === 'super_admin'`.
-- `POST /api/auth/logout`: Clears HttpOnly session cookie.
-- `GET /api/auth/me`: Restores session from cookie or Bearer token.
-- `GET /api/auth/admin/verify`: Server probe verifying Super Admin privileges.
-
----
-
-## 📊 Reports, Publishing & PDF/CSV Export Engine (Phase 6)
-
-### Public Report Endpoints
-- `GET /api/public/reports`: Lists all verified, published monthly statements.
-- `GET /api/public/reports/:billingPeriod`: Fetches published statement details (returns `404 Not Found` for drafts).
-- `GET /api/public/reports/:billingPeriod/pdf`: Downloads authorized, print-ready PDF statement.
-- `GET /api/public/reports/:billingPeriod/csv`: Downloads authorized CSV data with formula-injection defenses.
-
-### Super Admin Report Operations (`/api/admin/reports`)
-- `GET /api/admin/reports`: Lists all reports with publication status and stale detection flags.
-- `POST /api/admin/reports/generate`: Generates an authoritative draft report snapshot from current records.
-- `GET /api/admin/reports/:billingPeriod`: Retrieves report details and live record comparisons.
-- `POST /api/admin/reports/:billingPeriod/publish`: Publishes report, increments version, and updates public portal.
-- `POST /api/admin/reports/:billingPeriod/unpublish`: Revokes publication and immediately denies public access.
-- `POST /api/admin/reports/:billingPeriod/republish`: Refreshes snapshot with modified underlying records.
-- `GET /api/admin/reports/:billingPeriod/pdf`: Administrative preview of PDF statement (includes DRAFT watermark if unpublished).
-- `GET /api/admin/reports/:billingPeriod/csv`: Administrative CSV download.
-- `GET /api/admin/reports/:billingPeriod/history`: Immutable audit trail of report actions from `AuditLog`.
-
----
-
-## 👥 User Management, Admin Controls & Audit Logs (Phase 7)
-
-### Super Admin User Operations (`/api/admin/users`)
-- `GET /api/admin/users`: Paginated list of registered accounts with server-side search, status/role filtering, and allowlisted sorting.
-- `GET /api/admin/users/:userId`: Retrieves complete account metadata and recent audit history.
-- `PATCH /api/admin/users/:userId/status`: Suspends or reactivates an account. Features self-suspension protection and prevents suspending the last active Super Admin.
-- `POST /api/admin/users/:userId/revoke-sessions`: Terminates all active sessions for a user by incrementing `tokenVersion` and setting `sessionsRevokedAt`.
-
-### Super Admin Audit Trail (`/api/admin/audit-logs`)
-- `GET /api/admin/audit-logs`: Paginated, filterable audit log viewer supporting search, action filters, entity type filters, and date range verification (`startDate <= endDate`).
-- `GET /api/admin/audit-logs/stats`: Aggregate event distribution metrics by action and entity type.
-- `GET /api/admin/audit-logs/:logId`: Inspects full audit event metadata including actor, changes summary, client IP, and user-agent.
-- **Append-Only Immutability**: No mutation or deletion routes exist for audit logs. Historical audit records cannot be rewritten.
-
----
-
-## 🔒 Security & Data Integrity Guarantees
-
-- **Integer Paise Standard**: Stored and calculated strictly as non-negative integer paise (`1 INR = 100 paise`), preventing IEEE 754 precision artifacts.
-- **Draft Status Barrier**: Unpublished reports, private student notes, individual transactions, and payment methods are never exposed on public endpoints.
-- **Zero Double-Counting**: Fixed monthly mess fees render meal logs non-chargeable; payment settlements clear assessed charges without being added as secondary expenditures.
-- **CSV Injection Defenses**: All exported CSV text cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` are sanitized.
-- **Stale Report Detection**: Reports are flagged as stale when underlying financial records are altered after publication, prompting explicit review and republication.
-
----
-
-## 🌐 Production Deployment Guide
-
-### Architecture Topology
-- **Frontend**: [Vercel](https://vercel.com) (Edge CDN, Single-Page Application routing).
-- **Backend**: [Render](https://render.com) (Node.js Web Service, process management, `/health` probe).
-- **Database**: [MongoDB Atlas](https://www.mongodb.com/atlas) (Managed Replica Set with TLS and automated compound indexes).
-
----
-
-### 1. MongoDB Atlas Setup
-1. **Cluster Creation**: Provision an M0 (Free Tier) or dedicated M10+ cluster on MongoDB Atlas in your preferred region.
-2. **Database User**: Create a dedicated database user with least privilege:
-   - Built-in Role: `readWrite` on database `student_spend_tracker`.
-   - Never use the `atlasAdmin` account for application runtime.
-3. **Network Access**: Add the outbound IP addresses of your Render backend instance (or `0.0.0.0/0` with strong password authentication).
-4. **Connection String**: Retrieve the connection URI:
-   ```
-   mongodb+srv://<username>:<password>@<cluster-url>/student_spend_tracker?retryWrites=true&w=majority&appName=StudentSpendTracker
-   ```
-5. **Indexes**: The Mongoose models automatically create all necessary compound indexes upon initial startup:
-   - `MealRecord`: `{ billingPeriod: 1, date: 1, mealType: 1 }` (unique)
-   - `HostelFeeRecord`: `{ billingPeriod: 1 }` (unique)
-   - `OutsideExpense`: `{ billingPeriod: 1, date: -1, category: 1 }`
-   - `PublishedReport`: `{ isPublished: 1, billingPeriod: -1 }`
-   - `AuditLog`: `{ createdAt: -1 }`, `{ entityType: 1, entityId: 1 }`
-
----
-
-### 2. Backend Deployment on Render
-The repository includes a ready-to-use Render Blueprint configuration (`render.yaml`).
-
-#### Option A: Deploy via Render Blueprint (`render.yaml`)
-1. In the Render Dashboard, select **New > Blueprint**.
-2. Connect your GitHub repository.
-3. Render automatically detects `render.yaml` and sets up the `student-spend-tracker-backend` web service.
-4. Fill in the required secret environment variables (`MONGODB_URI` and `CLIENT_ORIGIN`).
-
-#### Option B: Manual Web Service Setup
-1. Create a **New Web Service** pointing to the repository.
-2. Configure settings:
-   - **Root Directory**: `server`
-   - **Environment**: `Node`
-   - **Build Command**: `npm install && npm run build`
-   - **Start Command**: `npm run start`
-   - **Health Check Path**: `/health` (or `/api/health`)
-3. Configure Environment Variables in Render:
-   | Variable | Value / Description |
-   |---|---|
-   | `NODE_ENV` | `production` |
-   | `PORT` | `10000` (or leave default assigned by Render) |
-   | `MONGODB_URI` | `mongodb+srv://<user>:<pass>@<cluster>/student_spend_tracker` |
-   | `CLIENT_ORIGIN` | `https://<your-vercel-app>.vercel.app` |
-   | `JWT_SECRET` | Generate high-entropy 64-character random string |
-   | `COOKIE_SECRET` | Generate high-entropy 32-character random string |
-   | `COOKIE_NAME` | `sst_auth_token` |
-   | `DEFAULT_HOSTEL_FEE_PAISE` | `260000` |
-   | `LOG_LEVEL` | `info` |
-
----
-
-### 3. Frontend Deployment on Vercel
-1. In the Vercel Dashboard, select **Add New Project** and import the repository.
-2. Configure Project Settings:
-   - **Root Directory**: Select `client`
-   - **Framework Preset**: `Vite`
-   - **Build Command**: `npm run build` (or `tsc -b && vite build`)
-   - **Output Directory**: `dist`
-   - **Install Command**: `npm install`
-3. Configure Environment Variable:
-   - `VITE_API_BASE_URL`: `https://student-spend-tracker-backend.onrender.com/api`
-4. Deploy. Vercel automatically applies `client/vercel.json` for SPA route rewrites and security response headers.
-
----
-
-### 4. Operational Super Admin Provisioning
-Once the backend and MongoDB Atlas are operational, provision the primary administrator using the secure CLI script:
-
+### 4. Build & Verify Tests
 ```bash
-# Locally or via Render Shell with production environment configured:
-npm run seed:admin --workspace=server
+# Type-check & build both workspaces
+npm run build --workspace=server
+npm run build --workspace=client
+
+# Run all automated tests
+npm test --workspace=server    # 17 test files, 161 tests
+npm test --workspace=client    # 5 test files, 17 tests
 ```
-- **Idempotency Guarantee**: The script checks if an active `super_admin` exists. If one exists, the script **fails closed** and aborts without overwriting existing credentials.
-- **Argon2id Hashing**: Password is cryptographically hashed with memory-hard parameters before persisting.
-- Passwords and secrets are never committed to version control.
 
 ---
 
-## 📋 Production Release Checklist
+## Key API Endpoints
 
-### Automated Checks (Must Pass Before Deploy)
-- [x] **Linting**: `npm run lint` passes across all workspaces with 0 errors.
-- [x] **Client Test Suite**: `npm run test --workspace=client` (10/10 passed).
-- [x] **Server Test Suite**: `npm run test --workspace=server` (150/150 passed).
-- [x] **Client Build**: `npm run build --workspace=client` outputs optimized assets with code-splitting.
-- [x] **Server Build**: `npm run build --workspace=server` compiles TypeScript cleanly into `dist/`.
-- [x] **Secrets Hygiene**: Git history and working tree verified clean; no `.env` or secret keys committed.
-- [x] **Production Runtime Vulnerabilities**: `npm audit --omit=dev` verifies 0 production vulnerabilities.
+### Health & Metadata
+- `GET /health` & `GET /api/health` — Liveness probe
+- `GET /api/health/ready` — MongoDB connection readiness probe
+- `GET /api` — API metadata & route map
 
-### Manual Operator Actions (Pre-Launch & Post-Launch)
-- [ ] **Atlas IP Whitelist**: Ensure Render egress IPs or `0.0.0.0/0` are permitted in MongoDB Atlas.
-- [ ] **Atlas Database User**: Verify `readWrite` permission on `student_spend_tracker`.
-- [ ] **Render Environment**: Verify all production environment variables are configured.
-- [ ] **Vercel Environment**: Verify `VITE_API_BASE_URL` points to the live Render backend.
-- [ ] **Health Probe Check**: Verify `https://<render-backend>/health` returns `{"data":{"status":"pass"}}`.
-- [ ] **Readiness Probe Check**: Verify `https://<render-backend>/api/health/ready` returns `{"data":{"database":{"status":"connected"}}}`.
-- [ ] **Super Admin Provisioning**: Run `npm run seed:admin --workspace=server` to create the initial admin account.
-- [ ] **Smoke Test Admin Login**: Sign in at `/admin/login` using provisioned Super Admin credentials.
-- [ ] **Smoke Test Public Flow**: Verify `/` and `/reports` load public statements without prompting for login.
-- [ ] **PDF/CSV Export Verification**: Download a published report and confirm formatting and formula escaping.
+### Authentication (`/api/auth`)
+- `POST /api/auth/admin/login` — Admin sign-in (verifies `super_admin` or `admin` role)
+- `POST /api/auth/logout` — Clears session cookie
+- `GET /api/auth/me` & `GET /api/auth/admin/verify` — Restores and verifies session
+- `POST /api/auth/signup` & `POST /api/auth/login` — Disabled (`403`) in production when `ALLOW_PUBLIC_SIGNUP=false`
 
----
+### Public User View & Direct Exports (`/api/public`)
+- `GET /api/public/overview?period=YYYY-MM` — Sanitized live monthly overview (no admin/user records exposed)
+- `GET /api/public/overview/:billingPeriod/csv` — Direct `EduLedger-YYYY-MM.csv` download (no admin redirect)
+- `GET /api/public/overview/:billingPeriod/pdf` — Direct `EduLedger-YYYY-MM.pdf` download (no admin redirect)
+- `GET /api/public/dashboard` — Published dashboard snapshot summary
+- `GET /api/public/reports` & `GET /api/public/reports/:billingPeriod(/pdf|/csv)` — Published monthly statements
 
-## 🔧 Troubleshooting & FAQ
+### Admin Management (`/api/admin/*`)
+- `/api/admin/analytics/*` — Dashboard KPIs, observations, publish/unpublish toggles
+- `/api/admin/hostel-fees/*` — Baseline ₹2,600 fee management & rate schedules
+- `/api/admin/mess/*` — Billing modes (`per_meal` / `fixed`), daily breakfast/dinner records
+- `/api/admin/outside-expenses/*` — Outside snacks, food, delivery, groceries & utilities
+- `/api/admin/budgets/*` — Monthly total and category budget ceilings
+- `/api/admin/reports/*` — Snapshot generation, publication, stale checks, PDF/CSV previews
+- `/api/admin/users/*` — User inspection, suspend/activate, session revocation
+- `/api/admin/audit-logs/*` — Immutable filterable security & mutation audit logs
 
-### 1. `CORS request rejected from unauthorized origin`
-- **Cause**: The `CLIENT_ORIGIN` environment variable on the backend does not match the frontend origin sending the request.
-- **Resolution**: Set `CLIENT_ORIGIN` in Render to match the exact Vercel URL (e.g., `https://student-spend-tracker.vercel.app`). Note that trailing slashes are automatically handled by the server.
-
-### 2. Readiness Probe returns 503 (`SERVICE_UNAVAILABLE`)
-- **Cause**: The backend cannot connect to MongoDB Atlas.
-- **Resolution**:
-  - Verify the `MONGODB_URI` environment variable is set and contains the correct username, password, and database name.
-  - In MongoDB Atlas, verify that Network Access permits access from Render.
-  - Check the backend deployment logs for detailed Mongoose connection errors.
-
-### 3. Vercel Direct Navigation Returns 404
-- **Cause**: Missing single-page application URL rewrites.
-- **Resolution**: Ensure `client/vercel.json` is deployed. It instructs Vercel to route all deep links to `/index.html`.
-
-### 4. Session Cookie Not Saved in Production Browser
-- **Cause**: Cross-origin cookie policies requiring HTTPS.
-- **Resolution**: Ensure both frontend and backend are served over HTTPS. The session cookie is configured with `SameSite: 'lax'` (or `'none'` for cross-domain) and `secure: true` in production mode.
+Plus extended feature routes for `/api/students`, `/api/meal-days`, `/api/room-fees`, `/api/expenses`, `/api/stays`, `/api/payments`, `/api/settlements`, `/api/finance`, `/api/settings/system`, `/api/settings/reminders`, and `/api/push`.
 
 ---
 
-## 📌 Known Limitations & Operational Considerations
+## Production Deployment (MongoDB Atlas + Render + Vercel)
 
-- **Single Active Super Admin Lockout**: The platform strictly prevents the final active Super Admin from suspending their account or revoking their admin privileges. To rotate administrators, provision a second Super Admin before deactivating the former.
-- **Stateless PDF Generation**: PDF statements are rendered dynamically on demand using `pdfkit`. For high-traffic public downloads, consider caching generated PDF buffers via an edge CDN or cloud object store (e.g., AWS S3 / Cloudflare R2).
-- **Timezone Standardization**: All billing periods and audit timestamps are standardized to UTC ISO-8601 strings. Indian Standard Time (IST, UTC+5:30) conversions are applied at the presentation layer for user-friendly display.
+### 1. MongoDB Atlas
+1. Create or resume an **M0** cluster and database user with `readWrite` permission on `student_spend_tracker`.
+2. Under **Security → Network Access**, add **`0.0.0.0/0`** (*Allow Access from Anywhere*) so Render's dynamic IPs can connect.
+3. Format your connection string (URL-encoding any special characters in the password):
+   ```text
+   mongodb+srv://<username>:<encoded-password>@<cluster-host>/student_spend_tracker?retryWrites=true&w=majority
+   ```
 
+### 2. Render (Backend Web Service)
+Configured in [render.yaml](render.yaml):
+- **Runtime**: `Node` (Node `>=20.0.0`, e.g. `NODE_VERSION=20.18.0`)
+- **Root Directory**: `server`
+- **Build Command**: `npm install --include=dev && npm run build`
+- **Start Command**: `npm run start` (`node dist/server.js`)
+- **Health Check Path**: `/health`
+- **Required Environment Variables**:
+  - `NODE_ENV=production`
+  - `PORT=10000`
+  - `MONGODB_URI=<your-atlas-uri>`
+  - `CLIENT_ORIGIN=https://<your-vercel-app>.vercel.app`
+  - `ALLOW_VERCEL_PREVIEWS=true`
+  - `ALLOW_PUBLIC_SIGNUP=false`
+  - `JWT_SECRET=<32+-char-random-secret>`
+  - `COOKIE_SECRET=<16+-char-random-secret>`
+  - `COOKIE_NAME=sst_auth_token`
+  - `DEFAULT_HOSTEL_FEE_PAISE=260000`
+  - `SUPER_ADMIN_EMAIL=<your-admin-email>`
+  - `SUPER_ADMIN_PASSWORD=<your-admin-password>`
+  - `SUPER_ADMIN_NAME=<your-name>`
+
+### 3. Vercel (Frontend SPA)
+- **Root Directory**: `client`
+- **Framework Preset**: `Vite`
+- **Build Command**: `npm run build` (`tsc -b && vite build`)
+- **Output Directory**: `dist`
+- **Environment Variable**:
+  - `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api`
+- `client/vercel.json` automatically configures SPA rewrites and PWA service-worker headers.
+
+---
+
+## Troubleshooting
+
+- **MongoDB Atlas connection timeout on Render**: Ensure `0.0.0.0/0` is **Active** under Atlas **Network Access**, your cluster is not paused, and special characters in `MONGODB_URI` passwords are URL-encoded.
+- **Invalid admin credentials after deploying**: If an older `super_admin` record already existed in MongoDB before updating `SUPER_ADMIN_EMAIL`/`SUPER_ADMIN_PASSWORD`, run `npm run reset:admin --workspace=server` locally with your Atlas `MONGODB_URI` in `server/.env`.
+- **CORS rejection**: Ensure `CLIENT_ORIGIN` on Render matches your Vercel domain (`https://myeduledger.vercel.app`).

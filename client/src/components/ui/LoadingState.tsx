@@ -12,8 +12,8 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
 }) => {
   return (
     <div className={`flex flex-col items-center justify-center p-12 text-center ${className}`}>
-      <Loader2 className="w-8 h-8 text-indigo-400 animate-spin mb-3" />
-      <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">
+      <Loader2 className="w-7 h-7 text-neutral-700 animate-spin mb-3" strokeWidth={1.5} />
+      <p className="text-xs font-medium text-neutral-500">
         {message}
       </p>
     </div>

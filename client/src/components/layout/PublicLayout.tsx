@@ -251,16 +251,16 @@ export const PublicLayout: React.FC = () => {
               ))}
             </div>
 
-            <div className="pt-3 border-t border-slate-800/80 flex flex-col gap-2">
+            <div className="pt-3 border-t border-neutral-200 flex flex-col gap-2">
               {isAuthenticated ? (
                 <>
-                  <div className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
+                  <div className="px-3 py-2 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between">
                     <div>
-                      <div className="text-xs font-bold text-slate-200">{currentUser?.fullName}</div>
-                      <div className="text-[10px] text-slate-400">{currentUser?.email}</div>
+                      <div className="text-xs font-semibold text-neutral-900">{currentUser?.fullName}</div>
+                      <div className="text-[10px] text-neutral-500">{currentUser?.email}</div>
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300">
-                      {isAdmin ? 'Admin' : 'Student'}
+                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-800">
+                      {isAdmin ? 'Admin' : 'Viewer'}
                     </span>
                   </div>
 
