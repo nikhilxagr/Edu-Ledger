@@ -1,5 +1,10 @@
 import { Router } from 'express';
-import { getPublicDashboard } from '../controllers/public.controller.js';
+import {
+  getPublicDashboard,
+  getPublicOverview,
+  downloadPublicOverviewCsv,
+  downloadPublicOverviewPdf,
+} from '../controllers/public.controller.js';
 import {
   listPublicReports,
   getPublicReport,
@@ -17,6 +22,25 @@ router.get(
   '/dashboard',
   validateRequest({ query: analyticsPeriodQuerySchema }),
   getPublicDashboard
+);
+
+// Public User Overview & Redirect-Free Exports (sanitized aggregate totals for any billing period)
+router.get(
+  '/overview',
+  validateRequest({ query: analyticsPeriodQuerySchema }),
+  getPublicOverview
+);
+
+router.get(
+  '/overview/:billingPeriod/csv',
+  validateRequest({ params: billingPeriodParamSchema }),
+  downloadPublicOverviewCsv
+);
+
+router.get(
+  '/overview/:billingPeriod/pdf',
+  validateRequest({ params: billingPeriodParamSchema }),
+  downloadPublicOverviewPdf
 );
 
 // Public Reports endpoints: strictly restricted to explicitly published reports

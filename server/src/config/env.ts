@@ -39,6 +39,7 @@ export const envSchema = z.object({
       'CLIENT_ORIGIN must be a valid URL'
     ),
   ALLOW_VERCEL_PREVIEWS: z.enum(['true', 'false']).optional().default('true'),
+  ALLOW_PUBLIC_SIGNUP: z.enum(['true', 'false']).optional().default('false'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   DEFAULT_HOSTEL_FEE_PAISE: z
     .string()
@@ -55,8 +56,14 @@ export const envSchema = z.object({
     .min(16, 'COOKIE_SECRET must be at least 16 characters long')
     .default('cookie-secret-signing-key-dev-16-chars!'),
   COOKIE_NAME: z.string().default('sst_auth_token'),
-  SUPER_ADMIN_EMAIL: z.string().email('SUPER_ADMIN_EMAIL must be a valid email').optional(),
-  SUPER_ADMIN_PASSWORD: z.string().min(8, 'SUPER_ADMIN_PASSWORD must be at least 8 characters').optional(),
+  SUPER_ADMIN_EMAIL: z.preprocess(
+    (val) => (typeof val === 'string' && val.trim() === '' ? undefined : typeof val === 'string' ? val.trim() : val),
+    z.string().email('SUPER_ADMIN_EMAIL must be a valid email').optional()
+  ),
+  SUPER_ADMIN_PASSWORD: z.preprocess(
+    (val) => (typeof val === 'string' && val === '' ? undefined : val),
+    z.string().min(8, 'SUPER_ADMIN_PASSWORD must be at least 8 characters').optional()
+  ),
   SUPER_ADMIN_NAME: z.string().min(2).default('Primary Super Admin'),
   APP_TIMEZONE: z.string().default('Asia/Kolkata'),
   MEAL_MAX_PHYSICAL_PLATES: z
@@ -91,6 +98,6 @@ export const env: EnvConfig = (() => {
       process.exit(1);
     }
     // Safe fallback for isolated unit testing
-    return envSchema.parse({});
+    return envSchema.parse({ NODE_ENV: process.env.NODE_ENV || 'test' });
   }
 })();

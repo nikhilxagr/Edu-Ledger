@@ -63,4 +63,14 @@ describe('Environment Configuration Validation', () => {
 
     expect(() => validateEnv(rawEnv)).toThrow();
   });
+
+  it('treats empty optional admin provisioning variables as unset', () => {
+    const result = validateEnv({
+      SUPER_ADMIN_EMAIL: '   ',
+      SUPER_ADMIN_PASSWORD: '',
+    });
+
+    expect(result.SUPER_ADMIN_EMAIL).toBeUndefined();
+    expect(result.SUPER_ADMIN_PASSWORD).toBeUndefined();
+  });
 });

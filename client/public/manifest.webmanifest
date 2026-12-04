@@ -1,6 +1,6 @@
 {
-  "name": "Student Spend Tracker",
-  "short_name": "SpendTracker",
+  "name": "Edu Ledger",
+  "short_name": "EduLedger",
   "description": "Hostel accommodation, shared meals, expenses, and triple-ledger settlement portal.",
   "start_url": "/",
   "display": "standalone",

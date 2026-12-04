@@ -1,4 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import request from 'supertest';
+import { app } from '../app.js';
+import { PublishedReport } from '../models/PublishedReport.js';
+import { HostelFeeRecord } from '../models/HostelFeeRecord.js';
+import { MessBillingPeriod } from '../models/MessBillingPeriod.js';
+import { MealRecord } from '../models/MealRecord.js';
+import { OutsideExpense } from '../models/OutsideExpense.js';
+import { MonthlyBudget } from '../models/MonthlyBudget.js';
 import {
   canEditDate,
   getLogicalDateInTimeZone,
@@ -171,6 +179,39 @@ describe('MealKhata Feature Parity Modules', () => {
           },
         })
       ).not.toThrow();
+    });
+  });
+
+  describe('User View Public Overview & Redirect-Free Exports', () => {
+    it('serves live public overview and direct CSV/PDF exports without admin login', async () => {
+      vi.spyOn(PublishedReport, 'findOne').mockImplementation(
+        () =>
+          ({
+            lean: async () => null,
+            then: (resolve: any, reject: any) => Promise.resolve(null).then(resolve, reject),
+          }) as any
+      );
+      vi.spyOn(HostelFeeRecord, 'findOne').mockResolvedValue({ amountPaise: 260000, status: 'pending' } as any);
+      vi.spyOn(MessBillingPeriod, 'findOne').mockResolvedValue({ billingMode: 'per_meal' } as any);
+      vi.spyOn(MealRecord, 'find').mockResolvedValue([] as any);
+      vi.spyOn(OutsideExpense, 'find').mockResolvedValue([] as any);
+      vi.spyOn(MonthlyBudget, 'findOne').mockResolvedValue(null as any);
+
+      const overviewRes = await request(app).get('/api/public/overview?period=2026-12');
+      expect(overviewRes.status).toBe(200);
+      expect(overviewRes.body.success).toBe(true);
+      expect(overviewRes.body.data.kpis.hostelAccommodationChargesPaise).toBe(260000);
+      expect(overviewRes.body.data.users).toBeUndefined();
+
+      const csvRes = await request(app).get('/api/public/overview/2026-12/csv');
+      expect(csvRes.status).toBe(200);
+      expect(csvRes.headers['content-type']).toContain('text/csv');
+      expect(csvRes.headers['content-disposition']).toContain('EduLedger-2026-12.csv');
+
+      const pdfRes = await request(app).get('/api/public/overview/2026-12/pdf');
+      expect(pdfRes.status).toBe(200);
+      expect(pdfRes.headers['content-type']).toContain('application/pdf');
+      expect(pdfRes.headers['content-disposition']).toContain('EduLedger-2026-12.pdf');
     });
   });
 });

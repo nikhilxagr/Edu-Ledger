@@ -51,11 +51,11 @@ export const AdminLayout: React.FC = () => {
                 ₹
               </div>
               <div>
-                <span className="font-extrabold text-sm text-slate-900 tracking-tight block">
-                  Admin Portal
+                <span className="font-semibold text-sm text-neutral-900 tracking-tight block">
+                  Edu Ledger
                 </span>
-                <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">
-                  Super Admin
+                <span className="text-[10px] font-medium text-neutral-500">
+                  Admin Console
                 </span>
               </div>
             </Link>
@@ -111,7 +111,7 @@ export const AdminLayout: React.FC = () => {
               <button
                 onClick={() => {
                   logout();
-                  navigate('/login');
+                  navigate('/');
                 }}
                 className="p-1.5 rounded-lg bg-white hover:bg-rose-50 text-neutral-500 hover:text-rose-600 border border-neutral-200 transition-colors"
                 title="Logout"
@@ -182,7 +182,7 @@ export const AdminLayout: React.FC = () => {
                 <button
                   onClick={() => {
                     logout();
-                    navigate('/login');
+                    navigate('/');
                   }}
                   className="flex items-center justify-center gap-2 py-2 rounded-lg bg-rose-50 text-rose-700 text-xs font-medium border border-rose-200"
                 >

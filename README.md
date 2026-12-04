@@ -1,6 +1,6 @@
-# 🎓 Student Spend Tracker
+# Edu Ledger
 
-A production-grade, secure, full-stack MERN application engineered specifically for student living expenses, featuring monthly hostel accommodation fee tracking, hostel mess billing (per-meal vs fixed mode), outside food & grocery spending, budget analytics, and publication-controlled public reporting.
+A production-grade, secure, full-stack MERN application built for personal and hostel living expense management, featuring monthly hostel accommodation fee tracking, mess dining plates & sharing, outside food & grocery spending, open read-only User View overview + direct CSV/PDF exports, and Admin-only management controls.
 
 ---
 

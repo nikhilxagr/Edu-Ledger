@@ -10,7 +10,17 @@ let io: ReturnType<typeof createSocketServer> | null = null;
 let isShuttingDown = false;
 
 export const startServer = async (): Promise<Server> => {
-  logger.info('Starting Student Spend Tracker Backend...', {
+  if (env.NODE_ENV === 'production') {
+    if (
+      env.JWT_SECRET.startsWith('student-spend-tracker-dev-') ||
+      env.COOKIE_SECRET.startsWith('cookie-secret-signing-key-dev-')
+    ) {
+      logger.error('Fatal: Production JWT_SECRET and COOKIE_SECRET must be set explicitly.');
+      process.exit(1);
+    }
+  }
+
+  logger.info('Starting Edu Ledger Backend...', {
     nodeEnv: env.NODE_ENV,
     port: env.PORT,
     clientOrigin: env.CLIENT_ORIGIN,
@@ -37,9 +47,9 @@ export const startServer = async (): Promise<Server> => {
 
   // Start HTTP Listener
   server = app.listen(env.PORT, () => {
-    logger.info(`🚀 Student Spend Tracker API listening on http://localhost:${env.PORT}`);
-    logger.info(`🔍 Health: http://localhost:${env.PORT}/api/health`);
-    logger.info(`🔍 Readiness: http://localhost:${env.PORT}/api/health/ready`);
+    logger.info(`Edu Ledger API listening on http://localhost:${env.PORT}`);
+    logger.info(`Health: http://localhost:${env.PORT}/api/health`);
+    logger.info(`Readiness: http://localhost:${env.PORT}/api/health/ready`);
   });
 
   io = createSocketServer(server);

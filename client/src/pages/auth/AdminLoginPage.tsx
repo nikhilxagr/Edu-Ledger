@@ -41,67 +41,65 @@ export const AdminLoginPage: React.FC = () => {
 
   return (
     <div className="max-w-md mx-auto py-12 px-4">
-      <div className="p-8 rounded-3xl bg-slate-900 border border-slate-700 shadow-xl space-y-6 relative overflow-hidden">
-        {/* Header */}
+      <div className="p-8 rounded-2xl bg-white border border-neutral-200 shadow-sm space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-14 h-14 rounded-2xl bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 flex items-center justify-center font-bold text-2xl mx-auto mb-2 shadow-sm">
-            <Shield className="w-7 h-7" />
+          <div className="w-12 h-12 rounded-xl bg-neutral-900 text-white flex items-center justify-center mx-auto mb-2">
+            <Shield className="w-6 h-6" strokeWidth={1.5} />
           </div>
-          <div className="inline-block px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-bold uppercase tracking-wider">
-            Restricted Administrative Area
+          <div className="inline-block px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200 text-xs font-medium">
+            Edu Ledger · Admin Only
           </div>
-          <h1 className="text-2xl font-extrabold text-slate-100 tracking-tight">
-            Super Admin Portal
+          <h1 className="text-2xl font-semibold text-neutral-900 tracking-tight">
+            Admin Sign In
           </h1>
-          <p className="text-xs text-slate-400">
-            Secure administrative control over hostel accommodation, mess pricing, budgets, and public reports.
+          <p className="text-xs text-neutral-600">
+            Manage hostel fees, daily meals, outside expenses, and budgets. Public viewers do not need an account.
           </p>
         </div>
 
-        {/* Security Notice */}
-        <div className="p-3.5 rounded-xl bg-slate-800/60 border border-slate-700 text-xs text-slate-300 space-y-1">
-          <div className="flex items-center gap-2 text-slate-100 font-semibold">
-            <KeyRound className="w-4 h-4 shrink-0 text-slate-400" />
-            <span>Cryptographic Session Barrier</span>
+        <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 text-xs text-neutral-700 space-y-1">
+          <div className="flex items-center gap-2 text-neutral-900 font-medium">
+            <KeyRound className="w-4 h-4 shrink-0 text-neutral-600" strokeWidth={1.5} />
+            <span>Protected Admin Access</span>
           </div>
-          <p className="text-slate-400 text-[11px] leading-relaxed">
-            All administrative access attempts are strictly verified with Argon2id and tracked in immutable audit logs.
+          <p className="text-neutral-600 text-[11px] leading-relaxed">
+            Public self-signup is disabled. Only verified administrator credentials can enter the management workspace.
           </p>
         </div>
 
         {error && (
-          <div className="p-3 rounded-xl bg-rose-950/40 border border-rose-800/40 text-xs text-rose-300 flex items-center gap-2" role="alert">
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2" role="alert">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" strokeWidth={1.5} />
             <span>{error}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
-            label="Super Admin Email"
+            label="Admin Email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="admin@studenttracker.local"
-            leftAddon={<Mail className="w-4 h-4 text-slate-400" />}
+            placeholder="admin@eduledger.local"
+            leftAddon={<Mail className="w-4 h-4 text-neutral-400" strokeWidth={1.5} />}
             required
           />
 
           <Input
-            label="Administrative Password"
+            label="Admin Password"
             type={showPassword ? 'text' : 'password'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••••••"
-            leftAddon={<Lock className="w-4 h-4 text-slate-400" />}
+            placeholder="Enter password"
+            leftAddon={<Lock className="w-4 h-4 text-neutral-400" strokeWidth={1.5} />}
             rightAddon={
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="hover:text-slate-200 transition"
+                className="text-neutral-500 hover:text-neutral-900 transition-colors"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {showPassword ? <EyeOff className="w-4 h-4" strokeWidth={1.5} /> : <Eye className="w-4 h-4" strokeWidth={1.5} />}
               </button>
             }
             required
@@ -114,17 +112,17 @@ export const AdminLoginPage: React.FC = () => {
             fullWidth
             isLoading={isLoading}
           >
-            Authenticate to Admin Console
+            Sign In to Admin Console
           </Button>
         </form>
 
-        <div className="pt-4 border-t border-slate-800 text-center">
+        <div className="pt-4 border-t border-neutral-200 text-center">
           <Link
             to="/dashboard"
-            className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-indigo-400 transition"
+            className="inline-flex items-center gap-1.5 text-xs text-neutral-600 hover:text-neutral-900 transition-colors"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Return to Public Dashboard
+            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
+            Return to User Expense Overview
           </Link>
         </div>
       </div>

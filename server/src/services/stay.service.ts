@@ -378,7 +378,7 @@ export const stayService = {
       doc.on('data', (c) => chunks.push(c));
       doc.on('end', () => resolve(Buffer.concat(chunks)));
 
-      doc.fontSize(20).text('Student Spend Tracker — Hostel Clearance Certificate', { align: 'center' });
+      doc.fontSize(20).text('Edu Ledger — Hostel Clearance Certificate', { align: 'center' });
       doc.moveDown();
       doc.fontSize(12).text(`Clearance ID: ${clearance.clearanceId}`);
       doc.text(`Student: ${studentDisplayName} (${clearance.memberId})`);

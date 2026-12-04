@@ -46,7 +46,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let payload = { title: 'Student Spend Tracker', body: 'You have a new update.', url: '/' };
+  let payload = { title: 'Edu Ledger', body: 'You have a new update.', url: '/' };
   try {
     if (event.data) payload = { ...payload, ...event.data.json() };
   } catch {

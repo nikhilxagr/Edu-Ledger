@@ -16,7 +16,7 @@ import { useDemoData } from '../context/DemoDataContext';
 import { Button } from '../components/ui/Button';
 import { CurrencyDisplay } from '../components/ui/CurrencyDisplay';
 import { StatusBadge } from '../components/ui/StatusBadge';
-import { EmptyState } from '../components/ui/EmptyState';
+import { MonthSelector } from '../components/ui/MonthSelector';
 import { formatINR } from '../utils/currency';
 import { apiClient } from '../services/apiClient';
 
@@ -30,38 +30,30 @@ interface PublicReportItem {
   totalBudgetPaise: number;
 }
 
-interface PublicReportDetails {
-  _id?: string;
+interface PublicOverviewResponse {
   billingPeriod: string;
   isPublished: boolean;
-  version: number;
-  generatedAt: string;
   publishedAt?: string;
-  summarySnapshot: {
-    totalExpensePaise: number;
-    hostelAccommodationFeePaise: number;
-    totalMessExpensePaise: number;
-    totalOutsideExpensePaise: number;
-    totalBudgetPaise: number;
+  kpis?: {
+    hostelAccommodationChargesPaise: number;
+    messExpenditurePaise: number;
+    outsideSpendingPaise: number;
+    totalRecognizedExpenditurePaise: number;
+    monthlyBudgetPaise: number;
     remainingBudgetPaise: number | null;
-    budgetUtilizationPct?: number;
-    messBillingMode: 'fixed' | 'per_meal';
-    amountChargedPaise?: number;
-    amountPaidPaise?: number;
-    outstandingAmountPaise?: number;
-    averageDailySpendingPaise?: number;
-    highestSpendingDayDate?: string;
-    highestSpendingDayAmountPaise?: number;
-    categoryBreakdownPaise?: Record<string, number>;
-    summaryText?: string;
+    budgetUtilizationPct: number;
+  };
+  paymentLedger?: {
+    totalChargedPaise: number;
+    totalPaidPaise: number;
+    totalOutstandingPaise: number;
+    messMode: 'fixed' | 'per_meal';
   };
 }
 
 export const PublicReportsPage: React.FC = () => {
   const {
     activePeriod,
-    availablePeriods,
-    periodConfigs,
     getPeriodSummary,
     downloadCSV: demoDownloadCSV,
     downloadPDF: demoDownloadPDF,
@@ -69,139 +61,108 @@ export const PublicReportsPage: React.FC = () => {
 
   const [publishedReports, setPublishedReports] = useState<PublicReportItem[]>([]);
   const [selectedPeriod, setSelectedPeriod] = useState<string>(activePeriod);
-  const [reportDetails, setReportDetails] = useState<PublicReportDetails | null>(null);
+  const [overviewData, setOverviewData] = useState<PublicOverviewResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  // Fetch list of published reports
+  useEffect(() => {
+    setSelectedPeriod(activePeriod);
+  }, [activePeriod]);
+
   const fetchPublishedReports = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await apiClient.get<{ success: boolean; data: PublicReportItem[] }>(
         '/public/reports'
       );
       if (res.data && res.data.length > 0) {
         setPublishedReports(res.data);
-        // Default to first published report if current selected is not in published list
-        const exists = res.data.some((r) => r.billingPeriod === selectedPeriod);
-        if (!exists && res.data[0]) {
-          setSelectedPeriod(res.data[0].billingPeriod);
-        }
       } else {
         setPublishedReports([]);
       }
     } catch {
-      // Fallback to demo published periods if offline
-      const demoPublished = availablePeriods
-        .filter((p) => periodConfigs[p]?.isPublished)
-        .map((p) => ({
-          billingPeriod: p,
-          isPublished: true,
-          version: 1,
-          generatedAt: new Date().toISOString(),
-          publishedAt: periodConfigs[p]?.publishedAt
-            ? new Date(periodConfigs[p]?.publishedAt as any).toISOString()
-            : undefined,
-          totalExpensePaise: Math.round(getPeriodSummary(p).totalExpense * 100),
-          totalBudgetPaise: Math.round(getPeriodSummary(p).totalBudget * 100),
-        }));
-      setPublishedReports(demoPublished);
-    } finally {
-      setLoading(false);
+      setPublishedReports([]);
     }
-  }, [availablePeriods, getPeriodSummary, periodConfigs, selectedPeriod]);
+  }, []);
 
-  // Fetch single published report details
-  const fetchReportDetails = useCallback(async (period: string) => {
+  const fetchOverviewForPeriod = useCallback(async (period: string) => {
+    setLoading(true);
     try {
-      const res = await apiClient.get<{ success: boolean; data: PublicReportDetails }>(
-        `/public/reports/${period}`
+      const res = await apiClient.get<{ success: boolean; data: PublicOverviewResponse }>(
+        '/public/overview',
+        { params: { period } }
       );
-      if (res.data) {
-        setReportDetails(res.data);
+      if (res.success && res.data) {
+        setOverviewData(res.data);
       }
     } catch {
-      setReportDetails(null);
+      setOverviewData(null);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchPublishedReports();
+    void fetchPublishedReports();
   }, [fetchPublishedReports]);
 
   useEffect(() => {
     if (selectedPeriod) {
-      fetchReportDetails(selectedPeriod);
+      void fetchOverviewForPeriod(selectedPeriod);
     }
-  }, [selectedPeriod, fetchReportDetails]);
+  }, [selectedPeriod, fetchOverviewForPeriod]);
 
-  // Fallback calculations from DemoDataContext if reportDetails not loaded
   const fallbackSummary = getPeriodSummary(selectedPeriod);
-  const isPublished = reportDetails
-    ? reportDetails.isPublished
-    : periodConfigs[selectedPeriod]?.isPublished ?? false;
+  const isPublished = Boolean(overviewData?.isPublished);
 
-  const totalExpense = reportDetails
-    ? reportDetails.summarySnapshot.totalExpensePaise / 100
+  const totalExpense = overviewData?.kpis
+    ? overviewData.kpis.totalRecognizedExpenditurePaise / 100
     : fallbackSummary.totalExpense;
-
-  const hostelFee = reportDetails
-    ? reportDetails.summarySnapshot.hostelAccommodationFeePaise / 100
+  const hostelFee = overviewData?.kpis
+    ? overviewData.kpis.hostelAccommodationChargesPaise / 100
     : fallbackSummary.hostelAccommodationFee;
-
-  const messExpense = reportDetails
-    ? reportDetails.summarySnapshot.totalMessExpensePaise / 100
+  const messExpense = overviewData?.kpis
+    ? overviewData.kpis.messExpenditurePaise / 100
     : fallbackSummary.totalMessExpense;
-
-  const outsideExpense = reportDetails
-    ? reportDetails.summarySnapshot.totalOutsideExpensePaise / 100
+  const outsideExpense = overviewData?.kpis
+    ? overviewData.kpis.outsideSpendingPaise / 100
     : fallbackSummary.totalOutsideExpense;
-
-  const budget = reportDetails
-    ? reportDetails.summarySnapshot.totalBudgetPaise / 100
+  const budget = overviewData?.kpis
+    ? overviewData.kpis.monthlyBudgetPaise / 100
     : fallbackSummary.totalBudget;
-
-  const remainingBudget = reportDetails
-    ? (reportDetails.summarySnapshot.remainingBudgetPaise ?? 0) / 100
+  const remainingBudget = overviewData?.kpis
+    ? (overviewData.kpis.remainingBudgetPaise ?? 0) / 100
     : fallbackSummary.remainingBudget;
-
-  const budgetUtil = reportDetails
-    ? reportDetails.summarySnapshot.budgetUtilizationPct ?? (budget > 0 ? (totalExpense / budget) * 100 : 0)
+  const budgetUtil = overviewData?.kpis
+    ? overviewData.kpis.budgetUtilizationPct
     : fallbackSummary.budgetUtilizationPct;
+  const messMode = overviewData?.paymentLedger?.messMode ?? fallbackSummary.messBillingMode;
 
-  const messMode = reportDetails
-    ? reportDetails.summarySnapshot.messBillingMode
-    : fallbackSummary.messBillingMode;
-
-  const charged = reportDetails?.summarySnapshot.amountChargedPaise
-    ? reportDetails.summarySnapshot.amountChargedPaise / 100
+  const charged = overviewData?.paymentLedger
+    ? overviewData.paymentLedger.totalChargedPaise / 100
     : hostelFee + messExpense;
-
-  const paid = reportDetails?.summarySnapshot.amountPaidPaise
-    ? reportDetails.summarySnapshot.amountPaidPaise / 100
+  const paid = overviewData?.paymentLedger
+    ? overviewData.paymentLedger.totalPaidPaise / 100
     : charged;
-
-  const outstanding = reportDetails?.summarySnapshot.outstandingAmountPaise
-    ? reportDetails.summarySnapshot.outstandingAmountPaise / 100
+  const outstanding = overviewData?.paymentLedger
+    ? overviewData.paymentLedger.totalOutstandingPaise / 100
     : Math.max(0, charged - paid);
 
-  // Handle PDF Export
+  // Direct public export — never redirects to /admin or requires login
   const handleDownloadPDF = async () => {
     try {
       await apiClient.download(
-        `/public/reports/${selectedPeriod}/pdf`,
-        `student-spend-report-${selectedPeriod}.pdf`
+        `/public/overview/${selectedPeriod}/pdf`,
+        `EduLedger-${selectedPeriod}.pdf`
       );
     } catch {
       demoDownloadPDF(selectedPeriod);
     }
   };
 
-  // Handle CSV Export
   const handleDownloadCSV = async () => {
     try {
       await apiClient.download(
-        `/public/reports/${selectedPeriod}/csv`,
-        `student-spend-report-${selectedPeriod}.csv`
+        `/public/overview/${selectedPeriod}/csv`,
+        `EduLedger-${selectedPeriod}.csv`
       );
     } catch {
       demoDownloadCSV(selectedPeriod);
@@ -211,53 +172,48 @@ export const PublicReportsPage: React.FC = () => {
   return (
     <div className="space-y-8">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-neutral-200">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-100 tracking-tight">
-            Published Monthly Reports
+          <h1 className="text-2xl sm:text-3xl font-semibold text-neutral-900 tracking-tight">
+            Monthly Statements &amp; Exports
           </h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Authoritative, cryptographically audited financial statements distinguishing hostel accommodation from mess and outside spend
+          <p className="text-xs text-neutral-600 mt-1">
+            View summarized monthly totals and export official CSV or PDF reports directly without logging in.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <MonthSelector showPublicationBadge={false} />
           <Button
             variant="outline"
             size="sm"
-            iconLeft={<FileSpreadsheet className="w-4 h-4 text-emerald-400" />}
+            iconLeft={<FileSpreadsheet className="w-4 h-4 text-emerald-700" strokeWidth={1.5} />}
             onClick={handleDownloadCSV}
-            disabled={!isPublished}
           >
             Download CSV
           </Button>
           <Button
             variant="primary"
             size="sm"
-            iconLeft={<FileText className="w-4 h-4" />}
+            iconLeft={<FileText className="w-4 h-4" strokeWidth={1.5} />}
             onClick={handleDownloadPDF}
-            disabled={!isPublished}
           >
             Download PDF
           </Button>
         </div>
       </div>
 
-      {/* Published Periods Grid Selector */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-            <Calendar className="w-3.5 h-3.5" />
-            <span>Select Available Reporting Cycle</span>
-          </h2>
-          {loading && <RefreshCw className="w-3.5 h-3.5 text-indigo-400 animate-spin" />}
-        </div>
-
-        {publishedReports.length === 0 && !loading ? (
-          <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 text-center text-xs text-slate-400">
-            No published financial statements are currently available for public viewing.
+      {/* Published Periods Quick Selector */}
+      {publishedReports.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-medium text-neutral-500 flex items-center gap-2">
+              <Calendar className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <span>Published Cycles</span>
+            </h2>
+            {loading && <RefreshCw className="w-3.5 h-3.5 text-neutral-600 animate-spin" />}
           </div>
-        ) : (
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {publishedReports.map((report) => {
               const isSelected = selectedPeriod === report.billingPeriod;
@@ -265,221 +221,198 @@ export const PublicReportsPage: React.FC = () => {
                 <button
                   key={report.billingPeriod}
                   onClick={() => setSelectedPeriod(report.billingPeriod)}
-                  className={`p-4 rounded-2xl border text-left transition-all ${
+                  className={`p-4 rounded-xl border text-left transition-colors ${
                     isSelected
-                      ? 'bg-indigo-950/40 border-indigo-500 shadow-md shadow-indigo-500/10'
-                      : 'bg-slate-900/60 border-slate-800/80 hover:border-slate-700'
+                      ? 'bg-neutral-900 text-white border-neutral-900'
+                      : 'bg-white border-neutral-200 hover:border-neutral-300 text-neutral-900'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-bold text-slate-100">
+                    <span className="text-sm font-semibold tabular-nums">
                       Cycle: {report.billingPeriod}
                     </span>
                     <StatusBadge status="Published" variant="published" />
                   </div>
-                  <div className="flex items-baseline justify-between text-xs text-slate-400">
-                    <span>Recognized Spend:</span>
+                  <div className={`flex items-baseline justify-between text-xs ${isSelected ? 'text-neutral-300' : 'text-neutral-600'}`}>
+                    <span>Total Spend:</span>
                     <CurrencyDisplay
                       amount={report.totalExpensePaise / 100}
                       size="sm"
-                      className="text-slate-200"
+                      className={isSelected ? 'text-white' : 'text-neutral-900'}
                     />
                   </div>
                 </button>
               );
             })}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Main Report Statement View */}
-      {!isPublished ? (
-        <EmptyState
-          title={`Cycle ${selectedPeriod} is Not Published`}
-          description="This monthly statement is currently in draft status and awaiting administrator sign-off. Public visitors can only access explicitly published reports."
-        />
-      ) : (
-        <div className="p-6 sm:p-8 rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl space-y-6">
-          {/* Report Statement Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-800 gap-4">
-            <div>
-              <div className="flex items-center gap-2 text-indigo-400 text-xs font-bold uppercase tracking-wider mb-1">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>Verified Public Financial Statement &bull; Version {reportDetails?.version || 1}</span>
-              </div>
-              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-100">
-                Monthly Spend Report &bull; {selectedPeriod}
-              </h2>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 mt-1">
-                <span>National Institute of Engineering &bull; Student Spend Tracker</span>
-                {reportDetails?.publishedAt && (
-                  <span className="flex items-center gap-1 text-[11px] text-slate-500">
-                    <Clock className="w-3 h-3" />
-                    Published on {new Date(reportDetails.publishedAt).toLocaleDateString()}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="text-right">
-              <span className="text-xs text-slate-400 block">Total Recognized Expenditure</span>
-              <CurrencyDisplay amount={totalExpense} size="xl" className="text-indigo-400 font-extrabold" />
-            </div>
-          </div>
-
-          {/* Institutional & Living Allocation Table */}
-          <div className="space-y-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Recognized Cost Centers & Breakdown
-            </h3>
-
-            <div className="divide-y divide-slate-800 rounded-xl border border-slate-800 overflow-hidden text-xs">
-              {/* Row 1: Hostel Accommodation Fee */}
-              <div className="p-4 bg-slate-900/60 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center shrink-0">
-                    <Home className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="font-bold text-slate-200 block text-sm">
-                      Hostel Accommodation Fee
-                    </span>
-                    <span className="text-slate-400 text-[11px]">
-                      Standard room allotment fee &bull; Historically snapshotted at ₹2,600 baseline rate
-                    </span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <CurrencyDisplay amount={hostelFee} size="md" />
-                  <span className="block text-[10px] text-emerald-400 font-medium uppercase mt-0.5">
-                    Settled Charge
-                  </span>
-                </div>
-              </div>
-
-              {/* Row 2: Hostel Mess Dining Charges */}
-              <div className="p-4 bg-slate-900/60 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
-                    <UtensilsCrossed className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="font-bold text-slate-200 block text-sm">
-                      Hostel Mess Dining Charges
-                    </span>
-                    <span className="text-slate-400 text-[11px]">
-                      {messMode === 'fixed'
-                        ? 'Fixed Monthly Dining Plan (Meals non-chargeable; zero double-billing)'
-                        : 'Per-Meal Dynamic Attendance Billing (Itemized attended meals)'}
-                    </span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <CurrencyDisplay amount={messExpense} size="md" />
-                  <span className="block text-[10px] text-indigo-400 font-medium uppercase mt-0.5">
-                    {messMode === 'fixed' ? 'Fixed Plan' : 'Per-Meal Total'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Row 3: Outside Living Expenditures */}
-              <div className="p-4 bg-slate-900/60 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center shrink-0">
-                    <Receipt className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="font-bold text-slate-200 block text-sm">
-                      Outside Living & Food Expenditures
-                    </span>
-                    <span className="text-slate-400 text-[11px]">
-                      7 categorized spend areas: street food, food deliveries, groceries, beverages & other
-                    </span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <CurrencyDisplay amount={outsideExpense} size="md" />
-                  <span className="block text-[10px] text-amber-400 font-medium uppercase mt-0.5">
-                    Itemized Total
-                  </span>
-                </div>
-              </div>
-
-              {/* Row 4: Monthly Budget Target & Balance */}
-              <div className="p-4 bg-slate-950/80 flex items-center justify-between font-bold text-slate-200">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center shrink-0">
-                    <PieChart className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="block text-sm">Monthly Budget Target</span>
-                    <span className="text-slate-400 text-[11px] font-normal">
-                      Utilization: {budgetUtil.toFixed(1)}% &bull; Balance: {formatINR(remainingBudget)}
-                    </span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <CurrencyDisplay amount={budget} size="md" className="text-blue-400" />
-                  <span className="block text-[10px] text-slate-400 font-normal mt-0.5">
-                    {budget > 0 ? (totalExpense > budget ? 'Budget Exceeded' : 'Within Budget') : 'No Target Set'}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Payment Status Ledger Section */}
-          <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
-            <div className="flex items-center justify-between text-xs border-b border-slate-800/80 pb-2">
-              <span className="font-bold text-slate-300 uppercase tracking-wider text-[11px]">
-                Payment Status Summary
-              </span>
-              <span className="text-slate-400 text-[10px]">
-                Payments settle assessed charges without incrementing recognized expenditure
+      {/* Main Statement Card */}
+      <div className="p-6 sm:p-8 rounded-2xl bg-white border border-neutral-200 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-neutral-200 gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-neutral-700 text-xs font-medium mb-1">
+              <ShieldCheck className="w-4 h-4 text-emerald-700" strokeWidth={1.5} />
+              <span>
+                {isPublished ? 'Published Statement' : 'Live Monthly Summary'} · Edu Ledger
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs pt-1">
-              <div>
-                <span className="text-slate-400 block text-[11px]">Total Assessed Charges:</span>
-                <CurrencyDisplay amount={charged} size="sm" className="text-slate-200" />
+            <h2 className="text-xl sm:text-2xl font-semibold text-neutral-900 tabular-nums">
+              Monthly Spend Report · {selectedPeriod}
+            </h2>
+            {overviewData?.publishedAt && (
+              <div className="flex items-center gap-1 text-xs text-neutral-500 mt-1">
+                <Clock className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span>Updated {new Date(overviewData.publishedAt).toLocaleDateString()}</span>
               </div>
-              <div>
-                <span className="text-slate-400 block text-[11px]">Total Amount Paid:</span>
-                <CurrencyDisplay amount={paid} size="sm" className="text-emerald-400" />
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[11px]">Outstanding Amount:</span>
-                <CurrencyDisplay amount={outstanding} size="sm" className={outstanding > 0 ? 'text-amber-400' : 'text-slate-400'} />
-              </div>
-            </div>
+            )}
           </div>
 
-          {/* Action CTAs */}
-          <div className="pt-4 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-            <span className="text-slate-500">
-              Verified by Super Admin Office &bull; Anonymized public statement
-            </span>
-            <div className="flex items-center gap-3">
-              <Button
-                variant="outline"
-                size="sm"
-                iconLeft={<FileSpreadsheet className="w-4 h-4 text-emerald-400" />}
-                onClick={handleDownloadCSV}
-              >
-                Save CSV File
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                iconLeft={<Printer className="w-4 h-4" />}
-                onClick={handleDownloadPDF}
-              >
-                Download PDF
-              </Button>
+          <div className="text-right">
+            <span className="text-xs text-neutral-500 block">Total Recognized Expenditure</span>
+            <CurrencyDisplay amount={totalExpense} size="xl" className="text-neutral-900" />
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <h3 className="text-xs font-medium text-neutral-500">
+            Cost Centers &amp; Breakdown
+          </h3>
+
+          <div className="divide-y divide-neutral-200 rounded-xl border border-neutral-200 overflow-hidden text-xs">
+            <div className="p-4 bg-white flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-neutral-100 text-neutral-800 border border-neutral-200 flex items-center justify-center shrink-0">
+                  <Home className="w-4 h-4" strokeWidth={1.5} />
+                </div>
+                <div>
+                  <span className="font-medium text-neutral-900 block text-sm">
+                    Hostel Accommodation Fee
+                  </span>
+                  <span className="text-neutral-500 text-[11px]">
+                    Baseline room fee (₹2,600/mo standard)
+                  </span>
+                </div>
+              </div>
+              <div className="text-right">
+                <CurrencyDisplay amount={hostelFee} size="md" />
+              </div>
+            </div>
+
+            <div className="p-4 bg-white flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0">
+                  <UtensilsCrossed className="w-4 h-4" strokeWidth={1.5} />
+                </div>
+                <div>
+                  <span className="font-medium text-neutral-900 block text-sm">
+                    Hostel Mess Dining Charges
+                  </span>
+                  <span className="text-neutral-500 text-[11px]">
+                    {messMode === 'fixed'
+                      ? 'Fixed Monthly Dining Plan'
+                      : 'Per-Meal Dynamic Attendance'}
+                  </span>
+                </div>
+              </div>
+              <div className="text-right">
+                <CurrencyDisplay amount={messExpense} size="md" />
+              </div>
+            </div>
+
+            <div className="p-4 bg-white flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-center shrink-0">
+                  <Receipt className="w-4 h-4" strokeWidth={1.5} />
+                </div>
+                <div>
+                  <span className="font-medium text-neutral-900 block text-sm">
+                    Outside Living &amp; Food Expenditures
+                  </span>
+                  <span className="text-neutral-500 text-[11px]">
+                    Street food, online orders, groceries &amp; snacks
+                  </span>
+                </div>
+              </div>
+              <div className="text-right">
+                <CurrencyDisplay amount={outsideExpense} size="md" />
+              </div>
+            </div>
+
+            <div className="p-4 bg-neutral-50 flex items-center justify-between font-medium text-neutral-900">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-white text-neutral-800 border border-neutral-200 flex items-center justify-center shrink-0">
+                  <PieChart className="w-4 h-4" strokeWidth={1.5} />
+                </div>
+                <div>
+                  <span className="block text-sm">Monthly Budget Target</span>
+                  <span className="text-neutral-500 text-[11px] font-normal tabular-nums">
+                    Utilization: {budgetUtil.toFixed(1)}% · Balance: {formatINR(remainingBudget)}
+                  </span>
+                </div>
+              </div>
+              <div className="text-right">
+                <CurrencyDisplay amount={budget} size="md" />
+                <span className="block text-[10px] text-neutral-500 font-normal mt-0.5">
+                  {budget > 0 ? (totalExpense > budget ? 'Budget Exceeded' : 'Within Budget') : 'No Target Set'}
+                </span>
+              </div>
             </div>
           </div>
         </div>
-      )}
+
+        {/* Payment Status Summary */}
+        <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2">
+          <div className="flex items-center justify-between text-xs border-b border-neutral-200 pb-2">
+            <span className="font-semibold text-neutral-900">
+              Payment Status Summary
+            </span>
+            <span className="text-neutral-500 text-[11px]">
+              Hostel + Mess charges vs settled receipts
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs pt-1">
+            <div>
+              <span className="text-neutral-500 block text-[11px]">Assessed Charges:</span>
+              <CurrencyDisplay amount={charged} size="sm" className="text-neutral-900" />
+            </div>
+            <div>
+              <span className="text-neutral-500 block text-[11px]">Amount Paid:</span>
+              <CurrencyDisplay amount={paid} size="sm" className="text-emerald-700" />
+            </div>
+            <div>
+              <span className="text-neutral-500 block text-[11px]">Outstanding:</span>
+              <CurrencyDisplay amount={outstanding} size="sm" className={outstanding > 0 ? 'text-amber-700' : 'text-neutral-500'} />
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Export Bar */}
+        <div className="pt-4 border-t border-neutral-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+          <span className="text-neutral-500">
+            Edu Ledger · Direct read-only export (no Admin login required)
+          </span>
+          <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              size="sm"
+              iconLeft={<FileSpreadsheet className="w-4 h-4 text-emerald-700" strokeWidth={1.5} />}
+              onClick={handleDownloadCSV}
+            >
+              Save CSV File
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              iconLeft={<Printer className="w-4 h-4" strokeWidth={1.5} />}
+              onClick={handleDownloadPDF}
+            >
+              Download PDF
+            </Button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

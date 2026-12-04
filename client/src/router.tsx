@@ -20,8 +20,6 @@ const RouteLoadingFallback: React.FC = () => (
 const LandingPage = React.lazy(() => import('./pages/LandingPage').then((m) => ({ default: m.LandingPage })));
 const PublicDashboardPage = React.lazy(() => import('./pages/PublicDashboardPage').then((m) => ({ default: m.PublicDashboardPage })));
 const PublicReportsPage = React.lazy(() => import('./pages/PublicReportsPage').then((m) => ({ default: m.PublicReportsPage })));
-const UserLoginPage = React.lazy(() => import('./pages/auth/UserLoginPage').then((m) => ({ default: m.UserLoginPage })));
-const UserSignupPage = React.lazy(() => import('./pages/auth/UserSignupPage').then((m) => ({ default: m.UserSignupPage })));
 const AdminLoginPage = React.lazy(() => import('./pages/auth/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })));
 const UnauthorizedPage = React.lazy(() => import('./pages/UnauthorizedPage').then((m) => ({ default: m.UnauthorizedPage })));
 const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
@@ -43,21 +41,7 @@ const AuditLogsPage = React.lazy(() => import('./pages/admin/AuditLogsPage').the
 const SettingsPage = React.lazy(() => import('./pages/admin/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const AdminStaysPage = React.lazy(() => import('./pages/admin/AdminStaysPage').then((m) => ({ default: m.AdminStaysPage })));
 
-// Member or Admin route guard
-const AuthGuard: React.FC = () => {
-  const { isAuthenticated, isLoading } = useAuth();
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-neutral-50 flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-neutral-900 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
-  return <Outlet />;
-};
-
-// Isolated Route Guard for Super Admin routes with session loading check
+// Only Admin login is permitted for protected routes
 const AdminGuard: React.FC = () => {
   const { isAuthenticated, isAdmin, isLoading } = useAuth();
 
@@ -81,7 +65,7 @@ const AdminGuard: React.FC = () => {
 };
 
 export const router = createBrowserRouter([
-  // Public Routes wrapped in PublicLayout
+  // Public User View & Admin Login Routes wrapped in PublicLayout
   {
     path: '/',
     element: <PublicLayout />,
@@ -92,15 +76,15 @@ export const router = createBrowserRouter([
       { path: 'payments', element: <Suspense fallback={<RouteLoadingFallback />}><PaymentsPage /></Suspense> },
       { path: 'reports', element: <Suspense fallback={<RouteLoadingFallback />}><PublicReportsPage /></Suspense> },
       {
-        element: <AuthGuard />,
+        element: <AdminGuard />,
         children: [
           { path: 'room-fees', element: <Suspense fallback={<RouteLoadingFallback />}><RoomFeesPage /></Suspense> },
           { path: 'expenses', element: <Suspense fallback={<RouteLoadingFallback />}><SharedExpensesPage /></Suspense> },
           { path: 'my-stay', element: <Suspense fallback={<RouteLoadingFallback />}><MyStayPage /></Suspense> },
         ],
       },
-      { path: 'login', element: <Suspense fallback={<RouteLoadingFallback />}><UserLoginPage /></Suspense> },
-      { path: 'signup', element: <Suspense fallback={<RouteLoadingFallback />}><UserSignupPage /></Suspense> },
+      { path: 'login', element: <Navigate to="/admin/login" replace /> },
+      { path: 'signup', element: <Navigate to="/admin/login" replace /> },
       { path: 'admin/login', element: <Suspense fallback={<RouteLoadingFallback />}><AdminLoginPage /></Suspense> },
       { path: 'unauthorized', element: <Suspense fallback={<RouteLoadingFallback />}><UnauthorizedPage /></Suspense> },
       { path: '*', element: <Suspense fallback={<RouteLoadingFallback />}><NotFoundPage /></Suspense> },

@@ -60,7 +60,7 @@ router.get('/', (_req, res) => {
   res.status(200).json({
     success: true,
     data: {
-      message: 'Student Spend Tracker Backend API v1',
+      message: 'Edu Ledger Backend API v1',
       version: '1.0.0',
       status: 'operational',
       endpoints: {

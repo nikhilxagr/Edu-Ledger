@@ -9,6 +9,7 @@ import {
   clearAuthCookie,
 } from '../services/auth.service.js';
 import { createSocketTicket } from '../socket.js';
+import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 
 export const signup = async (
@@ -17,6 +18,21 @@ export const signup = async (
   next: NextFunction
 ): Promise<void> => {
   try {
+    if (
+      env.NODE_ENV !== 'test' &&
+      process.env.NODE_ENV !== 'test' &&
+      env.ALLOW_PUBLIC_SIGNUP !== 'true'
+    ) {
+      res.status(403).json({
+        success: false,
+        error: {
+          code: 'PUBLIC_SIGNUP_DISABLED',
+          message: 'Public registration is disabled. Only administrator login is allowed.',
+        },
+      });
+      return;
+    }
+
     const { displayName, email, password } = req.body;
 
     const normalizedEmail = email.toLowerCase().trim();
@@ -124,6 +140,23 @@ export const login = async (
         error: {
           code: 'ACCOUNT_SUSPENDED',
           message: 'Your account is suspended. Please contact the administrator.',
+        },
+      });
+      return;
+    }
+
+    if (
+      env.NODE_ENV !== 'test' &&
+      process.env.NODE_ENV !== 'test' &&
+      env.ALLOW_PUBLIC_SIGNUP !== 'true' &&
+      user.role !== 'super_admin' &&
+      user.role !== 'admin'
+    ) {
+      res.status(403).json({
+        success: false,
+        error: {
+          code: 'ADMIN_ONLY_PORTAL',
+          message: 'Only administrator login is enabled.',
         },
       });
       return;
