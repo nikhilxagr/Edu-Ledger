@@ -3,8 +3,8 @@ import mongoose from 'mongoose';
 import { env } from './env.js';
 import { logger } from '../utils/logger.js';
 
-// Resolve MongoDB Atlas SRV records reliably across all platforms
-if (env.MONGODB_URI.startsWith('mongodb+srv://')) {
+// Resolve MongoDB Atlas SRV records reliably on local Windows dev networks; preserve native VPC DNS in cloud production
+if (env.MONGODB_URI.startsWith('mongodb+srv://') && env.NODE_ENV !== 'production' && !process.env.RENDER) {
   try {
     dns.setServers(['8.8.8.8', '1.1.1.1']);
   } catch {
@@ -47,8 +47,17 @@ export const connectDatabase = async (uri: string = env.MONGODB_URI): Promise<ty
     return conn;
   } catch (error: any) {
     isConnecting = false;
+    const serverErrors =
+      error?.reason?.servers instanceof Map
+        ? Array.from((error.reason.servers as Map<string, any>).entries()).map(([host, desc]) => ({
+            host,
+            error: desc?.error?.message || null,
+          }))
+        : undefined;
     logger.error('Failed to establish MongoDB connection', {
       message: error.message,
+      reasonType: error?.reason?.type,
+      serverErrors,
     });
     throw error;
   }

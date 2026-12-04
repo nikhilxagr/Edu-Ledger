@@ -114,7 +114,6 @@ const MonthlySettlementSchema = new Schema<IMonthlySettlement>(
     billingPeriod: {
       type: String,
       required: true,
-      index: true,
       validate: { validator: isValidLogicalMonth, message: 'Invalid YYYY-MM' },
     },
     sequence: { type: Number, required: true, min: 1 },

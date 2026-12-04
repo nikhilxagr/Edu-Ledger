@@ -4,6 +4,7 @@ import { env } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { createSocketServer } from './socket.js';
 import { logger } from './utils/logger.js';
+import { ensureSuperAdminProvisioned } from './scripts/seedSuperAdmin.js';
 
 let server: Server | null = null;
 let io: ReturnType<typeof createSocketServer> | null = null;
@@ -29,6 +30,11 @@ export const startServer = async (): Promise<Server> => {
   // Attempt Database Connection
   try {
     await connectDatabase(env.MONGODB_URI);
+    await ensureSuperAdminProvisioned('server_startup').catch((seedErr: any) => {
+      logger.warn('Automatic Super Admin bootstrap skipped or failed', {
+        error: seedErr.message,
+      });
+    });
   } catch (error: any) {
     logger.error('Failed to connect to MongoDB during startup', {
       error: error.message,

@@ -26,7 +26,6 @@ const MessBillingPeriodSchema = new Schema<IMessBillingPeriod>(
       type: String,
       required: [true, 'Billing period is required'],
       unique: true,
-      index: true,
       validate: {
         validator: isValidBillingPeriod,
         message: 'Billing period must be formatted as YYYY-MM with a valid calendar month',
