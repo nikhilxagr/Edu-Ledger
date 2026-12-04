@@ -34,7 +34,7 @@ export const connectDatabase = async (uri: string = env.MONGODB_URI): Promise<ty
     const conn = await mongoose.connect(uri, {
       dbName: 'student_spend_tracker',
       autoIndex: env.NODE_ENV !== 'production',
-      serverSelectionTimeoutMS: 5000,
+      serverSelectionTimeoutMS: 15000,
     });
 
     isConnecting = false;
