@@ -189,7 +189,7 @@ export const SettingsPage: React.FC = () => {
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center justify-between pt-4 border-t border-slate-800">
+        <div className="flex items-center justify-between pt-4 border-t border-neutral-200">
           <Button
             type="button"
             variant="outline"

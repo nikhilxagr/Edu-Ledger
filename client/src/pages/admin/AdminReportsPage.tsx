@@ -391,12 +391,12 @@ export const AdminReportsPage: React.FC = () => {
         <div
           className={`p-4 rounded-xl border flex items-center justify-between text-xs ${
             feedback.type === 'success'
-              ? 'bg-emerald-950/30 border-emerald-800 text-emerald-300'
-              : 'bg-red-950/30 border-red-800 text-red-300'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
           }`}
         >
           <span>{feedback.message}</span>
-          <button onClick={() => setFeedback(null)} className="text-slate-400 hover:text-slate-200">
+          <button onClick={() => setFeedback(null)} className="text-neutral-500 hover:text-neutral-900 font-medium">
             Dismiss
           </button>
         </div>
@@ -404,23 +404,23 @@ export const AdminReportsPage: React.FC = () => {
 
       {/* Stale Warning Banner */}
       {isStale && (
-        <div className="p-4 rounded-xl border border-amber-500/40 bg-amber-950/20 text-amber-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg shadow-amber-500/5">
+        <div className="p-4 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
+            <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0" strokeWidth={1.5} />
             <div>
-              <span className="font-bold block text-sm">Statement Data Outdated (Stale Detected)</span>
-              <span className="text-xs text-amber-400/80">
-                Underlying financial records have been modified since this report was generated. Republication is recommended to update the public statement.
+              <span className="font-semibold block text-sm">Statement data outdated</span>
+              <span className="text-xs text-amber-800">
+                Underlying financial records have been modified since this report was generated. Republish to update the public statement.
               </span>
             </div>
           </div>
           <Button
             variant="primary"
             size="sm"
-            iconLeft={<RefreshCw className={`w-4 h-4 ${actionLoading ? 'animate-spin' : ''}`} />}
+            iconLeft={<RefreshCw className={`w-4 h-4 ${actionLoading ? 'animate-spin' : ''}`} strokeWidth={1.5} />}
             onClick={() => setConfirmRepublishOpen(true)}
             disabled={actionLoading}
-            className="shrink-0 bg-amber-600 hover:bg-amber-500 text-white"
+            className="shrink-0"
           >
             Republish Updated Report
           </Button>
@@ -429,31 +429,31 @@ export const AdminReportsPage: React.FC = () => {
 
       {/* Publication Status Card */}
       <div
-        className={`p-6 rounded-2xl border shadow-xl ${
+        className={`p-6 rounded-2xl border ${
           isPublished
-            ? 'bg-emerald-950/20 border-emerald-800/40 text-emerald-300'
-            : 'bg-slate-900 border-slate-800 text-slate-300'
+            ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900'
+            : 'bg-white border-neutral-200 text-neutral-700'
         }`}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div
               className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                isPublished ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-800 text-slate-400'
+                isPublished ? 'bg-emerald-100 text-emerald-700' : 'bg-neutral-100 text-neutral-600'
               }`}
             >
-              {isPublished ? <CheckCircle2 className="w-6 h-6" /> : <AlertCircle className="w-6 h-6" />}
+              {isPublished ? <CheckCircle2 className="w-6 h-6" strokeWidth={1.5} /> : <AlertCircle className="w-6 h-6" strokeWidth={1.5} />}
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-100">
+              <h2 className="text-base font-semibold text-neutral-900">
                 {isPublished
-                  ? `Cycle ${activePeriod} is Published & Publicly Accessible (Version ${reportData?.report?.version || 1})`
-                  : `Cycle ${activePeriod} is in Private Draft Mode`}
+                  ? `Cycle ${activePeriod} is published (Version ${reportData?.report?.version || 1})`
+                  : `Cycle ${activePeriod} is in draft mode`}
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-neutral-600 mt-0.5">
                 {isPublished
-                  ? `Published on ${new Date(reportData?.report?.publishedAt || currentSummary.publishedAt || '').toLocaleString()}. Public visitors can view the verified aggregate statement and download official PDF/CSV.`
-                  : 'Currently restricted to Super Admin. Public visitors attempting to download this statement will receive an HTTP 404 Not Found.'}
+                  ? `Published on ${new Date(reportData?.report?.publishedAt || currentSummary.publishedAt || '').toLocaleString()}. Public visitors can view the verified statement and download PDF/CSV.`
+                  : 'Currently restricted to Admin. Live overview exports remain accessible without admin redirect.'}
               </p>
             </div>
           </div>
@@ -555,42 +555,42 @@ export const AdminReportsPage: React.FC = () => {
         </div>
 
         {/* Payment Settlement Ledger */}
-        <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
-          <div className="flex items-center justify-between text-xs border-b border-slate-800/80 pb-2">
-            <span className="font-bold text-slate-200 uppercase tracking-wider">
-              Payment Settlement Ledger (Non-Duplicate Invariant)
+        <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-3">
+          <div className="flex items-center justify-between text-xs border-b border-neutral-200 pb-2">
+            <span className="font-semibold text-neutral-800">
+              Payment settlement ledger
             </span>
-            <span className="text-slate-400 text-[11px]">
+            <span className="text-neutral-500 text-[11px]">
               Payments settle assessed charges without incrementing expenditure totals
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div>
-              <span className="text-slate-400 block text-[11px]">Total Assessed Charges:</span>
-              <CurrencyDisplay amount={charged} size="md" className="text-slate-200" />
+              <span className="text-neutral-500 block text-[11px]">Total assessed charges</span>
+              <CurrencyDisplay amount={charged} size="md" className="text-neutral-900" />
             </div>
             <div>
-              <span className="text-slate-400 block text-[11px]">Total Settled (Paid):</span>
-              <CurrencyDisplay amount={paid} size="md" className="text-emerald-400" />
+              <span className="text-neutral-500 block text-[11px]">Total settled (paid)</span>
+              <CurrencyDisplay amount={paid} size="md" className="text-emerald-700" />
             </div>
             <div>
-              <span className="text-slate-400 block text-[11px]">Outstanding Balance Due:</span>
-              <CurrencyDisplay amount={outstanding} size="md" className={outstanding > 0 ? 'text-amber-400' : 'text-slate-400'} />
+              <span className="text-neutral-500 block text-[11px]">Outstanding balance due</span>
+              <CurrencyDisplay amount={outstanding} size="md" className={outstanding > 0 ? 'text-amber-700' : 'text-neutral-600'} />
             </div>
           </div>
         </div>
 
         {/* Export CTAs */}
-        <div className="pt-4 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="text-xs text-slate-500">
-            Authoritative snapshot frozen at time of publication &bull; Preserves historical rates
+        <div className="pt-4 border-t border-neutral-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="text-xs text-neutral-500">
+            Authoritative snapshot frozen at time of publication · Preserves historical rates
           </div>
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
               size="sm"
-              iconLeft={<FileSpreadsheet className="w-4 h-4 text-emerald-400" />}
+              iconLeft={<FileSpreadsheet className="w-4 h-4 text-emerald-700" strokeWidth={1.5} />}
               onClick={handleDownloadCSV}
             >
               Export Complete CSV
@@ -598,7 +598,7 @@ export const AdminReportsPage: React.FC = () => {
             <Button
               variant="secondary"
               size="sm"
-              iconLeft={<Printer className="w-4 h-4" />}
+              iconLeft={<Printer className="w-4 h-4" strokeWidth={1.5} />}
               onClick={handleDownloadPDF}
             >
               Generate Verified PDF
@@ -646,23 +646,23 @@ export const AdminReportsPage: React.FC = () => {
       >
         <div className="space-y-4">
           {historyLoading ? (
-            <div className="p-8 text-center text-xs text-slate-400">Loading audit history...</div>
+            <div className="p-8 text-center text-xs text-neutral-500">Loading audit history...</div>
           ) : auditHistory.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-400">
+            <div className="p-8 text-center text-xs text-neutral-500">
               No audit events recorded yet for billing cycle {activePeriod}.
             </div>
           ) : (
-            <div className="divide-y divide-slate-800 max-h-96 overflow-y-auto pr-2">
+            <div className="divide-y divide-neutral-200 max-h-96 overflow-y-auto pr-2">
               {auditHistory.map((item) => (
                 <div key={item._id} className="py-3 text-xs space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-200 uppercase">{item.action}</span>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="font-semibold text-neutral-900">{item.action}</span>
+                    <span className="text-[11px] text-neutral-500">
                       {new Date(item.timestamp).toLocaleString()}
                     </span>
                   </div>
-                  <p className="text-slate-300">{item.changesSummary}</p>
-                  <span className="text-[10px] text-slate-500 block">
+                  <p className="text-neutral-700">{item.changesSummary}</p>
+                  <span className="text-[10px] text-neutral-500 block">
                     Performed by: {item.performerEmail || String(item.performedBy)}
                   </span>
                 </div>

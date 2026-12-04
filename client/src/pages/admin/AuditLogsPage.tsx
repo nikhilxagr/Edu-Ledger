@@ -331,61 +331,61 @@ export const AuditLogsPage: React.FC = () => {
         )}
 
         {/* Audit Logs Table */}
-        <div className="overflow-x-auto rounded-xl border border-slate-800">
+        <div className="overflow-x-auto rounded-xl border border-neutral-200">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-slate-800 bg-slate-950/60 text-slate-400 uppercase tracking-wider text-[11px]">
-                <th className="py-3 px-4 font-semibold">Timestamp</th>
-                <th className="py-3 px-4 font-semibold">Action</th>
-                <th className="py-3 px-4 font-semibold">Entity Type</th>
-                <th className="py-3 px-4 font-semibold">Performed By</th>
-                <th className="py-3 px-4 font-semibold">Changes Summary</th>
-                <th className="py-3 px-4 font-semibold text-right">Client IP</th>
-                <th className="py-3 px-4 font-semibold text-right">Details</th>
+              <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-500 text-[11px]">
+                <th className="py-3 px-4 font-medium">Timestamp</th>
+                <th className="py-3 px-4 font-medium">Action</th>
+                <th className="py-3 px-4 font-medium">Entity type</th>
+                <th className="py-3 px-4 font-medium">Performed by</th>
+                <th className="py-3 px-4 font-medium">Changes summary</th>
+                <th className="py-3 px-4 font-medium text-right">Client IP</th>
+                <th className="py-3 px-4 font-medium text-right">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 font-mono">
+            <tbody className="divide-y divide-neutral-200 font-mono">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400 font-sans">
+                  <td colSpan={7} className="py-12 text-center text-neutral-500 font-sans">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <RefreshCw className="w-6 h-6 animate-spin text-indigo-400" />
-                      <span>Loading immutable audit records from backend...</span>
+                      <RefreshCw className="w-6 h-6 animate-spin text-neutral-700" strokeWidth={1.5} />
+                      <span>Loading audit records from backend...</span>
                     </div>
                   </td>
                 </tr>
               ) : logs.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400 font-sans">
-                    <p className="text-sm font-medium text-slate-300">No matching audit events found</p>
-                    <p className="text-xs text-slate-500 mt-1">Try adjusting search parameters or date range filters</p>
+                  <td colSpan={7} className="py-12 text-center text-neutral-500 font-sans">
+                    <p className="text-sm font-medium text-neutral-700">No matching audit events found</p>
+                    <p className="text-xs text-neutral-500 mt-1">Try adjusting search parameters or date range filters</p>
                   </td>
                 </tr>
               ) : (
                 logs.map((log) => (
                   <tr key={log._id || log.id} className="hover:bg-neutral-50 transition-colors text-xs font-sans">
-                    <td className="py-3.5 px-4 text-slate-400 font-mono text-[11px] whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-neutral-500 font-mono tabular-nums text-[11px] whitespace-nowrap">
                       {new Date(log.timestamp).toLocaleString()}
                     </td>
                     <td className="py-3.5 px-4">
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                          actionBadgeColors[log.action] || 'bg-slate-800 text-slate-300 border-slate-700'
+                        className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
+                          actionBadgeColors[log.action] || 'bg-neutral-100 text-neutral-700 border-neutral-200'
                         }`}
                       >
                         {log.action}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 font-semibold text-slate-300 font-sans">
+                    <td className="py-3.5 px-4 font-medium text-neutral-700 font-sans">
                       {log.entityType}
                     </td>
-                    <td className="py-3.5 px-4 text-slate-200 font-mono text-[11px]">
+                    <td className="py-3.5 px-4 text-neutral-900 font-mono text-[11px]">
                       {log.performerEmail || log.performedBy}
                     </td>
-                    <td className="py-3.5 px-4 text-slate-300 max-w-sm truncate" title={log.changesSummary}>
+                    <td className="py-3.5 px-4 text-neutral-700 max-w-sm truncate" title={log.changesSummary}>
                       {log.changesSummary}
                     </td>
-                    <td className="py-3.5 px-4 text-right text-slate-400 font-mono text-[11px]">
+                    <td className="py-3.5 px-4 text-right text-neutral-500 font-mono tabular-nums text-[11px]">
                       {log.ipAddress || '127.0.0.1'}
                     </td>
                     <td className="py-3.5 px-4 text-right">
@@ -406,17 +406,17 @@ export const AuditLogsPage: React.FC = () => {
         </div>
 
         {/* Server-Side Pagination Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-800 text-xs text-slate-400">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-neutral-200 text-xs text-neutral-500">
           <div>
             Showing{' '}
-            <span className="font-semibold text-slate-200">
+            <span className="font-semibold text-neutral-900">
               {logs.length > 0 ? (pagination.page - 1) * pagination.limit + 1 : 0}
             </span>{' '}
             to{' '}
-            <span className="font-semibold text-slate-200">
+            <span className="font-semibold text-neutral-900">
               {Math.min(pagination.page * pagination.limit, pagination.total)}
             </span>{' '}
-            of <span className="font-semibold text-slate-200">{pagination.total}</span> events
+            of <span className="font-semibold text-neutral-900">{pagination.total}</span> events
           </div>
 
           <div className="flex items-center gap-2">
@@ -429,7 +429,7 @@ export const AuditLogsPage: React.FC = () => {
               <ChevronLeft className="w-3.5 h-3.5 mr-1" />
               Previous
             </Button>
-            <span className="px-3 py-1 font-mono text-[11px] bg-slate-950 rounded border border-slate-800 text-slate-300">
+            <span className="px-3 py-1 font-mono tabular-nums text-[11px] bg-neutral-50 rounded border border-neutral-200 text-neutral-700">
               Page {pagination.page} / {pagination.totalPages}
             </span>
             <Button
@@ -454,51 +454,51 @@ export const AuditLogsPage: React.FC = () => {
       >
         {inspectedLog && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-xs">
+            <div className="grid grid-cols-2 gap-3 p-4 rounded-xl bg-neutral-50 border border-neutral-200 text-xs">
               <div>
-                <span className="text-slate-500 block text-[11px]">Event Identifier</span>
-                <span className="font-mono text-slate-300 text-[11px] break-all">
+                <span className="text-neutral-500 block text-[11px]">Event Identifier</span>
+                <span className="font-mono text-neutral-800 text-[11px] break-all">
                   {inspectedLog._id || inspectedLog.id}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block text-[11px]">Timestamp (UTC)</span>
-                <span className="font-mono text-slate-300 text-[11px]">
+                <span className="text-neutral-500 block text-[11px]">Timestamp (UTC)</span>
+                <span className="font-mono text-neutral-800 text-[11px]">
                   {new Date(inspectedLog.timestamp).toISOString()}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block text-[11px]">Action</span>
+                <span className="text-neutral-500 block text-[11px]">Action</span>
                 <span
-                  className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border mt-0.5 ${
-                    actionBadgeColors[inspectedLog.action] || 'bg-slate-800 text-slate-300'
+                  className={`inline-block px-2 py-0.5 rounded text-[10px] font-semibold border mt-0.5 ${
+                    actionBadgeColors[inspectedLog.action] || 'bg-neutral-100 text-neutral-700 border-neutral-200'
                   }`}
                 >
                   {inspectedLog.action}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block text-[11px]">Entity Reference</span>
-                <span className="font-mono text-slate-200">
+                <span className="text-neutral-500 block text-[11px]">Entity Reference</span>
+                <span className="font-mono text-neutral-900">
                   {inspectedLog.entityType}: {inspectedLog.entityId}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block text-[11px]">Performed By</span>
-                <span className="font-mono text-slate-200">
+                <span className="text-neutral-500 block text-[11px]">Performed By</span>
+                <span className="font-mono text-neutral-900">
                   {inspectedLog.performerEmail || inspectedLog.performedBy}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block text-[11px]">Client IP Address</span>
-                <span className="font-mono text-slate-200">
+                <span className="text-neutral-500 block text-[11px]">Client IP Address</span>
+                <span className="font-mono text-neutral-900">
                   {inspectedLog.ipAddress || '127.0.0.1'}
                 </span>
               </div>
               {inspectedLog.userAgent && (
                 <div className="col-span-2">
-                  <span className="text-slate-500 block text-[11px]">Client User Agent</span>
-                  <span className="font-mono text-slate-400 text-[10px] break-all">
+                  <span className="text-neutral-500 block text-[11px]">Client User Agent</span>
+                  <span className="font-mono text-neutral-600 text-[10px] break-all">
                     {inspectedLog.userAgent}
                   </span>
                 </div>
@@ -506,26 +506,26 @@ export const AuditLogsPage: React.FC = () => {
             </div>
 
             <div>
-              <span className="text-slate-400 font-semibold block text-xs mb-1">
+              <span className="text-neutral-700 font-semibold block text-xs mb-1">
                 Summary of Changes
               </span>
-              <p className="p-3 rounded-xl bg-slate-950/40 border border-slate-800 text-xs text-slate-200 leading-relaxed font-sans">
+              <p className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 text-xs text-neutral-800 leading-relaxed font-sans">
                 {inspectedLog.changesSummary}
               </p>
             </div>
 
             {inspectedLog.details && Object.keys(inspectedLog.details).length > 0 && (
               <div>
-                <span className="text-slate-400 font-semibold block text-xs mb-1">
+                <span className="text-neutral-700 font-semibold block text-xs mb-1">
                   Structured Payload Metadata
                 </span>
-                <pre className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-300 font-mono text-[11px] overflow-x-auto max-h-48 leading-relaxed">
+                <pre className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 text-neutral-800 font-mono text-[11px] overflow-x-auto max-h-48 leading-relaxed">
                   {JSON.stringify(inspectedLog.details, null, 2)}
                 </pre>
               </div>
             )}
 
-            <div className="flex justify-end pt-3 border-t border-slate-800">
+            <div className="flex justify-end pt-3 border-t border-neutral-200">
               <Button variant="outline" size="sm" onClick={() => setIsModalOpen(false)}>
                 Close
               </Button>

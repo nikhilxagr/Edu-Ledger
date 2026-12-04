@@ -562,7 +562,7 @@ export const OutsideSpendingPage: React.FC = () => {
             placeholder="e.g. Study session with roommate"
           />
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200">
             <Button variant="outline" size="sm" type="button" onClick={() => setIsFormOpen(false)}>
               Cancel
             </Button>

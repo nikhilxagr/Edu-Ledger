@@ -314,7 +314,7 @@ export const UserManagementPage: React.FC = () => {
           </div>
           <button
             onClick={() => setNotification(null)}
-            className="text-slate-400 hover:text-slate-200 font-bold ml-4"
+            className="text-neutral-500 hover:text-neutral-900 font-semibold ml-4"
           >
             ✕
           </button>
@@ -463,34 +463,34 @@ export const UserManagementPage: React.FC = () => {
         )}
 
         {/* Users Table */}
-        <div className="overflow-x-auto rounded-xl border border-slate-800">
+        <div className="overflow-x-auto rounded-xl border border-neutral-200">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-slate-800 bg-slate-950/60 text-slate-400 uppercase tracking-wider text-[11px]">
-                <th className="py-3 px-4 font-semibold">User</th>
-                <th className="py-3 px-4 font-semibold">Email</th>
-                <th className="py-3 px-4 font-semibold">Role</th>
-                <th className="py-3 px-4 font-semibold">Status</th>
-                <th className="py-3 px-4 font-semibold">Registered</th>
-                <th className="py-3 px-4 font-semibold">Last Login</th>
-                <th className="py-3 px-4 font-semibold text-right">Actions</th>
+              <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-500 text-[11px]">
+                <th className="py-3 px-4 font-medium">User</th>
+                <th className="py-3 px-4 font-medium">Email</th>
+                <th className="py-3 px-4 font-medium">Role</th>
+                <th className="py-3 px-4 font-medium">Status</th>
+                <th className="py-3 px-4 font-medium">Registered</th>
+                <th className="py-3 px-4 font-medium">Last login</th>
+                <th className="py-3 px-4 font-medium text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 font-mono">
+            <tbody className="divide-y divide-neutral-200 font-mono">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400 font-sans">
+                  <td colSpan={7} className="py-12 text-center text-neutral-500 font-sans">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <RefreshCw className="w-6 h-6 animate-spin text-indigo-400" />
+                      <RefreshCw className="w-6 h-6 animate-spin text-neutral-700" strokeWidth={1.5} />
                       <span>Loading accounts from backend database...</span>
                     </div>
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400 font-sans">
-                    <p className="text-sm font-medium text-slate-300">No matching user accounts found</p>
-                    <p className="text-xs text-slate-500 mt-1">Try refining your search terms or filters</p>
+                  <td colSpan={7} className="py-12 text-center text-neutral-500 font-sans">
+                    <p className="text-sm font-medium text-neutral-800">No matching user accounts found</p>
+                    <p className="text-xs text-neutral-500 mt-1">Try refining your search terms or filters</p>
                   </td>
                 </tr>
               ) : (
@@ -501,26 +501,26 @@ export const UserManagementPage: React.FC = () => {
 
                   return (
                     <tr key={user._id || user.id} className="hover:bg-neutral-50 transition-colors text-xs font-sans">
-                      <td className="py-3.5 px-4 font-bold text-slate-100 flex items-center gap-2">
+                      <td className="py-3.5 px-4 font-semibold text-neutral-900 flex items-center gap-2">
                         <span>{user.displayName}</span>
                         {isCurrentAdmin && (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-neutral-900 text-white">
                             You
                           </span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-300 font-mono text-[11px]">
+                      <td className="py-3.5 px-4 text-neutral-700 font-mono text-[11px]">
                         <span className="inline-flex items-center gap-1.5" title="Confidential admin view only">
-                          <Lock className="w-3 h-3 text-slate-500" />
+                          <Lock className="w-3 h-3 text-neutral-400" strokeWidth={1.5} />
                           {user.email}
                         </span>
                       </td>
                       <td className="py-3.5 px-4">
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                          className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                             isSuperAdmin
-                              ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                              : 'bg-slate-800 text-slate-400 border border-slate-700/60'
+                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                              : 'bg-neutral-100 text-neutral-700 border border-neutral-200'
                           }`}
                         >
                           {user.role.replace('_', ' ')}
@@ -532,10 +532,10 @@ export const UserManagementPage: React.FC = () => {
                           variant={user.status === 'active' ? 'active' : 'suspended'}
                         />
                       </td>
-                      <td className="py-3.5 px-4 text-slate-400 font-mono text-[11px]">
+                      <td className="py-3.5 px-4 text-neutral-500 font-mono tabular-nums text-[11px]">
                         {new Date(user.createdAt).toLocaleDateString()}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-400 font-mono text-[11px]">
+                      <td className="py-3.5 px-4 text-neutral-500 font-mono tabular-nums text-[11px]">
                         {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : 'Never'}
                       </td>
                       <td className="py-3.5 px-4 text-right">
@@ -557,12 +557,12 @@ export const UserManagementPage: React.FC = () => {
                             onClick={() => handleOpenRevokeModal(user)}
                             title="Invalidate Active Sessions"
                           >
-                            <KeyRound className="w-3.5 h-3.5 text-amber-400 hover:text-amber-300" />
+                            <KeyRound className="w-3.5 h-3.5 text-amber-700 hover:text-amber-900" strokeWidth={1.5} />
                           </Button>
 
                           {/* Suspend / Activate Button */}
                           {isCurrentAdmin ? (
-                            <span className="text-[10px] text-slate-500 italic px-2">Protected</span>
+                            <span className="text-[10px] text-neutral-500 px-2">Protected</span>
                           ) : (
                             <Button
                               variant={user.status === 'active' ? 'outline' : 'secondary'}
@@ -588,17 +588,17 @@ export const UserManagementPage: React.FC = () => {
         </div>
 
         {/* Server-Side Pagination Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-800 text-xs text-slate-400">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-neutral-200 text-xs text-neutral-500">
           <div>
             Showing{' '}
-            <span className="font-semibold text-slate-200">
+            <span className="font-semibold text-neutral-900">
               {users.length > 0 ? (pagination.page - 1) * pagination.limit + 1 : 0}
             </span>{' '}
             to{' '}
-            <span className="font-semibold text-slate-200">
+            <span className="font-semibold text-neutral-900">
               {Math.min(pagination.page * pagination.limit, pagination.total)}
             </span>{' '}
-            of <span className="font-semibold text-slate-200">{pagination.total}</span> accounts
+            of <span className="font-semibold text-neutral-900">{pagination.total}</span> accounts
           </div>
 
           <div className="flex items-center gap-2">
@@ -611,7 +611,7 @@ export const UserManagementPage: React.FC = () => {
               <ChevronLeft className="w-3.5 h-3.5 mr-1" />
               Previous
             </Button>
-            <span className="px-3 py-1 font-mono text-[11px] bg-slate-950 rounded border border-slate-800 text-slate-300">
+            <span className="px-3 py-1 font-mono tabular-nums text-[11px] bg-neutral-50 rounded border border-neutral-200 text-neutral-700">
               Page {pagination.page} / {pagination.totalPages}
             </span>
             <Button
@@ -635,48 +635,48 @@ export const UserManagementPage: React.FC = () => {
         maxWidth="lg"
       >
         {isDetailLoading || !selectedUserDetail ? (
-          <div className="py-12 text-center text-slate-400">
-            <RefreshCw className="w-6 h-6 animate-spin text-indigo-400 mx-auto mb-2" />
+          <div className="py-12 text-center text-neutral-500">
+            <RefreshCw className="w-6 h-6 animate-spin text-neutral-700 mx-auto mb-2" strokeWidth={1.5} />
             <span>Loading user details...</span>
           </div>
         ) : (
           <div className="space-y-6">
             {/* Identity Grid */}
-            <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-xs">
+            <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-neutral-50 border border-neutral-200 text-xs">
               <div>
-                <span className="text-slate-500 block text-[11px]">Display Name</span>
-                <span className="font-semibold text-slate-100 text-sm">
+                <span className="text-neutral-500 block text-[11px]">Display Name</span>
+                <span className="font-semibold text-neutral-900 text-sm">
                   {selectedUserDetail.user.displayName}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block text-[11px]">Email Address</span>
-                <span className="font-mono text-slate-200 text-xs">
+                <span className="text-neutral-500 block text-[11px]">Email Address</span>
+                <span className="font-mono text-neutral-800 text-xs">
                   {selectedUserDetail.user.email}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block text-[11px]">Role</span>
-                <span className="uppercase font-bold text-indigo-400">
+                <span className="text-neutral-500 block text-[11px]">Role</span>
+                <span className="font-semibold text-neutral-900">
                   {selectedUserDetail.user.role.replace('_', ' ')}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block text-[11px]">Account Status</span>
+                <span className="text-neutral-500 block text-[11px]">Account Status</span>
                 <StatusBadge
                   status={selectedUserDetail.user.status}
                   variant={selectedUserDetail.user.status === 'active' ? 'active' : 'suspended'}
                 />
               </div>
               <div>
-                <span className="text-slate-500 block text-[11px]">Registration Date</span>
-                <span className="font-mono text-slate-300">
+                <span className="text-neutral-500 block text-[11px]">Registration Date</span>
+                <span className="font-mono tabular-nums text-neutral-700">
                   {new Date(selectedUserDetail.user.createdAt).toLocaleString()}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block text-[11px]">Last Authenticated</span>
-                <span className="font-mono text-slate-300">
+                <span className="text-neutral-500 block text-[11px]">Last Authenticated</span>
+                <span className="font-mono tabular-nums text-neutral-700">
                   {selectedUserDetail.user.lastLoginAt
                     ? new Date(selectedUserDetail.user.lastLoginAt).toLocaleString()
                     : 'Never'}
@@ -686,13 +686,13 @@ export const UserManagementPage: React.FC = () => {
 
             {/* Recent Audit Timeline */}
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
-                <Clock className="w-3.5 h-3.5 text-indigo-400" />
-                Recent Audit Trail for Account
+              <h4 className="text-xs font-semibold text-neutral-700 mb-3 flex items-center gap-2">
+                <Clock className="w-3.5 h-3.5 text-neutral-600" strokeWidth={1.5} />
+                Recent audit trail for account
               </h4>
 
               {selectedUserDetail.recentActivity.length === 0 ? (
-                <div className="p-4 rounded-xl bg-slate-950/40 border border-slate-800 text-center text-xs text-slate-500">
+                <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 text-center text-xs text-neutral-500">
                   No administrative actions logged for this account yet.
                 </div>
               ) : (
@@ -700,19 +700,19 @@ export const UserManagementPage: React.FC = () => {
                   {selectedUserDetail.recentActivity.map((act) => (
                     <div
                       key={act._id}
-                      className="p-3 rounded-lg bg-slate-950/40 border border-slate-800 text-xs flex items-start justify-between gap-3"
+                      className="p-3 rounded-lg bg-neutral-50 border border-neutral-200 text-xs flex items-start justify-between gap-3"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-neutral-200 text-neutral-800 border border-neutral-300">
                             {act.action}
                           </span>
-                          <span className="text-[11px] text-slate-400">
+                          <span className="text-[11px] text-neutral-600">
                             {act.changesSummary}
                           </span>
                         </div>
                       </div>
-                      <span className="text-[10px] text-slate-500 font-mono shrink-0">
+                      <span className="text-[10px] text-neutral-500 font-mono tabular-nums shrink-0">
                         {new Date(act.timestamp).toLocaleDateString()}
                       </span>
                     </div>
@@ -721,7 +721,7 @@ export const UserManagementPage: React.FC = () => {
               )}
             </div>
 
-            <div className="flex justify-end pt-3 border-t border-slate-800">
+            <div className="flex justify-end pt-3 border-t border-neutral-200">
               <Button variant="outline" size="sm" onClick={() => setIsDetailModalOpen(false)}>
                 Close
               </Button>
@@ -742,42 +742,42 @@ export const UserManagementPage: React.FC = () => {
             <div
               className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                 statusModal.nextStatus === 'suspended'
-                  ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                  : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
               }`}
             >
               {statusModal.nextStatus === 'suspended' ? (
-                <UserX className="w-5 h-5" />
+                <UserX className="w-5 h-5" strokeWidth={1.5} />
               ) : (
-                <UserCheck className="w-5 h-5" />
+                <UserCheck className="w-5 h-5" strokeWidth={1.5} />
               )}
             </div>
             <div className="space-y-1 pt-0.5">
-              <p className="text-sm font-semibold text-slate-200">
+              <p className="text-sm font-semibold text-neutral-900">
                 {statusModal.nextStatus === 'suspended'
                   ? `Are you sure you want to suspend ${statusModal.user?.displayName}?`
                   : `Reactivate ${statusModal.user?.displayName}?`}
               </p>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-neutral-600 leading-relaxed">
                 {statusModal.nextStatus === 'suspended'
-                  ? 'Suspension will invalidate all active sessions immediately. The user will be unable to log in until reactivated by an administrator. Historical expenses, fees, and reports are preserved intact.'
-                  : 'Reactivation will restore account login privileges. The user will be able to access published financial reports again.'}
+                  ? 'Suspension will invalidate all active sessions immediately. Historical expenses, fees, and reports remain preserved.'
+                  : 'Reactivation will restore account login privileges.'}
               </p>
             </div>
           </div>
 
           <div>
-            <label className="text-[11px] font-semibold text-slate-400 block mb-1">
+            <label className="text-[11px] font-medium text-neutral-600 block mb-1">
               Administrative Reason (Optional)
             </label>
             <Input
-              placeholder="e.g. Conduct policy violation / End of semester"
+              placeholder="e.g. End of semester / access review"
               value={statusModal.reason}
               onChange={(e) => setStatusModal((prev) => ({ ...prev, reason: e.target.value }))}
             />
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200">
             <Button
               variant="outline"
               size="sm"

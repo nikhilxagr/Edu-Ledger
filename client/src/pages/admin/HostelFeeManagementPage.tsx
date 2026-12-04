@@ -327,32 +327,32 @@ export const HostelFeeManagementPage: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-slate-800 text-slate-400 uppercase tracking-wider text-[11px]">
-                <th className="py-3 px-4 font-semibold">Billing Period</th>
-                <th className="py-3 px-4 font-semibold">Monthly Rate (INR)</th>
-                <th className="py-3 px-4 font-semibold">Status</th>
-                <th className="py-3 px-4 font-semibold">Schedule Notes</th>
-                <th className="py-3 px-4 font-semibold text-right">Audit</th>
+              <tr className="border-b border-neutral-200 text-neutral-500 text-[11px]">
+                <th className="py-3 px-4 font-medium">Billing period</th>
+                <th className="py-3 px-4 font-medium">Monthly rate (INR)</th>
+                <th className="py-3 px-4 font-medium">Status</th>
+                <th className="py-3 px-4 font-medium">Schedule notes</th>
+                <th className="py-3 px-4 font-medium text-right">Audit</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-neutral-200">
               {dbRecords.length > 0
                 ? dbRecords.map((rec) => (
                     <tr key={rec._id} className="hover:bg-neutral-50 transition-colors">
-                      <td className="py-3.5 px-4 font-bold text-slate-200">
+                      <td className="py-3.5 px-4 font-semibold text-neutral-900 font-mono tabular-nums">
                         {rec.billingPeriod}
                       </td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-indigo-400">
+                      <td className="py-3.5 px-4 font-mono tabular-nums font-semibold text-neutral-900">
                         {formatINR(rec.amountPaise / 100)}
                       </td>
                       <td className="py-3.5 px-4">
                         <StatusBadge status={rec.status} variant={rec.status} />
                       </td>
-                      <td className="py-3.5 px-4 text-slate-300 max-w-xs truncate">
+                      <td className="py-3.5 px-4 text-neutral-600 max-w-xs truncate">
                         {rec.remarks || 'Standard baseline rate'}
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-neutral-100 text-neutral-700 border border-neutral-200">
                           {rec.isOverridden ? 'Adjusted' : 'Baseline'}
                         </span>
                       </td>
@@ -360,20 +360,20 @@ export const HostelFeeManagementPage: React.FC = () => {
                   ))
                 : hostelSchedules.map((sched) => (
                     <tr key={sched.id} className="hover:bg-neutral-50 transition-colors">
-                      <td className="py-3.5 px-4 font-bold text-slate-200">
+                      <td className="py-3.5 px-4 font-semibold text-neutral-900 font-mono tabular-nums">
                         {sched.billingPeriod}
                       </td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-indigo-400">
+                      <td className="py-3.5 px-4 font-mono tabular-nums font-semibold text-neutral-900">
                         {formatINR(sched.monthlyRate)}
                       </td>
                       <td className="py-3.5 px-4">
                         <StatusBadge status="paid" variant="paid" />
                       </td>
-                      <td className="py-3.5 px-4 text-slate-300 max-w-xs truncate">
+                      <td className="py-3.5 px-4 text-neutral-600 max-w-xs truncate">
                         {sched.notes || 'Standard rate'}
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-neutral-100 text-neutral-700 border border-neutral-200">
                           Snapshotted
                         </span>
                       </td>
@@ -420,7 +420,7 @@ export const HostelFeeManagementPage: React.FC = () => {
             placeholder="e.g. Paid via SBI Collect Ref #982312"
           />
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200">
             <Button variant="outline" size="sm" type="button" onClick={() => setEditModalOpen(false)}>
               Cancel
             </Button>
@@ -464,7 +464,7 @@ export const HostelFeeManagementPage: React.FC = () => {
             placeholder="Term notes or revised room allocation tier"
           />
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200">
             <Button variant="outline" size="sm" type="button" onClick={() => setScheduleModalOpen(false)}>
               Cancel
             </Button>
