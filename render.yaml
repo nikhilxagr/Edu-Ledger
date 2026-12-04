@@ -1,11 +1,11 @@
 services:
   - type: web
     name: student-spend-tracker-backend
-    env: node
+    runtime: node
     plan: free
-    region: oregon
+    region: singapore
     rootDir: server
-    buildCommand: npm install && npm run build
+    buildCommand: npm install --include=dev && npm run build
     startCommand: npm run start
     healthCheckPath: /health
     envVars:
@@ -17,6 +17,12 @@ services:
         sync: false
       - key: CLIENT_ORIGIN
         sync: false
+      - key: ALLOW_VERCEL_PREVIEWS
+        value: "true"
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      - key: MEAL_MAX_PHYSICAL_PLATES
+        value: 4
       - key: JWT_SECRET
         generateValue: true
       - key: COOKIE_SECRET
@@ -27,3 +33,9 @@ services:
         value: 260000
       - key: LOG_LEVEL
         value: info
+      - key: SUPER_ADMIN_EMAIL
+        sync: false
+      - key: SUPER_ADMIN_PASSWORD
+        sync: false
+      - key: SUPER_ADMIN_NAME
+        value: Nikhil Agrahari

@@ -76,6 +76,7 @@ export const signup = async (
       success: true,
       data: {
         user: user.toSafeJSON(),
+        token,
       },
       message: 'Account registered successfully.',
     });
@@ -145,6 +146,7 @@ export const login = async (
       success: true,
       data: {
         user: user.toSafeJSON(),
+        token,
       },
       message: 'Logged in successfully.',
     });
@@ -246,6 +248,7 @@ export const adminLogin = async (
       success: true,
       data: {
         user: user.toSafeJSON(),
+        token,
       },
       message: 'Super Admin authentication successful.',
     });

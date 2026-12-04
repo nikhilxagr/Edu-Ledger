@@ -1,11 +1,62 @@
 /**
  * Centralized API Client for Student Spend Tracker
- * Prepares the frontend for Phase 3 REST API integration
- * without breaking existing Phase 1 demo/mock functionality.
+ * Supports local Vite proxy (/api) and production cross-origin Render backend (VITE_API_BASE_URL / VITE_API_URL).
  */
 
-export const API_BASE_URL: string =
-  import.meta.env.VITE_API_BASE_URL || '/api';
+function normalizeApiBaseUrl(raw?: string): string {
+  const val = (raw || '').trim().replace(/\/+$/, '');
+  if (!val) return '/api';
+  if (val.endsWith('/api') || val.endsWith('/api/v1')) return val;
+  if (val.startsWith('http://') || val.startsWith('https://')) {
+    return `${val}/api`;
+  }
+  return val;
+}
+
+export const API_BASE_URL: string = normalizeApiBaseUrl(
+  import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL
+);
+
+export const SOCKET_BASE_URL: string = (() => {
+  const explicit = (import.meta.env.VITE_SOCKET_URL || '').trim().replace(/\/+$/, '');
+  if (explicit) return explicit;
+  if (API_BASE_URL.startsWith('http://') || API_BASE_URL.startsWith('https://')) {
+    try {
+      return new URL(API_BASE_URL).origin;
+    } catch {
+      return '/';
+    }
+  }
+  return '/';
+})();
+
+const TOKEN_STORAGE_KEY = 'sst_auth_bearer';
+
+export function getStoredAuthToken(): string | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAuthToken(token: string | null | undefined): void {
+  try {
+    if (typeof window === 'undefined') return;
+    if (token) {
+      window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage unavailability
+  }
+}
+
+export function clearStoredAuthToken(): void {
+  setStoredAuthToken(null);
+}
 
 export interface ApiClientOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
@@ -52,15 +103,23 @@ export async function request<T = unknown>(
     }
   }
 
+  const token = getStoredAuthToken();
+  const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+
   const response = await fetch(url, {
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
+      ...authHeaders,
       ...headers,
     },
     ...restOptions,
   });
+
+  if (response.status === 401 && token) {
+    clearStoredAuthToken();
+  }
 
   const contentType = response.headers.get('content-type');
   const isJson = contentType && contentType.includes('application/json');
@@ -107,8 +166,10 @@ export const apiClient = {
 
   download: async (endpoint: string, filename: string): Promise<void> => {
     const url = `${API_BASE_URL.replace(/\/$/, '')}/${endpoint.replace(/^\//, '')}`;
+    const token = getStoredAuthToken();
     const response = await fetch(url, {
       credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
     if (!response.ok) {
       throw new Error(`Failed to download file (HTTP ${response.status})`);

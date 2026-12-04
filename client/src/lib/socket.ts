@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { apiClient } from '../services/apiClient';
+import { apiClient, SOCKET_BASE_URL } from '../services/apiClient';
 import { useAuth } from '../context/AuthContext';
 
 export type DomainSocketEvent =
@@ -33,7 +33,7 @@ export async function getAuthenticatedSocket(): Promise<Socket | null> {
         return sharedSocket;
       }
 
-      const socket = io('/', {
+      const socket = io(SOCKET_BASE_URL, {
         path: '/socket.io',
         auth: { ticket },
         withCredentials: true,

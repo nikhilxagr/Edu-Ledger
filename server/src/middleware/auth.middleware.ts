@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { env } from '../config/env.js';
+import { isOriginAllowed } from '../config/cors.js';
 import { verifyAuthToken } from '../services/auth.service.js';
 import { User, IUser } from '../models/User.js';
 import { UnauthorizedError, ForbiddenError } from '../utils/errors.js';
@@ -263,15 +264,7 @@ export const csrfOriginProtection = (
     return next();
   }
 
-  const normalizedOrigin = origin.replace(/\/$/, '');
-  const normalizedClientOrigin = env.CLIENT_ORIGIN.replace(/\/$/, '');
-
-  const isAllowed =
-    normalizedOrigin === normalizedClientOrigin ||
-    (env.NODE_ENV !== 'production' &&
-      /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(normalizedOrigin));
-
-  if (!isAllowed) {
+  if (!isOriginAllowed(origin)) {
     res.status(403).json({
       success: false,
       error: {

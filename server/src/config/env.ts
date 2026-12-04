@@ -19,7 +19,26 @@ export const envSchema = z.object({
       'MONGODB_URI must be a valid MongoDB connection string starting with mongodb:// or mongodb+srv://'
     )
     .default('mongodb://127.0.0.1:27017/student_spend_tracker'),
-  CLIENT_ORIGIN: z.string().url('CLIENT_ORIGIN must be a valid URL').default('http://localhost:5173'),
+  CLIENT_ORIGIN: z
+    .string()
+    .default('http://localhost:5173')
+    .refine(
+      (val) =>
+        val
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .every((u) => {
+            try {
+              const parsed = new URL(u);
+              return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+            } catch {
+              return false;
+            }
+          }),
+      'CLIENT_ORIGIN must be a valid URL'
+    ),
+  ALLOW_VERCEL_PREVIEWS: z.enum(['true', 'false']).optional().default('true'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   DEFAULT_HOSTEL_FEE_PAISE: z
     .string()

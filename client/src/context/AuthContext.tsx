@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { User, UserRole } from '../types';
-import { apiClient } from '../services/apiClient';
+import { apiClient, clearStoredAuthToken, setStoredAuthToken } from '../services/apiClient';
 
 interface AuthContextType {
   currentUser: User | null;
@@ -101,12 +101,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const loginAsStudent = useCallback(async (email: string, password?: string): Promise<boolean> => {
     setIsLoading(true);
     try {
-      const res = await apiClient.post<{ success: boolean; data: { user: any } }>('/auth/login', {
+      const res = await apiClient.post<{ success: boolean; data: { user: any; token?: string } }>('/auth/login', {
         email: email.trim(),
         password: password || '',
       });
 
       if (res.success && res.data?.user) {
+        if (res.data.token) setStoredAuthToken(res.data.token);
         setCurrentUser(mapApiUser(res.data.user));
         broadcastAuthChange('login');
         return true;
@@ -122,7 +123,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const loginAsAdmin = useCallback(async (email: string, password?: string): Promise<boolean> => {
     setIsLoading(true);
     try {
-      const res = await apiClient.post<{ success: boolean; data: { user: any } }>(
+      const res = await apiClient.post<{ success: boolean; data: { user: any; token?: string } }>(
         '/auth/admin/login',
         {
           email: email.trim(),
@@ -131,6 +132,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
 
       if (res.success && res.data?.user) {
+        if (res.data.token) setStoredAuthToken(res.data.token);
         setCurrentUser(mapApiUser(res.data.user));
         broadcastAuthChange('login');
         return true;
@@ -147,13 +149,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async (email: string, fullName: string, password?: string): Promise<boolean> => {
       setIsLoading(true);
       try {
-        const res = await apiClient.post<{ success: boolean; data: { user: any } }>('/auth/signup', {
+        const res = await apiClient.post<{ success: boolean; data: { user: any; token?: string } }>('/auth/signup', {
           email: email.trim(),
           displayName: fullName.trim(),
           password: password || '',
         });
 
         if (res.success && res.data?.user) {
+          if (res.data.token) setStoredAuthToken(res.data.token);
           setCurrentUser(mapApiUser(res.data.user));
           broadcastAuthChange('login');
           return true;
@@ -178,6 +181,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       // Clean up local state regardless of network response
     }
+    clearStoredAuthToken();
     setCurrentUser(null);
     broadcastAuthChange('logout');
   }, []);

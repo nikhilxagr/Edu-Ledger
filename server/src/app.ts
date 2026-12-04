@@ -15,6 +15,9 @@ import { healthRoutes } from './routes/health.routes.js';
 
 export const app = express();
 
+// Trust first reverse-proxy hop (Render / Vercel / Nginx TLS ingress)
+app.set('trust proxy', 1);
+
 // 1. Security Headers via Helmet
 app.use(helmet());
 

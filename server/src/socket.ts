@@ -2,6 +2,7 @@ import { Server as HttpServer } from 'node:http';
 import { Server as SocketIOServer } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import { env } from './config/env.js';
+import { isOriginAllowed } from './config/cors.js';
 import { User } from './models/User.js';
 import { logger } from './utils/logger.js';
 
@@ -53,24 +54,25 @@ async function verifySocketTicket(token: unknown): Promise<SocketTicketClaims> {
 }
 
 export function createSocketServer(httpServer: HttpServer): SocketIOServer {
-  const normalizedClientOrigin = env.CLIENT_ORIGIN.replace(/\/$/, '');
   const io = new SocketIOServer(httpServer, {
     path: '/socket.io',
     serveClient: false,
     cors: {
-      origin: env.NODE_ENV === 'production' ? normalizedClientOrigin : true,
+      origin: (origin, callback) => {
+        if (isOriginAllowed(origin)) {
+          callback(null, true);
+        } else {
+          callback(new Error('Unauthorized origin'));
+        }
+      },
       methods: ['GET', 'POST'],
       credentials: true,
     },
   });
 
   io.use(async (socket, next) => {
-    const origin = String(socket.handshake.headers.origin || '').replace(/\/$/, '');
-    const isAllowed =
-      origin === normalizedClientOrigin ||
-      (env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin));
-
-    if (!isAllowed) {
+    const origin = socket.handshake.headers.origin;
+    if (!isOriginAllowed(origin)) {
       logger.warn('socket.origin_rejected', { socketId: socket.id, origin });
       return next(new Error('Unauthorized origin'));
     }
