@@ -125,6 +125,31 @@ export interface DashboardAnalytics {
 
   // Transparent Deterministic Observations
   insights: string[];
+
+  // Divided meal category summary (Breakfast / Dinner / Other + byDate)
+  mealBreakdown?: {
+    breakfastPaise: number;
+    breakfastCount: number;
+    lunchPaise: number;
+    lunchCount: number;
+    snacksPaise: number;
+    snacksCount: number;
+    dinnerPaise: number;
+    dinnerCount: number;
+    byDate: Record<
+      string,
+      {
+        breakfastPaise: number;
+        breakfastCount: number;
+        dinnerPaise: number;
+        dinnerCount: number;
+        otherPaise: number;
+        otherCount: number;
+        totalPaise: number;
+        mealCount: number;
+      }
+    >;
+  };
 }
 
 export const getPreviousBillingPeriod = (period: string): string => {
@@ -175,14 +200,17 @@ export const calculatePeriodAnalytics = async (
 
   // 2. Hostel Mess Billing
   const messPeriod = await MessBillingPeriod.findOne({ billingPeriod });
-  const messMode: 'fixed' | 'per_meal' = messPeriod?.billingMode || 'fixed';
+  // Fetch meals before resolving mode so periods with logged per-meal charges default to 'per_meal'
+  const mealRecords = await MealRecord.find({ billingPeriod });
+  const messMode: 'fixed' | 'per_meal' = messPeriod
+    ? messPeriod.billingMode
+    : mealRecords.some((m) => m.isChargeable)
+    ? 'per_meal'
+    : 'fixed';
   let messRecognizedExpensePaise = 0;
   let messPaidPaise = 0;
   let messOutstandingPaise = 0;
   let messStatus: string | undefined = undefined;
-
-  // Fetch meals
-  const mealRecords = await MealRecord.find({ billingPeriod });
 
   if (messMode === 'fixed') {
     messRecognizedExpensePaise = messPeriod?.fixedFeePaise || 0;
@@ -385,14 +413,66 @@ export const calculatePeriodAnalytics = async (
     }
   }
 
-  // Add individual meal costs (if per_meal mode)
-  if (messMode === 'per_meal') {
-    mealRecords.forEach((m) => {
-      if (m.isChargeable && m.attended && dailySpendMap[m.date]) {
-        dailySpendMap[m.date].messPaise += m.costPaise || 0;
-      }
-    });
-  }
+  // Add individual meal costs (if per_meal mode) & compute divided meal breakdown
+  const mealBreakdown: NonNullable<DashboardAnalytics['mealBreakdown']> = {
+    breakfastPaise: 0,
+    breakfastCount: 0,
+    lunchPaise: 0,
+    lunchCount: 0,
+    snacksPaise: 0,
+    snacksCount: 0,
+    dinnerPaise: 0,
+    dinnerCount: 0,
+    byDate: {},
+  };
+
+  mealRecords.forEach((m) => {
+    if (!m.attended) return;
+    const cost = m.isChargeable ? m.costPaise || 0 : 0;
+
+    if (messMode === 'per_meal' && m.isChargeable && dailySpendMap[m.date]) {
+      dailySpendMap[m.date].messPaise += cost;
+    }
+
+    if (!mealBreakdown.byDate[m.date]) {
+      mealBreakdown.byDate[m.date] = {
+        breakfastPaise: 0,
+        breakfastCount: 0,
+        dinnerPaise: 0,
+        dinnerCount: 0,
+        otherPaise: 0,
+        otherCount: 0,
+        totalPaise: 0,
+        mealCount: 0,
+      };
+    }
+
+    const dayEntry = mealBreakdown.byDate[m.date];
+    dayEntry.totalPaise += cost;
+    dayEntry.mealCount += 1;
+
+    if (m.mealType === 'breakfast') {
+      mealBreakdown.breakfastPaise += cost;
+      mealBreakdown.breakfastCount += 1;
+      dayEntry.breakfastPaise += cost;
+      dayEntry.breakfastCount += 1;
+    } else if (m.mealType === 'dinner') {
+      mealBreakdown.dinnerPaise += cost;
+      mealBreakdown.dinnerCount += 1;
+      dayEntry.dinnerPaise += cost;
+      dayEntry.dinnerCount += 1;
+    } else if (m.mealType === 'lunch') {
+      mealBreakdown.lunchPaise += cost;
+      mealBreakdown.lunchCount += 1;
+      dayEntry.otherPaise += cost;
+      dayEntry.otherCount += 1;
+    } else {
+      mealBreakdown.snacksPaise += cost;
+      mealBreakdown.snacksCount += 1;
+      dayEntry.otherPaise += cost;
+      dayEntry.otherCount += 1;
+    }
+  });
 
   // Add outside expenditures
   outsideExpenses.forEach((exp) => {
@@ -632,6 +712,7 @@ export const calculatePeriodAnalytics = async (
       },
     },
     insights,
+    mealBreakdown,
   };
 };
 

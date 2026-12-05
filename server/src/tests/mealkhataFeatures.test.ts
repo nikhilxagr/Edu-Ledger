@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
+import mongoose from 'mongoose';
 import { app } from '../app.js';
+import { generateAuthToken } from '../services/auth.service.js';
+import { env } from '../config/env.js';
 import { PublishedReport } from '../models/PublishedReport.js';
 import { HostelFeeRecord } from '../models/HostelFeeRecord.js';
 import { MessBillingPeriod } from '../models/MessBillingPeriod.js';
@@ -203,12 +206,39 @@ describe('MealKhata Feature Parity Modules', () => {
       expect(overviewRes.body.data.kpis.hostelAccommodationChargesPaise).toBe(260000);
       expect(overviewRes.body.data.users).toBeUndefined();
 
-      const csvRes = await request(app).get('/api/public/overview/2026-12/csv');
+      // Normal unauthenticated users are restricted from downloading CSV/PDF reports
+      const unauthCsv = await request(app).get('/api/public/overview/2026-12/csv');
+      expect(unauthCsv.status).toBe(401);
+
+      const unauthPdf = await request(app).get('/api/public/overview/2026-12/pdf');
+      expect(unauthPdf.status).toBe(401);
+
+      // Authenticated Admin can download CSV and PDF directly
+      const adminId = new mongoose.Types.ObjectId();
+      vi.spyOn(User, 'findById').mockResolvedValue({
+        _id: adminId,
+        email: 'nikhilagrahari.admin@gmail.com',
+        role: 'super_admin',
+        status: 'active',
+        tokenVersion: 0,
+      } as any);
+      const adminToken = generateAuthToken({
+        userId: adminId.toString(),
+        email: 'nikhilagrahari.admin@gmail.com',
+        role: 'super_admin',
+        tokenVersion: 0,
+      });
+
+      const csvRes = await request(app)
+        .get('/api/public/overview/2026-12/csv')
+        .set('Cookie', [`${env.COOKIE_NAME}=${adminToken}`]);
       expect(csvRes.status).toBe(200);
       expect(csvRes.headers['content-type']).toContain('text/csv');
       expect(csvRes.headers['content-disposition']).toContain('EduLedger-2026-12.csv');
 
-      const pdfRes = await request(app).get('/api/public/overview/2026-12/pdf');
+      const pdfRes = await request(app)
+        .get('/api/public/overview/2026-12/pdf')
+        .set('Cookie', [`${env.COOKIE_NAME}=${adminToken}`]);
       expect(pdfRes.status).toBe(200);
       expect(pdfRes.headers['content-type']).toContain('application/pdf');
       expect(pdfRes.headers['content-disposition']).toContain('EduLedger-2026-12.pdf');

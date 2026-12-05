@@ -46,6 +46,7 @@ export const getPublicDashboard = async (
         },
         charts: analytics.charts,
         insights: analytics.insights,
+        mealBreakdown: analytics.mealBreakdown,
       },
     });
   } catch (error) {
@@ -89,6 +90,7 @@ export const getPublicOverview = async (
         },
         charts: analytics.charts,
         insights: analytics.insights,
+        mealBreakdown: analytics.mealBreakdown,
       },
     });
   } catch (error) {

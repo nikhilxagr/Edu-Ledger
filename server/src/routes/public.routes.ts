@@ -12,6 +12,10 @@ import {
   downloadPublicCsv,
 } from '../controllers/report.controller.js';
 import { validateRequest } from '../middleware/validateRequest.js';
+import {
+  requireAuthenticatedUser,
+  requireAdminOrAbove,
+} from '../middleware/auth.middleware.js';
 import { analyticsPeriodQuerySchema } from '../validators/budget.validators.js';
 import { billingPeriodParamSchema } from '../validators/report.validators.js';
 
@@ -33,12 +37,16 @@ router.get(
 
 router.get(
   '/overview/:billingPeriod/csv',
+  requireAuthenticatedUser,
+  requireAdminOrAbove,
   validateRequest({ params: billingPeriodParamSchema }),
   downloadPublicOverviewCsv
 );
 
 router.get(
   '/overview/:billingPeriod/pdf',
+  requireAuthenticatedUser,
+  requireAdminOrAbove,
   validateRequest({ params: billingPeriodParamSchema }),
   downloadPublicOverviewPdf
 );
