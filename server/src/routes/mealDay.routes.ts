@@ -11,9 +11,14 @@ import { MealDay } from '../models/MealDay.js';
 import { MEAL_TYPES } from '../utils/money.js';
 import { MealType } from '../types/index.js';
 import { AppError } from '../utils/errors.js';
+import { getLogicalMonthInTimeZone } from '../utils/date.js';
 import { broadcastDomainEvent } from '../socket.js';
 
 const router = Router();
+
+function isAdminUser(req: Request): boolean {
+  return req.user?.role === 'admin' || req.user?.role === 'super_admin';
+}
 
 function assertMealType(value: string): MealType {
   if (!MEAL_TYPES.includes(value as MealType)) {
@@ -33,7 +38,9 @@ router.get('/today', attachOptionalUser, async (req: Request, res: Response, nex
 
 router.get('/calendar/:month', attachOptionalUser, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const data = await mealDayService.getMonthCalendar(String(req.params.month), req.user ?? null);
+    const requestedMonth = String(req.params.month);
+    const targetMonth = isAdminUser(req) ? requestedMonth : getLogicalMonthInTimeZone();
+    const data = await mealDayService.getMonthCalendar(targetMonth, req.user ?? null);
     res.status(200).json({ success: true, data });
   } catch (err) {
     next(err);
@@ -51,14 +58,18 @@ router.get('/:date/history', requireAuthenticatedUser, requireAdminOrAbove, asyn
 
 router.get('/:date', attachOptionalUser, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const data = await mealDayService.getDay(String(req.params.date), req.user ?? null);
+    const dateStr = String(req.params.date);
+    if (!isAdminUser(req) && dateStr.slice(0, 7) !== getLogicalMonthInTimeZone()) {
+      throw new AppError('Public view is restricted to the current month.', 403, 'FORBIDDEN');
+    }
+    const data = await mealDayService.getDay(dateStr, req.user ?? null);
     res.status(200).json({ success: true, data });
   } catch (err) {
     next(err);
   }
 });
 
-router.patch('/:date', csrfOriginProtection, requireAuthenticatedUser, requireMemberOrAbove, async (req: Request, res: Response, next: NextFunction) => {
+router.patch('/:date', csrfOriginProtection, requireAuthenticatedUser, requireAdminOrAbove, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { mealType, memberId, status, expectedRevision } = req.body || {};
     if (status !== 'taking' && status !== 'skip') {

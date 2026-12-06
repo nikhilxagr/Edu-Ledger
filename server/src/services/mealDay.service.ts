@@ -131,6 +131,7 @@ export async function serializeMealDay(
   }
 
   const role: UserRole | undefined = options.user?.role;
+  const isPrivileged = role === 'super_admin' || role === 'admin' || role === 'member';
   const dateEditable = canEditDate({ role, targetDate: date, timeZone: APP_TIMEZONE });
   const editableMemberIds = !dateEditable
     ? []
@@ -140,14 +141,33 @@ export async function serializeMealDay(
     ? [options.user.memberId]
     : [];
 
+  // Redact individual student names, IDs, and per-member amounts for unauthenticated public visitors
+  const sanitizedMeals = isPrivileged
+    ? meals
+    : Object.fromEntries(
+        Object.entries(meals).map(([k, v]) => [
+          k,
+          {
+            ...v,
+            statuses: {},
+            allocation: { mode: v.allocation.mode, plates: [] },
+            cost: {
+              ...v.cost,
+              memberUnits: {},
+              memberAmountsPaise: {},
+            },
+          },
+        ])
+      );
+
   return {
     date,
     billingPeriod,
     saved: Boolean(dayDoc),
     revision: dayDoc?.revision ?? 0,
-    participantOrder,
-    participantNames,
-    meals,
+    participantOrder: isPrivileged ? participantOrder : [],
+    participantNames: isPrivileged ? participantNames : {},
+    meals: sanitizedMeals,
     dayTotalCostPaise,
     permissions: {
       canEdit: dateEditable && editableMemberIds.length > 0,
