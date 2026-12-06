@@ -249,8 +249,8 @@ export const MessManagementPage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
-        title="Hostel Mess & Dining Management"
-        description="Configure dining billing modes with strict anti-duplication safeguards"
+        title="Hostel Mess & Dining"
+        description="Log daily breakfast and dinner meals or manage monthly billing mode"
         badge={
           <StatusBadge
             status={isFixedMode ? 'Fixed Monthly Mess' : 'Per-Meal Dynamic'}
@@ -258,18 +258,18 @@ export const MessManagementPage: React.FC = () => {
           />
         }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/calendar"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 hover:bg-neutral-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 hover:bg-neutral-50 whitespace-nowrap"
             >
               <CalendarDays className="w-4 h-4" strokeWidth={1.5} />
-              Multi-student calendar
+              Calendar
             </Link>
             <Button
               variant="outline"
               size="sm"
-              iconLeft={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}
+              iconLeft={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.5} />}
               onClick={fetchMessData}
             >
               Refresh
@@ -278,40 +278,20 @@ export const MessManagementPage: React.FC = () => {
               <Button
                 variant="primary"
                 size="sm"
-                iconLeft={<Edit3 className="w-4 h-4" />}
+                iconLeft={<Edit3 className="w-4 h-4" strokeWidth={1.5} />}
                 onClick={() => setFixedModalOpen(true)}
               >
-                Configure Fixed Fee
+                Fixed Fee
               </Button>
             ) : (
-              <div className="flex items-center gap-2 flex-wrap">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  iconLeft={<PlusCircle className="w-4 h-4 text-amber-600" />}
-                  onClick={() => openAddMeal('breakfast')}
-                  className="border border-amber-300 hover:border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold shadow-2xs"
-                >
-                  + Add Breakfast
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  iconLeft={<PlusCircle className="w-4 h-4 text-indigo-600" />}
-                  onClick={() => openAddMeal('dinner')}
-                  className="border border-indigo-300 hover:border-indigo-400 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-bold shadow-2xs"
-                >
-                  + Add Dinner
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  iconLeft={<PlusCircle className="w-4 h-4" />}
-                  onClick={() => openAddMeal('lunch')}
-                >
-                  + Custom Meal
-                </Button>
-              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                iconLeft={<PlusCircle className="w-4 h-4" strokeWidth={1.5} />}
+                onClick={() => openAddMeal('lunch')}
+              >
+                + Custom Meal
+              </Button>
             )}
           </div>
         }
@@ -338,65 +318,65 @@ export const MessManagementPage: React.FC = () => {
       <DailyExpenseQuickLogger mode="mess-only" onDataChanged={fetchMessData} />
 
       {/* Mode Toggle Switcher Card */}
-      <div className="p-6 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+      <div className="p-4 sm:p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-neutral-100">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-sm sm:text-base font-semibold text-neutral-900">
               Active Billing Mode for {activePeriod}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-neutral-500">
               Switching modes recalculates the period's total mess expense immediately
             </p>
           </div>
 
-          <div className="inline-flex p-1 bg-slate-100 border border-slate-200 rounded-xl">
+          <div className="grid grid-cols-2 sm:inline-flex p-1 bg-neutral-100 border border-neutral-200 rounded-xl gap-1">
             <button
               onClick={() => handleModeSwitch('fixed')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition ${
+              className={`px-3 sm:px-4 py-2 rounded-lg text-xs font-medium transition-colors ${
                 isFixedMode
-                  ? 'bg-[#0f172a] text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-neutral-900 text-white'
+                  : 'text-neutral-600 hover:text-neutral-900'
               }`}
             >
-              Fixed Monthly Fee Mode
+              Fixed Monthly
             </button>
             <button
               onClick={() => handleModeSwitch('per_meal')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition ${
+              className={`px-3 sm:px-4 py-2 rounded-lg text-xs font-medium transition-colors ${
                 !isFixedMode
-                  ? 'bg-[#0f172a] text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-neutral-900 text-white'
+                  : 'text-neutral-600 hover:text-neutral-900'
               }`}
             >
-              Per-Meal Dynamic Mode
+              Per-Meal
             </button>
           </div>
         </div>
 
         {/* Current Mode Status Display */}
         {isFixedMode ? (
-          <div className="p-4 rounded-xl bg-purple-50/80 border border-purple-200 flex items-center justify-between shadow-2xs">
+          <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
-              <span className="text-xs font-bold text-purple-950 block">
+              <span className="text-xs font-semibold text-neutral-900 block">
                 Fixed Subscription Plan Active: {formatINR(fixedAmount)}
               </span>
-              <p className="text-[11px] text-purple-800">
-                Any meal attendance logs for {activePeriod} are recorded as attendance checks only and contribute ₹0.00 to expenses.
+              <p className="text-[11px] text-neutral-600">
+                Meal attendance logs for {activePeriod} are tracked for verification only and add ₹0 to dining charges.
               </p>
             </div>
-            <CurrencyDisplay amount={fixedAmount} size="xl" className="text-purple-950 font-black font-mono" />
+            <CurrencyDisplay amount={fixedAmount} size="xl" className="text-neutral-900 font-semibold font-mono tabular-nums" />
           </div>
         ) : (
-          <div className="p-4 rounded-xl bg-sky-50/80 border border-sky-200 flex items-center justify-between shadow-2xs">
+          <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
-              <span className="text-xs font-bold text-sky-950 block">
+              <span className="text-xs font-semibold text-emerald-950 block">
                 Per-Meal Attendance Tracking Active
               </span>
-              <p className="text-[11px] text-sky-800">
+              <p className="text-[11px] text-emerald-800">
                 Total dining expenses = Sum of attended meals (Breakfast ₹{appSettings.defaultMealRates.breakfast}, Lunch ₹{appSettings.defaultMealRates.lunch}, Snacks ₹{appSettings.defaultMealRates.snacks}, Dinner ₹{appSettings.defaultMealRates.dinner})
               </p>
             </div>
-            <CurrencyDisplay amount={calculatedTotal} size="xl" className="text-sky-950 font-black font-mono" />
+            <CurrencyDisplay amount={calculatedTotal} size="xl" className="text-emerald-900 font-semibold font-mono tabular-nums" />
           </div>
         )}
       </div>

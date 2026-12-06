@@ -346,61 +346,65 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
   const dinnerNumeric = dinnerAmount.trim() === '' ? 0 : Number(dinnerAmount) || 0;
 
   return (
-    <div className="bg-white border border-neutral-200 rounded-2xl p-6 sm:p-7 space-y-6">
+    <div className="bg-white border border-neutral-200 rounded-2xl p-4 sm:p-6 space-y-4 sm:space-y-5">
       {/* Header & Date Navigation */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-neutral-200">
-        <div>
-          <div className="flex items-center gap-3">
-            <span className="p-2.5 rounded-xl bg-neutral-100 text-neutral-900 border border-neutral-200">
-              {mode === 'mess-only' ? (
-                <UtensilsCrossed className="w-5 h-5 text-neutral-900" strokeWidth={1.5} />
-              ) : mode === 'outside-only' ? (
-                <Receipt className="w-5 h-5 text-neutral-900" strokeWidth={1.5} />
-              ) : (
-                <Calendar className="w-5 h-5 text-neutral-900" strokeWidth={1.5} />
-              )}
-            </span>
-            <div>
-              <h2 className="text-lg font-semibold text-neutral-900 tracking-tight">
-                {mode === 'mess-only'
-                  ? 'Hostel dining & plate-share logger'
-                  : mode === 'outside-only'
-                  ? 'Outside food & canteen quick logger'
-                  : 'Daily food & outside expense quick entry'}
-              </h2>
-              <p className="text-xs text-neutral-500 mt-0.5">
-                {mode === 'mess-only'
-                  ? 'Single, shared, or multi-plate meal entries with voice recognition'
-                  : mode === 'outside-only'
-                  ? 'Record outside snacks, street food, and canteen expenses by date or voice'
-                  : 'Record hostel meals and outdoor spending cleanly from December onward'}
-              </p>
-            </div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 pb-4 border-b border-neutral-200">
+        <div className="flex items-center gap-3">
+          <span className="p-2 rounded-xl bg-neutral-100 text-neutral-900 border border-neutral-200 shrink-0">
+            {mode === 'mess-only' ? (
+              <UtensilsCrossed className="w-4 h-4 text-neutral-900" strokeWidth={1.5} />
+            ) : mode === 'outside-only' ? (
+              <Receipt className="w-4 h-4 text-neutral-900" strokeWidth={1.5} />
+            ) : (
+              <Calendar className="w-4 h-4 text-neutral-900" strokeWidth={1.5} />
+            )}
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-lg font-semibold text-neutral-900 tracking-tight truncate">
+              {mode === 'mess-only'
+                ? 'Daily Hostel Meal Entry'
+                : mode === 'outside-only'
+                ? 'Outside Expense Quick Entry'
+                : 'Daily Expense Quick Entry'}
+            </h2>
+            <p className="text-xs text-neutral-500 mt-0.5 truncate">
+              {mode === 'mess-only'
+                ? 'Log Breakfast & Dinner with quick share presets'
+                : mode === 'outside-only'
+                ? 'Record outside snacks and canteen spending'
+                : 'Record hostel meals and outdoor spending'}
+            </p>
           </div>
         </div>
 
-        {/* Dynamic Live Date Selector Pills */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {quickDates.map((q) => (
-            <button
-              key={q.date}
-              type="button"
-              onClick={() => setSelectedDate(q.date)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border tabular-nums ${
-                selectedDate === q.date
-                  ? 'bg-neutral-900 text-white border-neutral-900'
-                  : 'bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-100'
-              }`}
-            >
-              {q.label}
-            </button>
-          ))}
+        {/* Dynamic Live Date Selector (Single Scroll Row on Mobile + Native Date Picker) */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            {quickDates.map((q) => (
+              <button
+                key={q.date}
+                type="button"
+                onClick={() => setSelectedDate(q.date)}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors border tabular-nums shrink-0 ${
+                  selectedDate === q.date
+                    ? 'bg-neutral-900 text-white border-neutral-900'
+                    : 'bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-100'
+                }`}
+              >
+                {q.label}
+              </button>
+            ))}
+          </div>
 
           <input
             type="date"
             value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg border border-neutral-200 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900 tabular-nums"
+            max={getTodayIST()}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val && val <= getTodayIST()) setSelectedDate(val);
+            }}
+            className="px-3 py-1.5 text-xs font-medium rounded-lg border border-neutral-200 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900 tabular-nums shrink-0"
           />
         </div>
       </div>
@@ -433,17 +437,17 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
       )}
 
       {/* Entry Grid */}
-      <div className={`grid gap-6 ${mode === 'all' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'}`}>
+      <div className={`grid gap-4 sm:gap-5 ${mode === 'all' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'}`}>
         {(mode === 'all' || mode === 'mess-only') && (
-          <div className="p-5 rounded-xl border border-neutral-200 bg-neutral-50 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <UtensilsCrossed className="w-4 h-4 text-neutral-800" strokeWidth={1.5} />
-                <h3 className="text-sm font-medium text-neutral-900">
-                  Hostel dining ({selectedDate})
+          <div className={mode === 'mess-only' ? 'space-y-3' : 'p-4 sm:p-5 rounded-xl border border-neutral-200 bg-neutral-50 space-y-3'}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <UtensilsCrossed className="w-4 h-4 text-neutral-800 shrink-0" strokeWidth={1.5} />
+                <h3 className="text-sm font-medium text-neutral-900 truncate">
+                  Meals ({selectedDate})
                 </h3>
               </div>
-              <span className="text-xs text-neutral-500">
+              <span className="text-xs text-neutral-500 shrink-0">
                 Subtotal:{' '}
                 <strong className="text-neutral-900 font-mono font-semibold text-sm tabular-nums">
                   {formatINR(totalMessDay, totalMessDay % 1 !== 0)}
@@ -451,8 +455,9 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
               </span>
             </div>
 
-            {/* Breakfast Row with Share Presets */}
-            <div className="p-3.5 rounded-xl border border-neutral-200 bg-white space-y-3">
+            <div className={`grid gap-3 ${mode === 'mess-only' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
+            {/* Breakfast Row with 3 Share/Skip Presets */}
+            <div className="p-3.5 sm:p-4 rounded-xl border border-neutral-200 bg-white space-y-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-center">
@@ -514,7 +519,7 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
                   {[
                     { label: `Single (₹${baseBreakfast})`, val: baseBreakfast, note: '1 plate' },
                     { label: `2-share (₹${baseBreakfast / 2})`, val: baseBreakfast / 2, note: '1/2 shared' },
-                    { label: `2 plates (₹${baseBreakfast * 2})`, val: baseBreakfast * 2, note: '2 plates' },
+                    { label: 'Skipped (₹0)', val: 0, note: 'Skipped' },
                   ].map((preset) => (
                     <button
                       key={preset.label}
@@ -536,8 +541,8 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
               )}
             </div>
 
-            {/* Dinner Row with Share Presets */}
-            <div className="p-3.5 rounded-xl border border-neutral-200 bg-white space-y-3">
+            {/* Dinner Row with 3 Share Presets */}
+            <div className="p-3.5 sm:p-4 rounded-xl border border-neutral-200 bg-white space-y-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-lg bg-neutral-100 text-neutral-800 border border-neutral-200 flex items-center justify-center">
@@ -600,7 +605,6 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
                     { label: `Single (₹${baseDinner})`, val: baseDinner, note: '1 plate' },
                     { label: `2-share (₹${baseDinner / 2})`, val: baseDinner / 2, note: '2-person share' },
                     { label: `3-share (₹${dinnerThreeShareRupees})`, val: dinnerThreeShareRupees, note: '2 plates / 3 persons' },
-                    { label: `2 plates (₹${baseDinner * 2})`, val: baseDinner * 2, note: '2 plates' },
                   ].map((preset) => (
                     <button
                       key={preset.label}
@@ -620,6 +624,7 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
                   ))}
                 </div>
               )}
+            </div>
             </div>
 
             {(!breakfastRecord || !dinnerRecord) && (

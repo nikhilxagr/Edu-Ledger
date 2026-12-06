@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Mic, MicOff, Sparkles, Volume2, VolumeX, CornerDownLeft } from 'lucide-react';
+import { Mic, MicOff, Volume2, VolumeX, CornerDownLeft } from 'lucide-react';
 import { MealType } from '../../types';
 import { ParsedVoiceAction, parseVoiceExpenseCommand } from '../../utils/voiceCommandParser';
 
@@ -144,27 +144,27 @@ export const VoiceCommandBar: React.FC<VoiceCommandBarProps> = ({
   };
 
   return (
-    <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-neutral-800" strokeWidth={1.5} />
-          <span className="text-sm font-medium text-neutral-900">
-            Voice & Quick Command Logger
+    <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3 sm:p-4 space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Mic className="w-4 h-4 text-neutral-700 shrink-0" strokeWidth={1.5} />
+          <span className="text-xs sm:text-sm font-medium text-neutral-900 truncate">
+            Voice Quick Entry
           </span>
-          <span className="text-xs text-neutral-500">
-            Say &ldquo;Breakfast 2 plate and dinner 2 plate&rdquo; or &ldquo;Dinner 2 person share&rdquo;
+          <span className="hidden md:inline text-xs text-neutral-500">
+            · e.g. &ldquo;Breakfast 50 and dinner 70&rdquo;
           </span>
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-neutral-600">
-          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+        <div className="flex items-center gap-2 text-[11px] text-neutral-600 shrink-0">
+          <label className="inline-flex items-center gap-1 cursor-pointer">
             <input
               type="checkbox"
               checked={autoSaveVoice}
               onChange={(e) => setAutoSaveVoice(e.target.checked)}
               className="rounded border-neutral-300 text-neutral-900"
             />
-            Auto-save voice
+            <span className="hidden sm:inline">Auto-save</span>
           </label>
           <button
             type="button"
@@ -177,16 +177,16 @@ export const VoiceCommandBar: React.FC<VoiceCommandBarProps> = ({
             ) : (
               <VolumeX className="w-3.5 h-3.5" strokeWidth={1.5} />
             )}
-            <span>{speakConfirmation ? 'Voice on' : 'Muted'}</span>
+            <span>{speakConfirmation ? 'Sound' : 'Muted'}</span>
           </button>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
         <button
           type="button"
           onClick={toggleListening}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-medium transition-colors border ${
+          className={`inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors border shrink-0 ${
             listening
               ? 'border-rose-300 bg-rose-600 text-white'
               : 'border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-800'
@@ -200,12 +200,12 @@ export const VoiceCommandBar: React.FC<VoiceCommandBarProps> = ({
           ) : (
             <>
               <Mic className="w-4 h-4" strokeWidth={1.5} />
-              Speak expense
+              Speak
             </>
           )}
         </button>
 
-        <div className="relative flex-1 min-w-[220px]">
+        <div className="relative flex-1 min-w-0">
           <input
             type="text"
             value={commandText}
@@ -216,8 +216,8 @@ export const VoiceCommandBar: React.FC<VoiceCommandBarProps> = ({
                 void runActions(commandText);
               }
             }}
-            placeholder='Try: "Breakfast 2 plate and dinner 2 plate" or "Chai samosa 40"'
-            className="w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2 pr-24 text-sm text-neutral-900 placeholder-neutral-400 focus:border-neutral-900 focus:outline-none"
+            placeholder='Try: "Breakfast 50 and dinner 35"'
+            className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 pr-20 text-xs sm:text-sm text-neutral-900 placeholder-neutral-400 focus:border-neutral-900 focus:outline-none"
           />
           {commandText.trim() && (
             <button

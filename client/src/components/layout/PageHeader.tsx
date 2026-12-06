@@ -35,22 +35,22 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       )}
 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-semibold text-neutral-900 tracking-tight">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <h1 className="text-xl sm:text-3xl font-semibold text-neutral-900 tracking-tight">
               {title}
             </h1>
-            {badge && <div>{badge}</div>}
+            {badge && <div className="shrink-0">{badge}</div>}
           </div>
           {description && (
-            <p className="text-sm text-neutral-600 mt-1 max-w-2xl">
+            <p className="text-xs sm:text-sm text-neutral-600 mt-1 max-w-2xl">
               {description}
             </p>
           )}
         </div>
 
         {actions && (
-          <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
             {actions}
           </div>
         )}

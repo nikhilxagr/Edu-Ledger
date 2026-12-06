@@ -73,11 +73,11 @@ export const router = createBrowserRouter([
       { index: true, element: <Suspense fallback={<RouteLoadingFallback />}><LandingPage /></Suspense> },
       { path: 'dashboard', element: <Suspense fallback={<RouteLoadingFallback />}><PublicDashboardPage /></Suspense> },
       { path: 'calendar', element: <Suspense fallback={<RouteLoadingFallback />}><CalendarPage /></Suspense> },
-      { path: 'payments', element: <Suspense fallback={<RouteLoadingFallback />}><PaymentsPage /></Suspense> },
-      { path: 'reports', element: <Suspense fallback={<RouteLoadingFallback />}><PublicReportsPage /></Suspense> },
       {
         element: <AdminGuard />,
         children: [
+          { path: 'payments', element: <Suspense fallback={<RouteLoadingFallback />}><PaymentsPage /></Suspense> },
+          { path: 'reports', element: <Suspense fallback={<RouteLoadingFallback />}><PublicReportsPage /></Suspense> },
           { path: 'room-fees', element: <Suspense fallback={<RouteLoadingFallback />}><RoomFeesPage /></Suspense> },
           { path: 'expenses', element: <Suspense fallback={<RouteLoadingFallback />}><SharedExpensesPage /></Suspense> },
           { path: 'my-stay', element: <Suspense fallback={<RouteLoadingFallback />}><MyStayPage /></Suspense> },
