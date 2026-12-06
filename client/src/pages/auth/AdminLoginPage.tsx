@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Shield, Lock, Mail, Eye, EyeOff, AlertCircle, ArrowLeft, KeyRound } from 'lucide-react';
+import { Lock, Mail, Eye, EyeOff, AlertCircle, ArrowLeft, KeyRound } from 'lucide-react';
+import { BrandMark } from '../../components/ui/BrandMark';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -43,9 +44,7 @@ export const AdminLoginPage: React.FC = () => {
     <div className="max-w-md mx-auto py-12 px-4">
       <div className="p-8 rounded-2xl bg-white border border-neutral-200 shadow-sm space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-xl bg-neutral-900 text-white flex items-center justify-center mx-auto mb-2">
-            <Shield className="w-6 h-6" strokeWidth={1.5} />
-          </div>
+          <BrandMark size="lg" className="mx-auto mb-2" />
           <div className="inline-block px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200 text-xs font-medium">
             Edu Ledger · Admin Only
           </div>

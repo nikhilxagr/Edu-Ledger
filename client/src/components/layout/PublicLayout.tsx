@@ -1,7 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Menu,
   X,
   Shield,
   ShieldCheck,
@@ -14,325 +13,425 @@ import {
   Receipt,
   KeyRound,
   LogOut,
-  ChevronDown,
-  GraduationCap,
+  UtensilsCrossed,
+  Wallet,
+  MoreHorizontal,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ToastContainer } from '../ui/ToastContainer';
 import { Button } from '../ui/Button';
+import { BrandMark } from '../ui/BrandMark';
 
 export const PublicLayout: React.FC = () => {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [userDropdownOpen, setUserDropdownOpen] = useState(false);
-
+  const [moreOpen, setMoreOpen] = useState(false);
   const { isAuthenticated, isAdmin, currentUser, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const userMenuRef = useRef<HTMLDivElement>(null);
-
-  // Close dropdown on outside click
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
-        setUserDropdownOpen(false);
-      }
-    };
+    setMoreOpen(false);
+  }, [location.pathname]);
 
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreOpen(false);
     };
-  }, []);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [moreOpen]);
 
   const navLinks = [
-    { label: 'Home', href: '/', icon: <Home className="w-4 h-4" strokeWidth={1.5} /> },
-    { label: 'Meal Calendar', href: '/calendar', icon: <CalendarDays className="w-4 h-4" strokeWidth={1.5} /> },
-    { label: 'Payments', href: '/payments', icon: <CreditCard className="w-4 h-4" strokeWidth={1.5} /> },
-    { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard className="w-4 h-4" strokeWidth={1.5} /> },
-    { label: 'Reports', href: '/reports', icon: <FileText className="w-4 h-4" strokeWidth={1.5} /> },
+    { label: 'Home', href: '/', icon: <Home className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+    { label: 'Meal Calendar', href: '/calendar', icon: <CalendarDays className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+    { label: 'Payments', href: '/payments', icon: <CreditCard className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+    { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+    { label: 'Reports', href: '/reports', icon: <FileText className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
   ];
 
-  const memberLinks = isAuthenticated
+  const adminQuickLinks = isAdmin
     ? [
-        { label: 'Room Fees', href: '/room-fees', icon: <BedDouble className="w-4 h-4" strokeWidth={1.5} /> },
-        { label: 'Shared Expenses', href: '/expenses', icon: <Receipt className="w-4 h-4" strokeWidth={1.5} /> },
-        { label: 'My Stay', href: '/my-stay', icon: <KeyRound className="w-4 h-4" strokeWidth={1.5} /> },
+        { label: 'Admin Console', href: '/admin', icon: <Shield className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+        { label: 'Hostel Fees', href: '/admin/hostel-fees', icon: <Wallet className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+        { label: 'Mess & Dining', href: '/admin/mess', icon: <UtensilsCrossed className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+        { label: 'Outside Expenses', href: '/admin/expenses', icon: <Receipt className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+        { label: 'Room Fees', href: '/room-fees', icon: <BedDouble className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+        { label: 'Shared Expenses', href: '/expenses', icon: <Receipt className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+        { label: 'My Stay', href: '/my-stay', icon: <KeyRound className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
       ]
     : [];
 
-  return (
-    <div className="min-h-screen bg-[#f8fafc] text-neutral-900 flex flex-col font-sans selection:bg-neutral-900 selection:text-white">
-      {/* Main Top Header - Clean Monochrome Light Navigation */}
-      <header className="border-b border-neutral-200 bg-white/95 backdrop-blur-xl sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          {/* Brand Logo */}
-          <Link to="/" className="flex items-center space-x-3 group">
-            <div className="w-9 h-9 rounded-lg bg-neutral-900 text-white flex items-center justify-center font-semibold text-lg transition-transform duration-200 group-hover:scale-105">
-              ₹
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-base font-semibold text-neutral-900 tracking-tight">
-                  Edu Ledger
-                </span>
-                <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-neutral-100 text-neutral-600 border border-neutral-200">
-                  INR
-                </span>
-              </div>
-              <span className="text-[11px] text-neutral-500 block">
-                Hostel Accommodation & Dining Finance
-              </span>
-            </div>
-          </Link>
+  const mobileTabs = isAdmin
+    ? [
+        { label: 'Home', href: '/', icon: <Home className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+        { label: 'Calendar', href: '/calendar', icon: <CalendarDays className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+        { label: 'Overview', href: '/dashboard', icon: <LayoutDashboard className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+        { label: 'Reports', href: '/reports', icon: <FileText className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+      ]
+    : [
+        { label: 'Home', href: '/', icon: <Home className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+        { label: 'Calendar', href: '/calendar', icon: <CalendarDays className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+        { label: 'Overview', href: '/dashboard', icon: <LayoutDashboard className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+        { label: 'Payments', href: '/payments', icon: <CreditCard className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+        { label: 'Reports', href: '/reports', icon: <FileText className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+      ];
 
-          {/* Desktop Nav Links */}
-          <nav aria-label="Main Navigation" className="hidden lg:flex items-center space-x-1">
-            {navLinks.map((link) => (
+  const activeTitle =
+    [...navLinks, ...adminQuickLinks].find((item) =>
+      item.href === '/' ? location.pathname === '/' : location.pathname.startsWith(item.href)
+    )?.label || 'Edu Ledger';
+
+  const renderSidebarNav = () => (
+    <div className="space-y-5">
+      <div>
+        <div className="px-3 mb-1.5 text-[11px] font-medium text-neutral-400">
+          Overview
+        </div>
+        <div className="space-y-1">
+          {navLinks.map((link) => (
+            <NavLink
+              key={link.href}
+              to={link.href}
+              end={link.href === '/'}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
+                  isActive
+                    ? 'bg-neutral-900 text-white font-semibold'
+                    : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
+                }`
+              }
+            >
+              {link.icon}
+              <span>{link.label}</span>
+            </NavLink>
+          ))}
+        </div>
+      </div>
+
+      {isAdmin && adminQuickLinks.length > 0 && (
+        <div>
+          <div className="px-3 mb-1.5 text-[11px] font-medium text-neutral-400">
+            Admin Console
+          </div>
+          <div className="space-y-1">
+            {adminQuickLinks.map((link) => (
               <NavLink
                 key={link.href}
                 to={link.href}
-                end={link.href === '/'}
+                end={link.href === '/admin'}
                 className={({ isActive }) =>
-                  `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-150 ${
+                  `flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
                     isActive
-                      ? 'bg-neutral-900 text-white'
+                      ? 'bg-neutral-900 text-white font-semibold'
                       : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
                   }`
                 }
               >
                 {link.icon}
-                {link.label}
+                <span>{link.label}</span>
               </NavLink>
             ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const renderSidebarFooter = () => (
+    <div className="p-4 border-t border-neutral-200 bg-neutral-50 shrink-0 space-y-3">
+      {isAuthenticated ? (
+        <>
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-neutral-900 text-white flex items-center justify-center font-semibold text-xs shrink-0">
+              {currentUser?.fullName?.charAt(0).toUpperCase() || 'A'}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold text-neutral-900 truncate">
+                {currentUser?.fullName || 'Super Admin'}
+              </div>
+              <div className="text-[10px] text-neutral-500 truncate">
+                {currentUser?.email || 'nikhilagrahari.admin@gmail.com'}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {isAdmin && (
+              <Button
+                variant="primary"
+                size="sm"
+                fullWidth
+                iconLeft={<Shield className="w-3.5 h-3.5" strokeWidth={1.5} />}
+                onClick={() => navigate('/admin')}
+              >
+                Admin Console
+              </Button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                navigate('/');
+              }}
+              className="p-2 rounded-lg bg-white hover:bg-rose-50 text-neutral-500 hover:text-rose-700 border border-neutral-200 transition-colors shrink-0"
+              title="Sign Out"
+              aria-label="Sign Out"
+            >
+              <LogOut className="w-4 h-4" strokeWidth={1.5} />
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="space-y-2.5">
+          <div className="text-[11px] text-neutral-500 leading-snug">
+            Read-only User View · Day-wise and monthly totals
+          </div>
+          <Link to="/admin/login" className="block">
+            <Button
+              variant="primary"
+              size="sm"
+              fullWidth
+              iconLeft={<Shield className="w-3.5 h-3.5" strokeWidth={1.5} />}
+            >
+              Admin Login
+            </Button>
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="h-screen overflow-hidden bg-[#fafafa] text-neutral-900 flex flex-col font-sans selection:bg-neutral-900 selection:text-white">
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        {/* Static Desktop Left Side Panel */}
+        <aside
+          aria-label="Primary Sidebar"
+          className="hidden lg:flex lg:flex-col w-64 h-full border-r border-neutral-200 bg-white shrink-0"
+        >
+          <div className="h-16 px-5 flex items-center border-b border-neutral-200 shrink-0">
+            <Link to="/" className="flex items-center gap-3">
+              <BrandMark size="sm" />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-semibold text-sm text-neutral-900 tracking-tight truncate">
+                    Edu Ledger
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-neutral-100 text-neutral-600 border border-neutral-200">
+                    INR
+                  </span>
+                </div>
+                <span className="text-[10px] text-neutral-500 block truncate">
+                  Hostel &amp; Dining Finance
+                </span>
+              </div>
+            </Link>
+          </div>
+
+          <nav aria-label="Main Navigation" className="flex-1 px-3 py-4 overflow-y-auto min-h-0">
+            {renderSidebarNav()}
           </nav>
 
-          {/* Action CTAs & Role-Based Login Module */}
-          <div className="hidden md:flex items-center space-x-3">
-            {isAuthenticated ? (
-              /* Authenticated User Profile Menu */
-              <div className="relative flex items-center gap-2.5" ref={userMenuRef}>
-                {isAdmin && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    iconLeft={<Shield className="w-4 h-4" strokeWidth={1.5} />}
-                    onClick={() => navigate('/admin')}
-                  >
-                    Admin Console
-                  </Button>
-                )}
+          {renderSidebarFooter()}
+        </aside>
 
-                <button
-                  onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white hover:bg-neutral-50 border border-neutral-200 text-left transition-colors"
-                  aria-expanded={userDropdownOpen}
-                >
-                  <div className="w-7 h-7 rounded-lg bg-neutral-900 text-white flex items-center justify-center font-medium text-xs">
-                    {currentUser?.fullName?.charAt(0).toUpperCase() || (isAdmin ? 'A' : 'S')}
-                  </div>
-                  <div className="text-left">
-                    <div className="text-xs font-medium text-neutral-900 leading-tight">
-                      {currentUser?.fullName || (isAdmin ? 'Admin' : 'Member')}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      {isAdmin ? (
-                        <span className="text-[10px] font-medium text-neutral-600 flex items-center gap-0.5">
-                          <ShieldCheck className="w-2.5 h-2.5" strokeWidth={1.5} /> {currentUser?.role === 'super_admin' ? 'Super Admin' : 'Admin'}
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-medium text-emerald-700 flex items-center gap-0.5">
-                          <GraduationCap className="w-2.5 h-2.5" strokeWidth={1.5} /> {currentUser?.role === 'member' ? 'Member' : 'Student'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <ChevronDown className="w-3.5 h-3.5 text-neutral-500 ml-1" strokeWidth={1.5} />
-                </button>
+        {/* Right Side: Clean Static Header + Scrollable Content + Mobile Bottom Tab Bar */}
+        <div className="flex-1 flex flex-col min-w-0 min-h-0">
+          <header className="h-14 shrink-0 border-b border-neutral-200 bg-white px-4 sm:px-6 lg:px-8 flex items-center justify-between z-30">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {/* Mobile Clean Brand (No Hamburger) */}
+              <Link to="/" className="flex lg:hidden items-center gap-2.5 min-w-0">
+                <BrandMark size="sm" />
+                <div className="min-w-0">
+                  <span className="text-sm font-semibold text-neutral-900 block leading-tight truncate">
+                    Edu Ledger
+                  </span>
+                  <span className="text-[10px] text-neutral-500 block leading-tight truncate">
+                    Hostel &amp; Dining · INR
+                  </span>
+                </div>
+              </Link>
 
-                {/* Profile Dropdown */}
-                {userDropdownOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-56 rounded-xl bg-white border border-neutral-200 shadow-lg p-2 z-50">
-                    <div className="px-3 py-2 border-b border-neutral-100 mb-1">
-                      <div className="text-xs font-medium text-neutral-900 truncate">{currentUser?.fullName}</div>
-                      <div className="text-[11px] text-neutral-500 truncate">{currentUser?.email}</div>
-                    </div>
-                    {isAdmin && (
-                      <Link
-                        to="/admin"
-                        onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-neutral-700 hover:text-neutral-900 hover:bg-neutral-100"
-                      >
-                        <Shield className="w-3.5 h-3.5 text-neutral-600" strokeWidth={1.5} />
-                        Admin Dashboard
-                      </Link>
-                    )}
-                    {memberLinks.map((mLink) => (
-                      <Link
-                        key={mLink.href}
-                        to={mLink.href}
-                        onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-neutral-700 hover:text-neutral-900 hover:bg-neutral-100"
-                      >
-                        {mLink.icon}
-                        {mLink.label}
-                      </Link>
-                    ))}
-                    <Link
-                      to="/dashboard"
-                      onClick={() => setUserDropdownOpen(false)}
-                      className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-neutral-700 hover:text-neutral-900 hover:bg-neutral-100"
-                    >
-                      <LayoutDashboard className="w-3.5 h-3.5 text-neutral-600" strokeWidth={1.5} />
-                      Public Analytics
-                    </Link>
-                    <button
-                      onClick={() => {
-                        setUserDropdownOpen(false);
-                        logout();
-                        navigate('/');
-                      }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-rose-700 hover:bg-rose-50 text-left mt-1"
-                    >
-                      <LogOut className="w-3.5 h-3.5" strokeWidth={1.5} />
-                      Sign Out
-                    </button>
-                  </div>
+              {/* Desktop Context Trail */}
+              <div className="hidden lg:flex items-center gap-2 text-xs text-neutral-600">
+                <span className="font-medium text-neutral-900">{activeTitle}</span>
+                <span className="text-neutral-300">/</span>
+                {isAdmin ? (
+                  <span className="inline-flex items-center gap-1 text-neutral-700 font-medium">
+                    <ShieldCheck className="w-3.5 h-3.5 text-neutral-700" strokeWidth={1.5} />
+                    Admin session active
+                  </span>
+                ) : (
+                  <span className="text-neutral-500">User view (read-only)</span>
                 )}
               </div>
-            ) : (
-              /* Admin-Only Authentication Button */
-              <div className="flex items-center space-x-2">
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              {isAdmin ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  iconLeft={<Shield className="w-3.5 h-3.5" strokeWidth={1.5} />}
+                  onClick={() => navigate('/admin')}
+                >
+                  Admin Console
+                </Button>
+              ) : (
                 <Link to="/admin/login">
                   <Button
-                    variant="primary"
+                    variant="outline"
                     size="sm"
                     iconLeft={<Shield className="w-3.5 h-3.5" strokeWidth={1.5} />}
                   >
                     Admin Login
                   </Button>
                 </Link>
+              )}
+            </div>
+          </header>
+
+          <main className="flex-1 overflow-y-auto min-h-0 flex flex-col">
+            <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+              <Outlet />
+            </div>
+
+            <footer className="border-t border-neutral-200 bg-white py-5 px-4 sm:px-6 lg:px-8 text-xs text-neutral-500 mt-auto">
+              <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-neutral-900">Edu Ledger</span>
+                  <span>·</span>
+                  <span>INR (₹)</span>
+                  <span>·</span>
+                  <span>Hostel baseline ₹2,600/mo</span>
+                </div>
+                <div className="flex items-center gap-4">
+                  <Link to="/dashboard" className="hover:text-neutral-900 transition-colors">
+                    Overview
+                  </Link>
+                  <Link to="/reports" className="hover:text-neutral-900 transition-colors">
+                    Reports
+                  </Link>
+                  <Link to="/admin/login" className="hover:text-neutral-900 transition-colors font-medium text-neutral-700">
+                    Admin Login
+                  </Link>
+                </div>
               </div>
-            )}
-          </div>
+            </footer>
+          </main>
 
-          {/* Mobile hamburger */}
-          <div className="flex lg:hidden">
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 focus-ring"
-              aria-label="Toggle navigation menu"
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile dropdown menu */}
-        {mobileMenuOpen && (
-          <div className="lg:hidden border-b border-neutral-200 bg-white px-4 pt-2 pb-5 space-y-3">
-            <div className="space-y-1">
-              {[...navLinks, ...memberLinks].map((link) => (
+          {/* Mobile Bottom Navigation Bar (App-style 5 Tabs) */}
+          <nav
+            aria-label="Mobile Bottom Navigation"
+            className="lg:hidden shrink-0 border-t border-neutral-200 bg-white px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] z-40"
+          >
+            <div className="grid grid-cols-5 gap-1">
+              {mobileTabs.map((tab) => (
                 <NavLink
-                  key={link.href}
-                  to={link.href}
-                  end={link.href === '/'}
-                  onClick={() => setMobileMenuOpen(false)}
+                  key={tab.href}
+                  to={tab.href}
+                  end={tab.href === '/'}
                   className={({ isActive }) =>
-                    `flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    `flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
                       isActive
-                        ? 'bg-neutral-900 text-white'
-                        : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
+                        ? 'text-neutral-900 font-semibold bg-neutral-100'
+                        : 'text-neutral-500 hover:text-neutral-900'
                     }`
                   }
                 >
-                  {link.icon}
-                  {link.label}
+                  {tab.icon}
+                  <span className="truncate">{tab.label}</span>
                 </NavLink>
+              ))}
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setMoreOpen(true)}
+                  aria-expanded={moreOpen}
+                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
+                    moreOpen ? 'text-neutral-900 font-semibold bg-neutral-100' : 'text-neutral-500 hover:text-neutral-900'
+                  }`}
+                >
+                  <MoreHorizontal className="w-[18px] h-[18px]" strokeWidth={1.5} />
+                  <span>More</span>
+                </button>
+              )}
+            </div>
+          </nav>
+        </div>
+      </div>
+
+      {/* Smooth Slide-Up Quick Actions Sheet for Admin "More" Tab on Mobile */}
+      {isAdmin && (
+        <div
+          aria-hidden={!moreOpen}
+          className={`fixed inset-0 z-50 lg:hidden flex items-end ${
+            moreOpen ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
+        >
+          <div
+            onClick={() => setMoreOpen(false)}
+            className={`fixed inset-0 bg-neutral-950/35 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              moreOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+            }`}
+          />
+          <div
+            className={`relative w-full bg-white border-t border-neutral-200 rounded-t-2xl p-4 pb-6 z-10 shadow-xl will-change-transform transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              moreOpen ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-95'
+            }`}
+          >
+            <div className="flex items-center justify-between pb-3 mb-3 border-b border-neutral-200">
+              <div>
+                <div className="text-sm font-semibold text-neutral-900">Quick Navigation</div>
+                <div className="text-[11px] text-neutral-500">{currentUser?.email || 'Admin Console'}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMoreOpen(false)}
+                className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+                aria-label="Close quick menu"
+              >
+                <X className="w-5 h-5" strokeWidth={1.5} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 max-h-72 overflow-y-auto">
+              <Link
+                to="/payments"
+                onClick={() => setMoreOpen(false)}
+                className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-neutral-50 border border-neutral-200 text-xs font-medium text-neutral-800 hover:bg-neutral-100"
+              >
+                <CreditCard className="w-4 h-4 text-neutral-700" strokeWidth={1.5} />
+                Payments
+              </Link>
+              {adminQuickLinks.map((item) => (
+                <Link
+                  key={item.href}
+                  to={item.href}
+                  onClick={() => setMoreOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-neutral-50 border border-neutral-200 text-xs font-medium text-neutral-800 hover:bg-neutral-100"
+                >
+                  {item.icon}
+                  <span className="truncate">{item.label}</span>
+                </Link>
               ))}
             </div>
 
-            <div className="pt-3 border-t border-neutral-200 flex flex-col gap-2">
-              {isAuthenticated ? (
-                <>
-                  <div className="px-3 py-2 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between">
-                    <div>
-                      <div className="text-xs font-semibold text-neutral-900">{currentUser?.fullName}</div>
-                      <div className="text-[10px] text-neutral-500">{currentUser?.email}</div>
-                    </div>
-                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-800">
-                      {isAdmin ? 'Admin' : 'Viewer'}
-                    </span>
-                  </div>
-
-                  {isAdmin && (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      fullWidth
-                      iconLeft={<Shield className="w-4 h-4" />}
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        navigate('/admin');
-                      }}
-                    >
-                      Admin Console
-                    </Button>
-                  )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    fullWidth
-                    iconLeft={<LogOut className="w-4 h-4" />}
-                    onClick={() => {
-                      logout();
-                      setMobileMenuOpen(false);
-                      navigate('/');
-                    }}
-                  >
-                    Logout
-                  </Button>
-                </>
-              ) : (
-                <Link to="/admin/login" onClick={() => setMobileMenuOpen(false)}>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    fullWidth
-                    iconLeft={<Shield className="w-4 h-4 text-white" strokeWidth={1.5} />}
-                  >
-                    Admin Login
-                  </Button>
-                </Link>
-              )}
-            </div>
-          </div>
-        )}
-      </header>
-
-      {/* Main Outlet */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-        <Outlet />
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t border-neutral-200 bg-white py-10 text-xs text-neutral-500">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center space-x-2">
-            <span className="font-semibold text-neutral-900">Edu Ledger</span>
-            <span>·</span>
-            <span>INR (₹) Standard</span>
-            <span>·</span>
-            <span>Hostel Fee Baseline: ₹2,600/mo</span>
-          </div>
-          <div className="flex items-center space-x-4">
-            <Link to="/dashboard" className="hover:text-neutral-900 transition-colors">Overview</Link>
-            <Link to="/reports" className="hover:text-neutral-900 transition-colors">Reports</Link>
-            <Link to="/admin/login" className="hover:text-neutral-900 transition-colors flex items-center gap-1 font-medium text-neutral-700">
-              <Shield className="w-3.5 h-3.5 text-neutral-900" strokeWidth={1.5} /> Admin Login
-            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                setMoreOpen(false);
+                navigate('/');
+              }}
+              className="mt-3 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-medium transition-colors"
+            >
+              <LogOut className="w-4 h-4" strokeWidth={1.5} />
+              Sign Out
+            </button>
           </div>
         </div>
-      </footer>
+      )}
 
       <ToastContainer />
     </div>

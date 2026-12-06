@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   LayoutDashboard,
   Home,
@@ -11,20 +11,35 @@ import {
   Users,
   History,
   Settings,
-  Menu,
   X,
   LogOut,
   ExternalLink,
   ShieldAlert,
+  MoreHorizontal,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { MonthSelector } from '../ui/MonthSelector';
 import { ToastContainer } from '../ui/ToastContainer';
+import { BrandMark } from '../ui/BrandMark';
 
 export const AdminLayout: React.FC = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const { currentUser, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [moreOpen]);
 
   const navItems = [
     { label: 'Overview', href: '/admin', icon: <LayoutDashboard className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
@@ -39,6 +54,15 @@ export const AdminLayout: React.FC = () => {
     { label: 'Settings', href: '/admin/settings', icon: <Settings className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
   ];
 
+  const primaryMobileTabs = [
+    { label: 'Overview', href: '/admin', icon: <LayoutDashboard className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+    { label: 'Mess', href: '/admin/mess', icon: <UtensilsCrossed className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+    { label: 'Fees', href: '/admin/hostel-fees', icon: <Home className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+    { label: 'Expenses', href: '/admin/expenses', icon: <Receipt className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+  ];
+
+  const secondaryMobileLinks = navItems.slice(4);
+
   return (
     <div className="h-screen overflow-hidden bg-[#fafafa] text-neutral-900 flex flex-col font-sans">
       <div className="flex-1 flex min-h-0 overflow-hidden">
@@ -47,9 +71,7 @@ export const AdminLayout: React.FC = () => {
           {/* Sidebar Header */}
           <div className="h-16 px-6 flex items-center justify-between border-b border-neutral-200 shrink-0">
             <Link to="/admin" className="flex items-center space-x-2.5">
-              <div className="w-8 h-8 rounded-xl bg-neutral-900 flex items-center justify-center text-white font-semibold text-base shrink-0">
-                ₹
-              </div>
+              <BrandMark size="sm" />
               <div>
                 <span className="font-semibold text-sm text-neutral-900 tracking-tight block">
                   Edu Ledger
@@ -85,8 +107,8 @@ export const AdminLayout: React.FC = () => {
           {/* Sidebar Footer */}
           <div className="p-4 border-t border-neutral-200 bg-neutral-50 shrink-0">
             <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-full bg-neutral-200 text-neutral-900 flex items-center justify-center font-semibold text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-7 h-7 rounded-full bg-neutral-200 text-neutral-900 flex items-center justify-center font-semibold text-xs shrink-0">
                   {currentUser?.fullName?.charAt(0) || 'A'}
                 </div>
                 <div className="truncate">
@@ -109,6 +131,7 @@ export const AdminLayout: React.FC = () => {
                 Public View
               </Link>
               <button
+                type="button"
                 onClick={() => {
                   logout();
                   navigate('/');
@@ -123,97 +146,31 @@ export const AdminLayout: React.FC = () => {
           </div>
         </aside>
 
-        {/* Mobile Sidebar Backdrop & Drawer */}
-        {sidebarOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
-            <div
-              className="fixed inset-0 bg-black/40 backdrop-blur-xs"
-              onClick={() => setSidebarOpen(false)}
-            />
-            <div className="relative w-64 max-w-xs bg-white border-r border-neutral-200 p-4 flex flex-col z-10 shadow-xl">
-              <div className="flex items-center justify-between pb-4 mb-2 border-b border-neutral-200">
-                <div className="flex items-center space-x-2">
-                  <div className="w-8 h-8 rounded-lg bg-neutral-900 flex items-center justify-center text-white font-semibold text-base">
-                    ₹
-                  </div>
-                  <span className="font-semibold text-sm text-neutral-900">
-                    Admin Portal
-                  </span>
-                </div>
-                <button
-                  onClick={() => setSidebarOpen(false)}
-                  className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
-                  aria-label="Close sidebar navigation"
-                >
-                  <X className="w-5 h-5" strokeWidth={1.5} />
-                </button>
-              </div>
-
-              <nav aria-label="Mobile Admin Navigation Links" className="flex-1 space-y-1 overflow-y-auto">
-                {navItems.map((item) => (
-                  <NavLink
-                    key={item.href}
-                    to={item.href}
-                    end={item.href === '/admin'}
-                    onClick={() => setSidebarOpen(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
-                        isActive
-                          ? 'bg-neutral-900 text-white font-semibold'
-                          : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
-                      }`
-                    }
-                  >
-                    {item.icon}
-                    {item.label}
-                  </NavLink>
-                ))}
-              </nav>
-
-              <div className="pt-4 border-t border-neutral-200 flex flex-col gap-2">
-                <Link
-                  to="/dashboard"
-                  onClick={() => setSidebarOpen(false)}
-                  className="flex items-center justify-center gap-2 py-2 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-medium"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  Open Public Dashboard
-                </Link>
-                <button
-                  onClick={() => {
-                    logout();
-                    navigate('/');
-                  }}
-                  className="flex items-center justify-center gap-2 py-2 rounded-lg bg-rose-50 text-rose-700 text-xs font-medium border border-rose-200"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  Logout
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Content Area with Static Top Navbar & Independent Scrollable Main */}
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
-          {/* Static Top Navbar */}
-          <header className="h-16 shrink-0 border-b border-neutral-200 bg-white px-4 sm:px-6 lg:px-8 flex items-center justify-between z-30">
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => setSidebarOpen(true)}
-                className="lg:hidden p-2 rounded-lg text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 focus-ring"
-                aria-label="Open sidebar"
-              >
-                <Menu className="w-5 h-5" strokeWidth={1.5} />
-              </button>
-              <div className="hidden sm:flex items-center gap-2 text-xs font-medium text-neutral-600">
+          {/* Static Top Navbar (Clean Brand on Mobile, No Hamburger) */}
+          <header className="h-14 sm:h-16 shrink-0 border-b border-neutral-200 bg-white px-4 sm:px-6 lg:px-8 flex items-center justify-between z-30">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Link to="/admin" className="flex lg:hidden items-center gap-2 min-w-0">
+                <BrandMark size="sm" />
+                <div className="min-w-0">
+                  <span className="text-sm font-semibold text-neutral-900 block leading-tight truncate">
+                    Edu Ledger
+                  </span>
+                  <span className="text-[10px] text-neutral-500 block leading-tight truncate">
+                    Admin Console
+                  </span>
+                </div>
+              </Link>
+
+              <div className="hidden lg:flex items-center gap-2 text-xs font-medium text-neutral-600">
                 <ShieldAlert className="w-4 h-4 text-neutral-800" strokeWidth={1.5} />
                 <span>Super Admin session active</span>
               </div>
             </div>
 
             {/* Global Context Controls */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 shrink-0">
               <MonthSelector />
             </div>
           </header>
@@ -224,6 +181,122 @@ export const AdminLayout: React.FC = () => {
               <Outlet />
             </div>
           </main>
+
+          {/* Mobile Bottom Tab Bar (No Hamburger Needed) */}
+          <nav
+            aria-label="Mobile Admin Bottom Navigation"
+            className="lg:hidden shrink-0 border-t border-neutral-200 bg-white px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] z-40"
+          >
+            <div className="grid grid-cols-5 gap-1">
+              {primaryMobileTabs.map((tab) => (
+                <NavLink
+                  key={tab.href}
+                  to={tab.href}
+                  end={tab.href === '/admin'}
+                  className={({ isActive }) =>
+                    `flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
+                      isActive
+                        ? 'text-neutral-900 font-semibold bg-neutral-100'
+                        : 'text-neutral-500 hover:text-neutral-900'
+                    }`
+                  }
+                >
+                  {tab.icon}
+                  <span className="truncate">{tab.label}</span>
+                </NavLink>
+              ))}
+
+              <button
+                type="button"
+                onClick={() => setMoreOpen(true)}
+                aria-expanded={moreOpen}
+                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
+                  moreOpen ? 'text-neutral-900 font-semibold bg-neutral-100' : 'text-neutral-500 hover:text-neutral-900'
+                }`}
+              >
+                <MoreHorizontal className="w-[18px] h-[18px]" strokeWidth={1.5} />
+                <span>More</span>
+              </button>
+            </div>
+          </nav>
+        </div>
+      </div>
+
+      {/* Smooth Slide-Up "More" Admin Sheet on Mobile */}
+      <div
+        aria-hidden={!moreOpen}
+        className={`fixed inset-0 z-50 lg:hidden flex items-end ${
+          moreOpen ? 'pointer-events-auto' : 'pointer-events-none'
+        }`}
+      >
+        <div
+          onClick={() => setMoreOpen(false)}
+          className={`fixed inset-0 bg-neutral-950/35 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            moreOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          }`}
+        />
+        <div
+          className={`relative w-full bg-white border-t border-neutral-200 rounded-t-2xl p-4 pb-6 z-10 shadow-xl will-change-transform transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            moreOpen ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-95'
+          }`}
+        >
+          <div className="flex items-center justify-between pb-3 mb-3 border-b border-neutral-200">
+            <div>
+              <div className="text-sm font-semibold text-neutral-900">Admin Sections</div>
+              <div className="text-[11px] text-neutral-500">{currentUser?.email || 'Super Admin'}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMoreOpen(false)}
+              className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+              aria-label="Close admin menu"
+            >
+              <X className="w-5 h-5" strokeWidth={1.5} />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 max-h-72 overflow-y-auto">
+            {secondaryMobileLinks.map((item) => (
+              <NavLink
+                key={item.href}
+                to={item.href}
+                onClick={() => setMoreOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition-colors ${
+                    isActive
+                      ? 'bg-neutral-900 border-neutral-900 text-white'
+                      : 'bg-neutral-50 border-neutral-200 text-neutral-800 hover:bg-neutral-100'
+                  }`
+                }
+              >
+                {item.icon}
+                <span className="truncate">{item.label}</span>
+              </NavLink>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-neutral-200">
+            <Link
+              to="/dashboard"
+              onClick={() => setMoreOpen(false)}
+              className="flex items-center justify-center gap-2 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-medium transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} />
+              Public View
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                setMoreOpen(false);
+                navigate('/');
+              }}
+              className="flex items-center justify-center gap-2 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-medium transition-colors"
+            >
+              <LogOut className="w-3.5 h-3.5" strokeWidth={1.5} />
+              Logout
+            </button>
+          </div>
         </div>
       </div>
 
