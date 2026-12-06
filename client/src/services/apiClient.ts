@@ -126,9 +126,13 @@ export async function request<T = unknown>(
   const body = isJson ? await response.json() : null;
 
   if (!response.ok) {
+    const fallbackMessage =
+      response.status === 500 && !isJson
+        ? 'Backend API is unreachable (HTTP 500). Start the backend server or verify your deployment.'
+        : response.statusText || 'An error occurred during the request';
     const errorData: ApiErrorResponse = body?.error || {
       code: `HTTP_${response.status}`,
-      message: response.statusText || 'An error occurred during the request',
+      message: fallbackMessage,
     };
     throw new ApiError(response.status, errorData);
   }

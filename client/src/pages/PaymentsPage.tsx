@@ -16,9 +16,16 @@ import { createIdempotencyKey, formatPaise, getCurrentMonthIST, rupeeInputToPais
 import { PwaStatusBanners } from '../components/pwa/PwaStatusBanners';
 
 export const PaymentsPage: React.FC = () => {
-  const { isAuthenticated, isAdmin, isSuperAdmin, memberId: authMemberId } = useAuth();
+  const { isAdmin, isSuperAdmin, memberId: authMemberId } = useAuth();
+  const currentMonth = getCurrentMonthIST();
   const [activeTab, setActiveTab] = useState<'mess' | 'room' | 'expenses'>('mess');
-  const [month, setMonth] = useState(getCurrentMonthIST());
+  const [month, setMonth] = useState(currentMonth);
+
+  useEffect(() => {
+    if (!isAdmin && month !== currentMonth) {
+      setMonth(currentMonth);
+    }
+  }, [isAdmin, month, currentMonth]);
   const [messSummary, setMessSummary] = useState<any>(null);
   const [roomOverview, setRoomOverview] = useState<any>(null);
   const [expenseSummary, setExpenseSummary] = useState<any>(null);
@@ -36,29 +43,18 @@ export const PaymentsPage: React.FC = () => {
       const mRes = await apiClient.get<{ success: boolean; data: any }>(`/payments/summary/${month}`);
       if (mRes.success && mRes.data) setMessSummary(mRes.data);
 
-      if (isAuthenticated) {
-        if (authMemberId || isAdmin) {
-          if (isAdmin) {
-            const [rSum, eSum] = await Promise.all([
-              apiClient.get<{ success: boolean; data: any }>(`/room-fees/summary/${month}`).catch(() => null),
-              apiClient.get<{ success: boolean; data: any }>(`/expenses/summary/${month}`).catch(() => null),
-            ]);
-            if (rSum?.success) setRoomOverview(rSum.data);
-            if (eSum?.success) setExpenseSummary(eSum.data);
-          } else {
-            const [rMe, eSum] = await Promise.all([
-              apiClient.get<{ success: boolean; data: any }>(`/room-fees/me?month=${month}`).catch(() => null),
-              apiClient.get<{ success: boolean; data: any }>(`/expenses/summary/${month}`).catch(() => null),
-            ]);
-            if (rMe?.success) setRoomOverview(rMe.data);
-            if (eSum?.success) setExpenseSummary(eSum.data);
-          }
-        }
+      if (isAdmin) {
+        const [rSum, eSum] = await Promise.all([
+          apiClient.get<{ success: boolean; data: any }>(`/room-fees/summary/${month}`).catch(() => null),
+          apiClient.get<{ success: boolean; data: any }>(`/expenses/summary/${month}`).catch(() => null),
+        ]);
+        if (rSum?.success) setRoomOverview(rSum.data);
+        if (eSum?.success) setExpenseSummary(eSum.data);
       }
     } catch (err: any) {
       setFeedback({ type: 'error', message: err?.message || 'Unable to load payment summary.' });
     }
-  }, [month, isAuthenticated, isAdmin, authMemberId]);
+  }, [month, isAdmin]);
 
   useEffect(() => {
     void loadAll();
@@ -136,12 +132,18 @@ export const PaymentsPage: React.FC = () => {
             Track mess bills, room accommodation rent, and shared expense reimbursements independently.
           </p>
         </div>
-        <input
-          type="month"
-          value={month}
-          onChange={(e) => setMonth(e.target.value)}
-          className="rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-900 tabular-nums"
-        />
+        {isAdmin ? (
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+            className="rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-900 tabular-nums"
+          />
+        ) : (
+          <span className="rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 tabular-nums self-start sm:self-auto">
+            Current month · {currentMonth} (Read-only)
+          </span>
+        )}
       </div>
 
       <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-1">
@@ -243,7 +245,7 @@ export const PaymentsPage: React.FC = () => {
             </div>
           )}
 
-          {isAuthenticated && (
+          {isAdmin && (
             <form
               onSubmit={handleRecordMessPayment}
               className="rounded-xl border border-neutral-200 bg-white p-5 space-y-3"
@@ -310,7 +312,7 @@ export const PaymentsPage: React.FC = () => {
                   <th className="px-4 py-3">Paid</th>
                   <th className="px-4 py-3">Remaining</th>
                   <th className="px-4 py-3">Status</th>
-                  {isAuthenticated && <th className="px-4 py-3 text-right">Action</th>}
+                  {isAdmin && <th className="px-4 py-3 text-right">Action</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -321,7 +323,7 @@ export const PaymentsPage: React.FC = () => {
                     <td className="px-4 py-3 text-emerald-700 tabular-nums">{formatPaise(m.paidAmountPaise)}</td>
                     <td className="px-4 py-3 text-neutral-900 tabular-nums">{formatPaise(m.remainingAmountPaise)}</td>
                     <td className="px-4 py-3 capitalize text-xs font-medium text-neutral-700">{m.status.replace('_', ' ')}</td>
-                    {isAuthenticated && (
+                    {isAdmin && (
                       <td className="px-4 py-3 text-right">
                         {m.remainingAmountPaise > 0 && (isAdmin || id === authMemberId) && (
                           <button
