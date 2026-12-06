@@ -184,8 +184,16 @@ export const createMealRecord = async (
     notes: data.notes,
   });
 
-  // Recalculate period totals if in per-meal mode
-  if (!isFixedMode && period) {
+  // Ensure a MessBillingPeriod exists in per_meal mode and recalculate totals
+  if (!period) {
+    await MessBillingPeriod.create({
+      billingPeriod: data.billingPeriod,
+      billingMode: 'per_meal',
+      status: 'active',
+      ratesPaise: DEFAULT_MEAL_RATES_PAISE,
+      totalCalculatedMessExpensePaise: costPaise,
+    });
+  } else if (!isFixedMode) {
     await recalculatePeriodMessExpense(data.billingPeriod);
   }
 
