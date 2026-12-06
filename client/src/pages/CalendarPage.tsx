@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CalendarDays,
   ChevronLeft,
@@ -9,12 +9,24 @@ import {
   Check,
   X as XIcon,
   Minus,
+  Coffee,
+  Moon,
+  Trash2,
 } from 'lucide-react';
 import { MealDayView, MealParticipationStatus, MealType } from '../types';
 import { apiClient } from '../services/apiClient';
 import { useAuth } from '../context/AuthContext';
 import { useRealtimeDomainEvents } from '../lib/socket';
-import { addMonths, formatPaise, formatPlateUnits, getCurrentMonthIST, getTodayIST, paiseToRupeeInput, rupeeInputToPaise, UNITS_PER_PLATE } from '../utils/plates';
+import {
+  addMonths,
+  formatPaise,
+  formatPlateUnits,
+  getCurrentMonthIST,
+  getTodayIST,
+  paiseToRupeeInput,
+  rupeeInputToPaise,
+  UNITS_PER_PLATE,
+} from '../utils/plates';
 import { PlateSharingModal } from '../components/mess/PlateSharingModal';
 import { PwaStatusBanners } from '../components/pwa/PwaStatusBanners';
 import { VoiceCommandBar } from '../components/features/VoiceCommandBar';
@@ -22,14 +34,59 @@ import { ParsedVoiceAction } from '../utils/voiceCommandParser';
 
 const MEAL_ORDER: MealType[] = ['breakfast', 'lunch', 'snacks', 'dinner'];
 
+interface PersonalMealRecord {
+  _id: string;
+  billingPeriod: string;
+  date: string;
+  mealType: MealType;
+  ratePaise: number;
+  attended: boolean;
+  costPaise: number;
+  isChargeable: boolean;
+  notes?: string;
+}
+
+interface DayMealBreakdownSummary {
+  breakfastPaise: number;
+  breakfastCount: number;
+  dinnerPaise: number;
+  dinnerCount: number;
+  otherPaise: number;
+  otherCount: number;
+  totalPaise: number;
+  mealCount: number;
+}
+
+interface PublicMealBreakdown {
+  breakfastPaise: number;
+  breakfastCount: number;
+  lunchPaise: number;
+  lunchCount: number;
+  snacksPaise: number;
+  snacksCount: number;
+  dinnerPaise: number;
+  dinnerCount: number;
+  byDate: Record<string, DayMealBreakdownSummary>;
+}
+
 export const CalendarPage: React.FC = () => {
-  const { isAuthenticated, isSuperAdmin } = useAuth();
+  const { isAuthenticated, isAdmin, isSuperAdmin } = useAuth();
   const [month, setMonth] = useState<string>(getCurrentMonthIST());
   const [days, setDays] = useState<MealDayView[]>([]);
+  const [personalMeals, setPersonalMeals] = useState<PersonalMealRecord[]>([]);
+  const [publicMealBreakdown, setPublicMealBreakdown] = useState<PublicMealBreakdown | null>(null);
+  const [publicDailyMessMap, setPublicDailyMessMap] = useState<Record<string, number>>({});
   const [selectedDate, setSelectedDate] = useState<string>(getTodayIST());
   const [loading, setLoading] = useState<boolean>(true);
+  const [savingPersonal, setSavingPersonal] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+
+  // Manual personal meal entry states for Selected Day (Morning/Breakfast & Dinner)
+  const [breakfastPrice, setBreakfastPrice] = useState<string>('50');
+  const [breakfastNote, setBreakfastNote] = useState<string>('Morning breakfast');
+  const [dinnerPrice, setDinnerPrice] = useState<string>('70');
+  const [dinnerNote, setDinnerNote] = useState<string>('Dinner meal');
 
   const [plateModal, setPlateModal] = useState<{
     day: MealDayView;
@@ -47,23 +104,62 @@ export const CalendarPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiClient.get<{
-        success: boolean;
-        data: { month: string; today: string; days: MealDayView[] };
-      }>(`/meal-days/calendar/${month}`);
-      if (res.success && res.data?.days) {
-        setDays(res.data.days);
-        if (!res.data.days.some((d) => d.date === selectedDate) && res.data.days.length > 0) {
-          const todayMatch = res.data.days.find((d) => d.date === res.data.today);
-          setSelectedDate(todayMatch?.date ?? res.data.days[0].date);
+      const [calendarRes, personalRes, overviewRes] = await Promise.all([
+        apiClient.get<{
+          success: boolean;
+          data: { month: string; today: string; days: MealDayView[] };
+        }>(`/meal-days/calendar/${month}`),
+        isAdmin
+          ? apiClient
+              .get<{ success: boolean; data: { records: PersonalMealRecord[] } }>(
+                `/admin/mess/meals?billingPeriod=${month}`
+              )
+              .catch(() => null)
+          : Promise.resolve(null),
+        !isAdmin
+          ? apiClient
+              .get<{
+                success: boolean;
+                data?: {
+                  charts?: { dailyTrend?: Array<{ date: string; messPaise: number }> };
+                  mealBreakdown?: PublicMealBreakdown;
+                };
+              }>(`/public/overview?period=${month}`)
+              .catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      if (calendarRes.success && calendarRes.data?.days) {
+        setDays(calendarRes.data.days);
+        if (!calendarRes.data.days.some((d) => d.date === selectedDate) && calendarRes.data.days.length > 0) {
+          const todayMatch = calendarRes.data.days.find((d) => d.date === calendarRes.data.today);
+          setSelectedDate(todayMatch?.date ?? calendarRes.data.days[0].date);
         }
+      }
+
+      if (personalRes?.success && personalRes.data?.records) {
+        setPersonalMeals(personalRes.data.records);
+      } else if (!isAdmin) {
+        setPersonalMeals([]);
+      }
+
+      if (overviewRes?.success && overviewRes.data) {
+        const map: Record<string, number> = {};
+        for (const item of overviewRes.data.charts?.dailyTrend || []) {
+          if (item.messPaise > 0) map[item.date] = item.messPaise;
+        }
+        setPublicDailyMessMap(map);
+        setPublicMealBreakdown(overviewRes.data.mealBreakdown || null);
+      } else {
+        setPublicDailyMessMap({});
+        setPublicMealBreakdown(null);
       }
     } catch (err: any) {
       setError(err?.message || 'Unable to load meal calendar.');
     } finally {
       setLoading(false);
     }
-  }, [month]);
+  }, [month, isAdmin]);
 
   useEffect(() => {
     void fetchCalendar();
@@ -74,6 +170,160 @@ export const CalendarPage: React.FC = () => {
   });
 
   const selectedDay = days.find((d) => d.date === selectedDate) ?? null;
+
+  const personalMealsByDate = useMemo(() => {
+    const grouped: Record<string, PersonalMealRecord[]> = {};
+    for (const rec of personalMeals) {
+      if (!grouped[rec.date]) grouped[rec.date] = [];
+      grouped[rec.date].push(rec);
+    }
+    return grouped;
+  }, [personalMeals]);
+
+  const selectedPersonalMeals = personalMealsByDate[selectedDate] || [];
+  const existingBreakfast = selectedPersonalMeals.find((m) => m.mealType === 'breakfast');
+  const existingDinner = selectedPersonalMeals.find((m) => m.mealType === 'dinner');
+
+  // Sync input defaults cleanly when user switches calendar date
+  useEffect(() => {
+    if (existingBreakfast) {
+      setBreakfastPrice(String(existingBreakfast.ratePaise / 100));
+      setBreakfastNote(existingBreakfast.notes || 'Morning breakfast');
+    } else {
+      setBreakfastPrice('50');
+      setBreakfastNote('Morning breakfast');
+    }
+
+    if (existingDinner) {
+      setDinnerPrice(String(existingDinner.ratePaise / 100));
+      setDinnerNote(existingDinner.notes || 'Dinner meal');
+    } else {
+      setDinnerPrice('70');
+      setDinnerNote('Dinner meal');
+    }
+  }, [selectedDate, existingBreakfast?._id, existingBreakfast?.ratePaise, existingDinner?._id, existingDinner?.ratePaise]);
+
+  const upsertPersonalMeal = async (
+    type: 'breakfast' | 'dinner',
+    priceStr: string,
+    noteStr: string
+  ) => {
+    const numericPrice = Number(priceStr);
+    if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+      setError(`Enter a valid non-negative price for ${type}.`);
+      return;
+    }
+
+    const ratePaise = Math.round(numericPrice * 100);
+    const existing = selectedPersonalMeals.find((m) => m.mealType === type);
+    const attended = numericPrice > 0;
+
+    setSavingPersonal(true);
+    setError(null);
+    setActionNotice(null);
+
+    try {
+      if (existing) {
+        await apiClient.patch(`/admin/mess/meals/${existing._id}`, {
+          ratePaise,
+          attended,
+          notes: noteStr.trim() || `${type === 'breakfast' ? 'Morning' : 'Dinner'} meal`,
+        });
+      } else {
+        await apiClient.post('/admin/mess/meals', {
+          billingPeriod: selectedDate.slice(0, 7),
+          date: selectedDate,
+          mealType: type,
+          ratePaise,
+          attended,
+          notes: noteStr.trim() || `${type === 'breakfast' ? 'Morning' : 'Dinner'} meal`,
+        });
+      }
+      setActionNotice(
+        `Saved ${type === 'breakfast' ? 'Morning (Breakfast)' : 'Dinner'} on ${selectedDate} at ${formatPaise(ratePaise, ratePaise % 100 !== 0)}.`
+      );
+      await fetchCalendar();
+    } catch (err: any) {
+      setError(err?.message || `Failed to save ${type} expense.`);
+    } finally {
+      setSavingPersonal(false);
+    }
+  };
+
+  const handleSaveBothPersonalMeals = async () => {
+    const bPrice = Number(breakfastPrice);
+    const dPrice = Number(dinnerPrice);
+    if (!Number.isFinite(bPrice) || bPrice < 0 || !Number.isFinite(dPrice) || dPrice < 0) {
+      setError('Please enter valid prices for both Morning (Breakfast) and Dinner.');
+      return;
+    }
+
+    setSavingPersonal(true);
+    setError(null);
+    setActionNotice(null);
+    try {
+      const bPaise = Math.round(bPrice * 100);
+      const dPaise = Math.round(dPrice * 100);
+
+      if (existingBreakfast) {
+        await apiClient.patch(`/admin/mess/meals/${existingBreakfast._id}`, {
+          ratePaise: bPaise,
+          attended: bPrice > 0,
+          notes: breakfastNote.trim() || 'Morning breakfast',
+        });
+      } else {
+        await apiClient.post('/admin/mess/meals', {
+          billingPeriod: selectedDate.slice(0, 7),
+          date: selectedDate,
+          mealType: 'breakfast',
+          ratePaise: bPaise,
+          attended: bPrice > 0,
+          notes: breakfastNote.trim() || 'Morning breakfast',
+        });
+      }
+
+      if (existingDinner) {
+        await apiClient.patch(`/admin/mess/meals/${existingDinner._id}`, {
+          ratePaise: dPaise,
+          attended: dPrice > 0,
+          notes: dinnerNote.trim() || 'Dinner meal',
+        });
+      } else {
+        await apiClient.post('/admin/mess/meals', {
+          billingPeriod: selectedDate.slice(0, 7),
+          date: selectedDate,
+          mealType: 'dinner',
+          ratePaise: dPaise,
+          attended: dPrice > 0,
+          notes: dinnerNote.trim() || 'Dinner meal',
+        });
+      }
+
+      setActionNotice(
+        `Saved Morning (${formatPaise(bPaise)}) + Dinner (${formatPaise(dPaise)}) for ${selectedDate}.`
+      );
+      await fetchCalendar();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to save meals for this date.');
+    } finally {
+      setSavingPersonal(false);
+    }
+  };
+
+  const handleDeletePersonalMeal = async (id: string) => {
+    setSavingPersonal(true);
+    setError(null);
+    setActionNotice(null);
+    try {
+      await apiClient.delete(`/admin/mess/meals/${id}`);
+      setActionNotice(`Removed meal record from ${selectedDate}.`);
+      await fetchCalendar();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to delete meal record.');
+    } finally {
+      setSavingPersonal(false);
+    }
+  };
 
   const handleToggleStatus = async (
     day: MealDayView,
@@ -156,14 +406,25 @@ export const CalendarPage: React.FC = () => {
             memberUnits,
           });
         } else {
-          await apiClient.post('/admin/mess/meals', {
-            billingPeriod: targetDateStr.slice(0, 7),
-            date: targetDateStr,
-            mealType: action.mealType,
-            ratePaise: action.ratePaise,
-            attended: true,
-            notes: `Voice entry: ${action.summary}`,
-          });
+          const existing = personalMeals.find(
+            (m) => m.date === targetDateStr && m.mealType === action.mealType
+          );
+          if (existing) {
+            await apiClient.patch(`/admin/mess/meals/${existing._id}`, {
+              ratePaise: action.ratePaise,
+              attended: true,
+              notes: `Voice entry: ${action.summary}`,
+            });
+          } else {
+            await apiClient.post('/admin/mess/meals', {
+              billingPeriod: targetDateStr.slice(0, 7),
+              date: targetDateStr,
+              mealType: action.mealType,
+              ratePaise: action.ratePaise,
+              attended: true,
+              notes: `Voice entry: ${action.summary}`,
+            });
+          }
         }
         summaries.push(action.summary);
       } else {
@@ -184,19 +445,149 @@ export const CalendarPage: React.FC = () => {
     await fetchCalendar();
   };
 
-  const monthTotalPaise = days.reduce((sum, d) => sum + (d.dayTotalCostPaise || 0), 0);
+  const getDayDividedSummary = (dateStr: string): DayMealBreakdownSummary => {
+    const dayObj = days.find((d) => d.date === dateStr);
+    const rosterBreakfast = dayObj?.meals.breakfast?.cost.baseTotalPaise || 0;
+    const rosterDinner = dayObj?.meals.dinner?.cost.baseTotalPaise || 0;
+    const rosterOther =
+      (dayObj?.meals.lunch?.cost.baseTotalPaise || 0) +
+      (dayObj?.meals.snacks?.cost.baseTotalPaise || 0);
+    const rosterBreakfastCount = Object.values(dayObj?.meals.breakfast?.statuses ?? {}).filter(
+      (v) => v === 'taking'
+    ).length;
+    const rosterDinnerCount = Object.values(dayObj?.meals.dinner?.statuses ?? {}).filter(
+      (v) => v === 'taking'
+    ).length;
+    const rosterOtherCount =
+      Object.values(dayObj?.meals.lunch?.statuses ?? {}).filter((v) => v === 'taking').length +
+      Object.values(dayObj?.meals.snacks?.statuses ?? {}).filter((v) => v === 'taking').length;
+
+    if (isAdmin) {
+      const recs = (personalMealsByDate[dateStr] || []).filter((r) => r.attended);
+      let personalB = 0;
+      let personalBCount = 0;
+      let personalD = 0;
+      let personalDCount = 0;
+      let personalO = 0;
+      let personalOCount = 0;
+
+      for (const r of recs) {
+        const c = r.isChargeable ? r.costPaise : 0;
+        if (r.mealType === 'breakfast') {
+          personalB += c;
+          personalBCount += 1;
+        } else if (r.mealType === 'dinner') {
+          personalD += c;
+          personalDCount += 1;
+        } else {
+          personalO += c;
+          personalOCount += 1;
+        }
+      }
+
+      return {
+        breakfastPaise: rosterBreakfast + personalB,
+        breakfastCount: rosterBreakfastCount + personalBCount,
+        dinnerPaise: rosterDinner + personalD,
+        dinnerCount: rosterDinnerCount + personalDCount,
+        otherPaise: rosterOther + personalO,
+        otherCount: rosterOtherCount + personalOCount,
+        totalPaise: rosterBreakfast + rosterDinner + rosterOther + personalB + personalD + personalO,
+        mealCount:
+          rosterBreakfastCount +
+          rosterDinnerCount +
+          rosterOtherCount +
+          personalBCount +
+          personalDCount +
+          personalOCount,
+      };
+    }
+
+    const pub = publicMealBreakdown?.byDate?.[dateStr];
+    const pubTotalFallback = !pub ? publicDailyMessMap[dateStr] || 0 : 0;
+    return {
+      breakfastPaise: rosterBreakfast + (pub?.breakfastPaise || 0),
+      breakfastCount: rosterBreakfastCount + (pub?.breakfastCount || 0),
+      dinnerPaise: rosterDinner + (pub?.dinnerPaise || 0),
+      dinnerCount: rosterDinnerCount + (pub?.dinnerCount || 0),
+      otherPaise: rosterOther + (pub?.otherPaise || 0) + pubTotalFallback,
+      otherCount: rosterOtherCount + (pub?.otherCount || 0),
+      totalPaise: (dayObj?.dayTotalCostPaise || 0) + (pub?.totalPaise ?? pubTotalFallback),
+      mealCount:
+        rosterBreakfastCount +
+        rosterDinnerCount +
+        rosterOtherCount +
+        (pub?.mealCount || (pubTotalFallback > 0 ? 1 : 0)),
+    };
+  };
+
+  const monthMealDayPaise = days.reduce((sum, d) => sum + (d.dayTotalCostPaise || 0), 0);
+  const monthPersonalPaise = isAdmin
+    ? personalMeals.reduce((sum, r) => sum + (r.attended && r.isChargeable ? r.costPaise : 0), 0)
+    : Object.values(publicDailyMessMap).reduce((sum, v) => sum + v, 0);
+  const monthTotalPaise = monthMealDayPaise + monthPersonalPaise;
+
+  const monthBreakfastTotal = useMemo(() => {
+    const rosterSum = days.reduce((sum, d) => sum + (d.meals.breakfast?.cost.baseTotalPaise || 0), 0);
+    const rosterCnt = days.reduce(
+      (sum, d) =>
+        sum + Object.values(d.meals.breakfast?.statuses ?? {}).filter((v) => v === 'taking').length,
+      0
+    );
+    if (isAdmin) {
+      const bMeals = personalMeals.filter((m) => m.attended && m.mealType === 'breakfast');
+      return {
+        paise: rosterSum + bMeals.reduce((s, m) => s + (m.isChargeable ? m.costPaise : 0), 0),
+        count: rosterCnt + bMeals.length,
+      };
+    }
+    return {
+      paise: rosterSum + (publicMealBreakdown?.breakfastPaise || 0),
+      count: rosterCnt + (publicMealBreakdown?.breakfastCount || 0),
+    };
+  }, [days, isAdmin, personalMeals, publicMealBreakdown]);
+
+  const monthDinnerTotal = useMemo(() => {
+    const rosterSum = days.reduce((sum, d) => sum + (d.meals.dinner?.cost.baseTotalPaise || 0), 0);
+    const rosterCnt = days.reduce(
+      (sum, d) =>
+        sum + Object.values(d.meals.dinner?.statuses ?? {}).filter((v) => v === 'taking').length,
+      0
+    );
+    if (isAdmin) {
+      const dMeals = personalMeals.filter((m) => m.attended && m.mealType === 'dinner');
+      return {
+        paise: rosterSum + dMeals.reduce((s, m) => s + (m.isChargeable ? m.costPaise : 0), 0),
+        count: rosterCnt + dMeals.length,
+      };
+    }
+    return {
+      paise: rosterSum + (publicMealBreakdown?.dinnerPaise || 0),
+      count: rosterCnt + (publicMealBreakdown?.dinnerCount || 0),
+    };
+  }, [days, isAdmin, personalMeals, publicMealBreakdown]);
+
+  const selectedDaySummary = getDayDividedSummary(selectedDate);
+  const selectedDayCombinedPaise = selectedDaySummary.totalPaise;
+
+  const recentDates = useMemo(() => {
+    const today = getTodayIST();
+    const activeDates = days.filter((d) => d.date <= today);
+    if (activeDates.length === 0) return days.slice(0, 6);
+    return activeDates.length <= 7 ? activeDates : activeDates.slice(-6);
+  }, [days]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="space-y-6">
       <PwaStatusBanners />
 
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-medium tracking-tight text-neutral-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             Daily meal calendar
           </h1>
           <p className="mt-1 text-sm text-neutral-600">
-            Track daily participation across members, configure 6-unit plate sharing, and inspect split charges.
+            Select any date to record Morning (Breakfast) and Dinner expenses with custom prices, or review daily plate history.
           </p>
         </div>
 
@@ -204,7 +595,7 @@ export const CalendarPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setMonth((m) => addMonths(m, -1))}
-            className="rounded-lg border border-neutral-200 bg-white p-2 text-neutral-700 hover:bg-neutral-50"
+            className="rounded-lg border border-neutral-200 bg-white p-2 text-neutral-700 hover:bg-neutral-100 transition-colors"
             aria-label="Previous month"
           >
             <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
@@ -218,7 +609,7 @@ export const CalendarPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setMonth((m) => addMonths(m, 1))}
-            className="rounded-lg border border-neutral-200 bg-white p-2 text-neutral-700 hover:bg-neutral-50"
+            className="rounded-lg border border-neutral-200 bg-white p-2 text-neutral-700 hover:bg-neutral-100 transition-colors"
             aria-label="Next month"
           >
             <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
@@ -227,61 +618,98 @@ export const CalendarPage: React.FC = () => {
       </div>
 
       {error && (
-        <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
           {error}
         </div>
       )}
       {actionNotice && (
-        <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           {actionNotice}
         </div>
       )}
 
       {isAuthenticated && (
-        <div className="mb-6">
-          <VoiceCommandBar
-            selectedDate={selectedDate}
-            mealRates={{
-              breakfast: (selectedDay?.meals.breakfast?.pricePaise ?? 5000) / 100,
-              lunch: (selectedDay?.meals.lunch?.pricePaise ?? 7000) / 100,
-              snacks: (selectedDay?.meals.snacks?.pricePaise ?? 2500) / 100,
-              dinner: (selectedDay?.meals.dinner?.pricePaise ?? 7000) / 100,
-            }}
-            onExecuteActions={handleVoiceCommand}
-          />
-        </div>
+        <VoiceCommandBar
+          selectedDate={selectedDate}
+          mealRates={{
+            breakfast: Number(breakfastPrice) || 50,
+            lunch: (selectedDay?.meals.lunch?.pricePaise ?? 7000) / 100,
+            snacks: (selectedDay?.meals.snacks?.pricePaise ?? 2500) / 100,
+            dinner: Number(dinnerPrice) || 70,
+          }}
+          onExecuteActions={handleVoiceCommand}
+        />
       )}
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-xl border border-neutral-200 bg-white p-4">
           <div className="text-xs font-medium text-neutral-500">Month total mess spend</div>
-          <div className="mt-1 text-2xl font-medium text-neutral-900 tabular-nums">
-            {formatPaise(monthTotalPaise)}
+          <div className="mt-1 text-2xl font-semibold text-neutral-900 tabular-nums">
+            {formatPaise(monthTotalPaise, monthTotalPaise % 100 !== 0)}
+          </div>
+          <div className="mt-1 text-[11px] text-neutral-500 tabular-nums">
+            {monthBreakfastTotal.count + monthDinnerTotal.count} Breakfast &amp; Dinner entries
           </div>
         </div>
+
+        {/* Divided Breakfast Total Card */}
         <div className="rounded-xl border border-neutral-200 bg-white p-4">
-          <div className="text-xs font-medium text-neutral-500">Edit window policy</div>
-          <div className="mt-1 text-sm font-medium text-neutral-900">
-            {!isAuthenticated
-              ? 'Read-only public view'
-              : isSuperAdmin
-              ? 'Super Admin (any open-month date)'
-              : 'Today-only member/admin window (Asia/Kolkata)'}
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-neutral-500">Breakfast (Morning) total</span>
+            <span className="w-7 h-7 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-center">
+              <Coffee className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </span>
+          </div>
+          <div className="mt-1 text-2xl font-semibold text-neutral-900 tabular-nums">
+            {formatPaise(monthBreakfastTotal.paise, monthBreakfastTotal.paise % 100 !== 0)}
+          </div>
+          <div className="mt-1 text-[11px] text-neutral-500 tabular-nums">
+            {monthBreakfastTotal.count} {monthBreakfastTotal.count === 1 ? 'breakfast' : 'breakfasts'} logged
           </div>
         </div>
+
+        {/* Divided Dinner Total Card */}
         <div className="rounded-xl border border-neutral-200 bg-white p-4">
-          <div className="text-xs font-medium text-neutral-500">Selected day</div>
-          <div className="mt-1 flex items-center justify-between text-sm font-medium text-neutral-900 tabular-nums">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-neutral-500">Dinner total</span>
+            <span className="w-7 h-7 rounded-lg bg-neutral-100 text-neutral-800 border border-neutral-200 flex items-center justify-center">
+              <Moon className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </span>
+          </div>
+          <div className="mt-1 text-2xl font-semibold text-neutral-900 tabular-nums">
+            {formatPaise(monthDinnerTotal.paise, monthDinnerTotal.paise % 100 !== 0)}
+          </div>
+          <div className="mt-1 text-[11px] text-neutral-500 tabular-nums">
+            {monthDinnerTotal.count} {monthDinnerTotal.count === 1 ? 'dinner' : 'dinners'} logged
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-neutral-200 bg-white p-4">
+          <div className="flex items-center justify-between text-xs font-medium text-neutral-500">
+            <span>Selected day</span>
+            <span>
+              {!isAuthenticated
+                ? 'Read-only'
+                : isSuperAdmin
+                ? 'Super Admin'
+                : 'Admin'}
+            </span>
+          </div>
+          <div className="mt-1 flex items-center justify-between text-lg font-semibold text-neutral-900 tabular-nums">
             <span>{selectedDate}</span>
-            <span>{formatPaise(selectedDay?.dayTotalCostPaise ?? 0)}</span>
+            <span>{formatPaise(selectedDayCombinedPaise, selectedDayCombinedPaise % 100 !== 0)}</span>
+          </div>
+          <div className="mt-1 text-[11px] text-neutral-500 tabular-nums">
+            Breakfast {formatPaise(selectedDaySummary.breakfastPaise)} · Dinner {formatPaise(selectedDaySummary.dinnerPaise)}
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left: Month Calendar Grid */}
         <div className="lg:col-span-5 rounded-xl border border-neutral-200 bg-white p-4">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-medium text-neutral-900 flex items-center gap-2">
+            <h2 className="text-sm font-semibold text-neutral-900 flex items-center gap-2">
               <CalendarDays className="w-4 h-4 text-neutral-600" strokeWidth={1.5} />
               Days in {month}
             </h2>
@@ -291,10 +719,9 @@ export const CalendarPage: React.FC = () => {
             {days.map((day) => {
               const isSelected = day.date === selectedDate;
               const isToday = day.date === day.today;
-              const takingCount = MEAL_ORDER.reduce((acc, m) => {
-                const st = day.meals[m]?.statuses ?? {};
-                return acc + Object.values(st).filter((v) => v === 'taking').length;
-              }, 0);
+              const daySum = getDayDividedSummary(day.date);
+              const totalCount = daySum.mealCount;
+              const dayTotalPaise = daySum.totalPaise;
 
               return (
                 <button
@@ -308,7 +735,7 @@ export const CalendarPage: React.FC = () => {
                   }`}
                 >
                   <div className="flex w-full items-center justify-between">
-                    <span className="text-xs font-medium tabular-nums">{day.date.slice(8, 10)}</span>
+                    <span className="text-xs font-semibold tabular-nums">{day.date.slice(8, 10)}</span>
                     {isToday && (
                       <span
                         className={`rounded px-1 text-[10px] font-medium ${
@@ -320,50 +747,316 @@ export const CalendarPage: React.FC = () => {
                     )}
                   </div>
                   <div
-                    className={`mt-1 text-[11px] tabular-nums ${
-                      isSelected ? 'text-neutral-200' : 'text-neutral-600'
+                    className={`mt-1 text-[11px] font-medium tabular-nums ${
+                      isSelected ? 'text-neutral-200' : 'text-neutral-700'
                     }`}
                   >
-                    {formatPaise(day.dayTotalCostPaise, false)}
+                    {formatPaise(dayTotalPaise, dayTotalPaise % 100 !== 0)}
                   </div>
                   <div
                     className={`text-[10px] tabular-nums ${
                       isSelected ? 'text-neutral-300' : 'text-neutral-500'
                     }`}
                   >
-                    {takingCount} marks
+                    {totalCount} {totalCount === 1 ? 'meal' : 'meals'}
                   </div>
+                  {(daySum.breakfastPaise > 0 || daySum.dinnerPaise > 0) && (
+                    <div
+                      className={`mt-0.5 text-[9px] tabular-nums truncate w-full ${
+                        isSelected ? 'text-neutral-300' : 'text-neutral-500'
+                      }`}
+                    >
+                      B:{formatPaise(daySum.breakfastPaise, false)} · D:{formatPaise(daySum.dinnerPaise, false)}
+                    </div>
+                  )}
                 </button>
               );
             })}
           </div>
         </div>
 
+        {/* Right: Selected Day Morning & Dinner Entry + Roster Details */}
         <div className="lg:col-span-7 space-y-4">
-          {!selectedDay ? (
-            <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-500">
-              Select a date to view and update meal attendance.
+          {/* Selected Date Banner & Quick Day Switcher */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-5 py-3.5">
+            <div>
+              <div className="text-sm font-semibold text-neutral-900 tabular-nums">
+                {selectedDate}
+              </div>
+              <div className="text-xs text-neutral-500">
+                {selectedDaySummary.mealCount > 0
+                  ? `${selectedDaySummary.mealCount} meal ${selectedDaySummary.mealCount === 1 ? 'entry' : 'entries'} logged`
+                  : 'No meals logged yet for this date'}
+              </div>
             </div>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-white px-5 py-3.5">
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {recentDates.map((d) => (
+                <button
+                  key={d.date}
+                  type="button"
+                  onClick={() => setSelectedDate(d.date)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors tabular-nums ${
+                    selectedDate === d.date
+                      ? 'bg-neutral-900 text-white border-neutral-900'
+                      : 'bg-neutral-50 text-neutral-700 border-neutral-200 hover:bg-neutral-100'
+                  }`}
+                >
+                  {d.date.slice(8, 10)} {new Date(`${d.date}T00:00:00Z`).toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' })}
+                </button>
+              ))}
+              {selectedDay?.isMonthClosed && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-700">
+                  <Lock className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  Month closed
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Admin Morning (Breakfast) & Dinner Manual Entry Panel */}
+          {isAdmin && (
+            <div className="rounded-xl border border-neutral-200 bg-white p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-100 pb-3">
                 <div>
-                  <div className="text-sm font-medium text-neutral-900 tabular-nums">
-                    {selectedDay.date}
-                  </div>
-                  <div className="text-xs text-neutral-500">
-                    {selectedDay.participantOrder.length} eligible student
-                    {selectedDay.participantOrder.length === 1 ? '' : 's'} · Revision {selectedDay.revision}
-                  </div>
+                  <h2 className="text-sm font-semibold text-neutral-900">
+                    Morning &amp; Dinner Meal Price Entry ({selectedDate})
+                  </h2>
+                  <p className="text-xs text-neutral-500">
+                    Enter your exact manual amount in ₹ for Breakfast and Dinner on the selected date
+                  </p>
                 </div>
-                {selectedDay.isMonthClosed && (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-700">
-                    <Lock className="w-3.5 h-3.5" strokeWidth={1.5} />
-                    Month closed
-                  </span>
-                )}
+                <button
+                  type="button"
+                  disabled={savingPersonal}
+                  onClick={handleSaveBothPersonalMeals}
+                  className="inline-flex items-center justify-center rounded-lg bg-neutral-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-neutral-800 transition-colors disabled:opacity-50 shrink-0"
+                >
+                  {savingPersonal ? 'Saving...' : 'Save Morning + Dinner'}
+                </button>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Morning / Breakfast Box */}
+                <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Coffee className="w-4 h-4 text-neutral-700" strokeWidth={1.5} />
+                      <span className="text-xs font-semibold text-neutral-900">
+                        Morning (Breakfast)
+                      </span>
+                    </div>
+                    {existingBreakfast && (
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums">
+                        Saved: {formatPaise(existingBreakfast.costPaise)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-medium text-neutral-600 mb-1">
+                      Manual Price (₹ INR)
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={breakfastPrice}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (raw === '' || /^\d*(\.\d{0,2})?$/.test(raw)) {
+                          setBreakfastPrice(raw);
+                        }
+                      }}
+                      placeholder="e.g. 50"
+                      className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 font-mono tabular-nums focus:outline-none focus:border-neutral-900"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: '₹50', val: '50', note: 'Single plate' },
+                      { label: '₹25 (2-share)', val: '25', note: '2-person share' },
+                      { label: '₹0 (Skipped)', val: '0', note: 'Skipped' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          setBreakfastPrice(preset.val);
+                          setBreakfastNote(preset.note);
+                        }}
+                        className="px-2 py-1 rounded text-[11px] font-medium bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100 transition-colors"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <input
+                    type="text"
+                    value={breakfastNote}
+                    onChange={(e) => setBreakfastNote(e.target.value)}
+                    placeholder="Note (optional)"
+                    className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-700 focus:outline-none focus:border-neutral-900"
+                  />
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={savingPersonal}
+                      onClick={() => upsertPersonalMeal('breakfast', breakfastPrice, breakfastNote)}
+                      className="flex-1 rounded-lg border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-800 transition-colors disabled:opacity-50"
+                    >
+                      {existingBreakfast ? 'Update Breakfast' : 'Save Breakfast'}
+                    </button>
+                    {existingBreakfast && (
+                      <button
+                        type="button"
+                        disabled={savingPersonal}
+                        onClick={() => handleDeletePersonalMeal(existingBreakfast._id)}
+                        className="p-1.5 rounded-lg border border-neutral-200 bg-white text-neutral-500 hover:text-rose-700 hover:bg-rose-50 transition-colors"
+                        title="Delete Breakfast entry"
+                        aria-label="Delete Breakfast entry"
+                      >
+                        <Trash2 className="w-4 h-4" strokeWidth={1.5} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Dinner Box */}
+                <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Moon className="w-4 h-4 text-neutral-700" strokeWidth={1.5} />
+                      <span className="text-xs font-semibold text-neutral-900">Dinner</span>
+                    </div>
+                    {existingDinner && (
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums">
+                        Saved: {formatPaise(existingDinner.costPaise)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-medium text-neutral-600 mb-1">
+                      Manual Price (₹ INR)
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={dinnerPrice}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (raw === '' || /^\d*(\.\d{0,2})?$/.test(raw)) {
+                          setDinnerPrice(raw);
+                        }
+                      }}
+                      placeholder="e.g. 70"
+                      className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 font-mono tabular-nums focus:outline-none focus:border-neutral-900"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: '₹70', val: '70', note: 'Single daily' },
+                      { label: '₹35 (2-share)', val: '35', note: '2-person share' },
+                      { label: '₹45 (3-share)', val: '45', note: '3-person share' },
+                      { label: '₹46', val: '46', note: '3-person share' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          setDinnerPrice(preset.val);
+                          setDinnerNote(preset.note);
+                        }}
+                        className="px-2 py-1 rounded text-[11px] font-medium bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100 transition-colors"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <input
+                    type="text"
+                    value={dinnerNote}
+                    onChange={(e) => setDinnerNote(e.target.value)}
+                    placeholder="Note (optional)"
+                    className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-700 focus:outline-none focus:border-neutral-900"
+                  />
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={savingPersonal}
+                      onClick={() => upsertPersonalMeal('dinner', dinnerPrice, dinnerNote)}
+                      className="flex-1 rounded-lg border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-800 transition-colors disabled:opacity-50"
+                    >
+                      {existingDinner ? 'Update Dinner' : 'Save Dinner'}
+                    </button>
+                    {existingDinner && (
+                      <button
+                        type="button"
+                        disabled={savingPersonal}
+                        onClick={() => handleDeletePersonalMeal(existingDinner._id)}
+                        className="p-1.5 rounded-lg border border-neutral-200 bg-white text-neutral-500 hover:text-rose-700 hover:bg-rose-50 transition-colors"
+                        title="Delete Dinner entry"
+                        aria-label="Delete Dinner entry"
+                      >
+                        <Trash2 className="w-4 h-4" strokeWidth={1.5} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Divided Breakfast & Dinner Breakdown Cards for Selected Day */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-xl border border-neutral-200 bg-white p-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-center shrink-0">
+                  <Coffee className="w-4 h-4" strokeWidth={1.5} />
+                </span>
+                <div>
+                  <div className="text-xs font-semibold text-neutral-900">Morning (Breakfast)</div>
+                  <div className="text-[11px] text-neutral-500">
+                    {selectedDaySummary.breakfastCount > 0
+                      ? `${selectedDaySummary.breakfastCount} recorded`
+                      : 'Not logged'}
+                  </div>
+                </div>
+              </div>
+              <span className="text-base font-semibold text-neutral-900 font-mono tabular-nums">
+                {formatPaise(selectedDaySummary.breakfastPaise, selectedDaySummary.breakfastPaise % 100 !== 0)}
+              </span>
+            </div>
+
+            <div className="rounded-xl border border-neutral-200 bg-white p-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-lg bg-neutral-100 text-neutral-800 border border-neutral-200 flex items-center justify-center shrink-0">
+                  <Moon className="w-4 h-4" strokeWidth={1.5} />
+                </span>
+                <div>
+                  <div className="text-xs font-semibold text-neutral-900">Dinner</div>
+                  <div className="text-[11px] text-neutral-500">
+                    {selectedDaySummary.dinnerCount > 0
+                      ? `${selectedDaySummary.dinnerCount} recorded`
+                      : 'Not logged'}
+                  </div>
+                </div>
+              </div>
+              <span className="text-base font-semibold text-neutral-900 font-mono tabular-nums">
+                {formatPaise(selectedDaySummary.dinnerPaise, selectedDaySummary.dinnerPaise % 100 !== 0)}
+              </span>
+            </div>
+          </div>
+
+          {/* Multi-student Plate Sharing Section (only shown in detail when roster members exist) */}
+          {selectedDay && selectedDay.participantOrder.length > 0 && (
+            <>
               {MEAL_ORDER.map((mealType) => {
                 const slot = selectedDay.meals[mealType];
                 if (!slot) return null;
@@ -425,69 +1118,63 @@ export const CalendarPage: React.FC = () => {
                       </div>
                     </div>
 
-                    {selectedDay.participantOrder.length === 0 ? (
-                      <div className="py-2 text-xs text-neutral-500">
-                        No students registered for {selectedDay.date}. Add students in User & Roster Admin.
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {selectedDay.participantOrder.map((memberId) => {
-                          const status = slot.statuses[memberId] ?? 'not_set';
-                          const units = slot.cost.memberUnits[memberId] ?? 0;
-                          const amountPaise = slot.cost.memberAmountsPaise[memberId] ?? 0;
-                          const canToggle =
-                            selectedDay.permissions.editableMemberIds.includes(memberId);
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {selectedDay.participantOrder.map((memberId) => {
+                        const status = slot.statuses[memberId] ?? 'not_set';
+                        const units = slot.cost.memberUnits[memberId] ?? 0;
+                        const amountPaise = slot.cost.memberAmountsPaise[memberId] ?? 0;
+                        const canToggle =
+                          selectedDay.permissions.editableMemberIds.includes(memberId);
 
-                          return (
-                            <div
-                              key={memberId}
-                              className="flex items-center justify-between rounded-lg border border-neutral-200 bg-neutral-50/70 px-3 py-2"
-                            >
-                              <div>
-                                <div className="text-sm font-medium text-neutral-900">
-                                  {selectedDay.participantNames[memberId] || memberId}
-                                </div>
-                                <div className="text-[11px] text-neutral-600 tabular-nums">
-                                  {formatPlateUnits(units)} plate · {formatPaise(amountPaise)}
-                                </div>
+                        return (
+                          <div
+                            key={memberId}
+                            className="flex items-center justify-between rounded-lg border border-neutral-200 bg-neutral-50/70 px-3 py-2"
+                          >
+                            <div>
+                              <div className="text-sm font-medium text-neutral-900">
+                                {selectedDay.participantNames[memberId] || memberId}
                               </div>
-
-                              <button
-                                type="button"
-                                disabled={!canToggle}
-                                onClick={() =>
-                                  handleToggleStatus(selectedDay, mealType, memberId, status)
-                                }
-                                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
-                                  status === 'taking'
-                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                                    : status === 'skip'
-                                    ? 'border-neutral-200 bg-white text-neutral-500'
-                                    : 'border-neutral-200 bg-white text-neutral-600'
-                                } ${!canToggle ? 'opacity-60 cursor-not-allowed' : 'hover:border-neutral-400'}`}
-                              >
-                                {status === 'taking' ? (
-                                  <>
-                                    <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
-                                    Taking
-                                  </>
-                                ) : status === 'skip' ? (
-                                  <>
-                                    <XIcon className="w-3.5 h-3.5" strokeWidth={1.5} />
-                                    Skipped
-                                  </>
-                                ) : (
-                                  <>
-                                    <Minus className="w-3.5 h-3.5" strokeWidth={1.5} />
-                                    Not set
-                                  </>
-                                )}
-                              </button>
+                              <div className="text-[11px] text-neutral-600 tabular-nums">
+                                {formatPlateUnits(units)} plate · {formatPaise(amountPaise)}
+                              </div>
                             </div>
-                          );
-                        })}
-                      </div>
-                    )}
+
+                            <button
+                              type="button"
+                              disabled={!canToggle}
+                              onClick={() =>
+                                handleToggleStatus(selectedDay, mealType, memberId, status)
+                              }
+                              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                                status === 'taking'
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                  : status === 'skip'
+                                  ? 'border-neutral-200 bg-white text-neutral-500'
+                                  : 'border-neutral-200 bg-white text-neutral-600'
+                              } ${!canToggle ? 'opacity-60 cursor-not-allowed' : 'hover:border-neutral-400'}`}
+                            >
+                              {status === 'taking' ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
+                                  Taking
+                                </>
+                              ) : status === 'skip' ? (
+                                <>
+                                  <XIcon className="w-3.5 h-3.5" strokeWidth={1.5} />
+                                  Skipped
+                                </>
+                              ) : (
+                                <>
+                                  <Minus className="w-3.5 h-3.5" strokeWidth={1.5} />
+                                  Not set
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 );
               })}
@@ -513,7 +1200,7 @@ export const CalendarPage: React.FC = () => {
       )}
 
       {priceModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-sm rounded-xl border border-neutral-200 bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-3.5">
               <h3 className="text-sm font-medium text-neutral-900">

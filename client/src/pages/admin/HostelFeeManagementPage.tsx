@@ -57,7 +57,7 @@ export const HostelFeeManagementPage: React.FC = () => {
 
   // State for Edit Monthly Fee Modal
   const [editModalOpen, setEditModalOpen] = useState(false);
-  const [editRate, setEditRate] = useState<number>(currentSnapshot.rate);
+  const [editRate, setEditRate] = useState<string>(String(currentSnapshot.rate));
   const [editStatus, setEditStatus] = useState<HostelPaymentStatus>(currentSnapshot.paymentStatus);
   const [editRemarks, setEditRemarks] = useState<string>(currentSnapshot.remarks || '');
   const [submitting, setSubmitting] = useState(false);
@@ -65,7 +65,7 @@ export const HostelFeeManagementPage: React.FC = () => {
   // State for Add Schedule Modal
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
   const [schedPeriod, setSchedPeriod] = useState('2026-12');
-  const [schedRate, setSchedRate] = useState(2600);
+  const [schedRate, setSchedRate] = useState<string>('2600');
   const [schedNotes, setSchedNotes] = useState('Default room accommodation rate for new term');
 
   const fetchHostelFees = useCallback(async () => {
@@ -96,7 +96,7 @@ export const HostelFeeManagementPage: React.FC = () => {
   const displayedReceipt = activeDbRecord ? activeDbRecord.receiptReference : currentSnapshot.receiptNumber;
 
   const handleOpenEdit = () => {
-    setEditRate(displayedRate);
+    setEditRate(String(displayedRate));
     setEditStatus(displayedStatus);
     setEditRemarks(displayedRemarks || '');
     setEditModalOpen(true);
@@ -104,20 +104,25 @@ export const HostelFeeManagementPage: React.FC = () => {
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const numericRate = editRate.trim() === '' ? NaN : Number(editRate);
+    if (!Number.isFinite(numericRate) || numericRate < 0) {
+      setFeedback({ type: 'error', message: 'Please enter a valid hostel rate.' });
+      return;
+    }
     setSubmitting(true);
     setFeedback(null);
 
     try {
       if (activeDbRecord) {
         await apiClient.patch(`/admin/hostel-fees/${activeDbRecord._id}`, {
-          amountPaise: Math.round(editRate * 100),
+          amountPaise: Math.round(numericRate * 100),
           status: editStatus,
           remarks: editRemarks,
         });
       } else {
         await apiClient.post('/admin/hostel-fees', {
           billingPeriod: activePeriod,
-          amountPaise: Math.round(editRate * 100),
+          amountPaise: Math.round(numericRate * 100),
           status: editStatus,
           remarks: editRemarks,
         });
@@ -131,7 +136,7 @@ export const HostelFeeManagementPage: React.FC = () => {
       });
     } finally {
       // Synchronize demo context so non-admin charts reflect changes immediately
-      updateHostelFee(activePeriod, editRate, editStatus, editRemarks);
+      updateHostelFee(activePeriod, numericRate, editStatus, editRemarks);
       setSubmitting(false);
       setEditModalOpen(false);
     }
@@ -139,16 +144,21 @@ export const HostelFeeManagementPage: React.FC = () => {
 
   const handleSaveSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
+    const numericSchedRate = schedRate.trim() === '' ? NaN : Number(schedRate);
+    if (!Number.isFinite(numericSchedRate) || numericSchedRate < 0) {
+      setFeedback({ type: 'error', message: 'Please enter a valid schedule rate.' });
+      return;
+    }
     setSubmitting(true);
     setFeedback(null);
 
     try {
       await apiClient.post('/admin/hostel-fees', {
         billingPeriod: schedPeriod,
-        amountPaise: Math.round(schedRate * 100),
+        amountPaise: Math.round(numericSchedRate * 100),
         remarks: schedNotes,
       });
-      setFeedback({ type: 'success', message: `Schedule created for ${schedPeriod} at ₹${schedRate}.` });
+      setFeedback({ type: 'success', message: `Schedule created for ${schedPeriod} at ₹${numericSchedRate}.` });
       await fetchHostelFees();
     } catch (err: any) {
       setFeedback({
@@ -156,7 +166,7 @@ export const HostelFeeManagementPage: React.FC = () => {
         message: err.message || 'Failed to create schedule on server.',
       });
     } finally {
-      addHostelFeeSchedule(schedPeriod, schedRate, schedNotes);
+      addHostelFeeSchedule(schedPeriod, numericSchedRate, schedNotes);
       setSubmitting(false);
       setScheduleModalOpen(false);
     }
@@ -394,9 +404,16 @@ export const HostelFeeManagementPage: React.FC = () => {
         <form onSubmit={handleSaveEdit} className="space-y-4">
           <Input
             label="Accommodation Rate (INR)"
-            type="number"
+            type="text"
+            inputMode="decimal"
+            placeholder="2600"
             value={editRate}
-            onChange={(e) => setEditRate(parseFloat(e.target.value) || 0)}
+            onChange={(e) => {
+              const raw = e.target.value;
+              if (raw === '' || /^\d*(\.\d{0,2})?$/.test(raw)) {
+                setEditRate(raw);
+              }
+            }}
             helperText="Default baseline is ₹2,600. Modifying this only alters this specific period."
             required
           />
@@ -450,9 +467,16 @@ export const HostelFeeManagementPage: React.FC = () => {
 
           <Input
             label="Baseline Monthly Fee (INR)"
-            type="number"
+            type="text"
+            inputMode="decimal"
+            placeholder="2600"
             value={schedRate}
-            onChange={(e) => setSchedRate(parseFloat(e.target.value) || 0)}
+            onChange={(e) => {
+              const raw = e.target.value;
+              if (raw === '' || /^\d*(\.\d{0,2})?$/.test(raw)) {
+                setSchedRate(raw);
+              }
+            }}
             required
           />
 

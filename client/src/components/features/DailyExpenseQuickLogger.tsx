@@ -48,11 +48,13 @@ interface Props {
 
 function buildQuickDates(activePeriod: string): Array<{ label: string; date: string }> {
   const today = getTodayIST();
-  const baseStr = today.startsWith(activePeriod) ? today : `${activePeriod}-04`;
+  const baseStr = today.startsWith(activePeriod) ? today : `${activePeriod}-05`;
   const [y, m, d] = baseStr.split('-').map(Number);
   const out: Array<{ label: string; date: string }> = [];
 
-  for (let offset = -4; offset <= 0; offset += 1) {
+  // Show from day 01 when in the first week of the month so 01 Dec is always visible
+  const startOffset = d <= 7 ? -(d - 1) : -5;
+  for (let offset = startOffset; offset <= 0; offset += 1) {
     const dt = new Date(Date.UTC(y, m - 1, d + offset));
     const iso = dt.toISOString().slice(0, 10);
     if (!iso.startsWith(activePeriod)) continue;
@@ -87,16 +89,16 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
   const baseBreakfast = appSettings.defaultMealRates.breakfast || 50;
   const baseDinner = appSettings.defaultMealRates.dinner || 70;
 
-  // Hostel Mess state (₹50 breakfast / ₹70 dinner by default with 2-person & 3-person sharing presets)
-  const [breakfastAmount, setBreakfastAmount] = useState<number>(baseBreakfast);
+  // Hostel Mess state (stored as strings so clearing inputs leaves them empty without snapping back to 0)
+  const [breakfastAmount, setBreakfastAmount] = useState<string>(String(baseBreakfast));
   const [breakfastNote, setBreakfastNote] = useState<string>('1 plate');
-  const [dinnerAmount, setDinnerAmount] = useState<number>(baseDinner);
+  const [dinnerAmount, setDinnerAmount] = useState<string>(String(baseDinner));
   const [dinnerNote, setDinnerNote] = useState<string>('1 plate');
   const [messLoading, setMessLoading] = useState(false);
 
   // Outside Food state
   const [outsideTitle, setOutsideTitle] = useState('');
-  const [outsideAmount, setOutsideAmount] = useState<number | ''>('');
+  const [outsideAmount, setOutsideAmount] = useState<string>('');
   const [outsideCategory, setOutsideCategory] = useState<OutsideExpenseCategory>('street_food');
   const [outsidePaymentMethod, setOutsidePaymentMethod] = useState<PaymentMethod>('upi');
   const [outsideLoading, setOutsideLoading] = useState(false);
@@ -138,7 +140,22 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
   const breakfastRecord = mealsForDate.find((m) => m.mealType === 'breakfast');
   const dinnerRecord = mealsForDate.find((m) => m.mealType === 'dinner');
 
-  const handleLogMeal = async (type: MealType, amountRs: number, noteText?: string, targetDateStr = selectedDate) => {
+  const parseAmountInput = (raw: string): number => {
+    const cleaned = raw.trim();
+    if (!cleaned) return NaN;
+    return Number(cleaned);
+  };
+
+  const handleLogMeal = async (type: MealType, rawAmount: string, noteText?: string, targetDateStr = selectedDate) => {
+    const amountRs = parseAmountInput(rawAmount);
+    if (!Number.isFinite(amountRs) || amountRs < 0) {
+      setFeedback({
+        type: 'error',
+        message: `Please enter a valid ${type} amount.`,
+      });
+      return;
+    }
+
     setMessLoading(true);
     setFeedback(null);
     try {
@@ -147,7 +164,7 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
         date: targetDateStr,
         mealType: type,
         ratePaise: Math.round(amountRs * 100),
-        attended: true,
+        attended: amountRs > 0,
         notes: noteText || `Hostel ${type} on ${targetDateStr}`,
       });
       setFeedback({
@@ -167,6 +184,16 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
   };
 
   const handleLogBothMeals = async () => {
+    const bRs = parseAmountInput(breakfastAmount);
+    const dRs = parseAmountInput(dinnerAmount);
+    if ((!breakfastRecord && (!Number.isFinite(bRs) || bRs < 0)) || (!dinnerRecord && (!Number.isFinite(dRs) || dRs < 0))) {
+      setFeedback({
+        type: 'error',
+        message: 'Please enter valid amounts for Breakfast and Dinner.',
+      });
+      return;
+    }
+
     setMessLoading(true);
     setFeedback(null);
     try {
@@ -175,8 +202,8 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
           billingPeriod: selectedDate.slice(0, 7),
           date: selectedDate,
           mealType: 'breakfast',
-          ratePaise: Math.round(breakfastAmount * 100),
-          attended: true,
+          ratePaise: Math.round(bRs * 100),
+          attended: bRs > 0,
           notes: `Breakfast (${breakfastNote})`,
         });
       }
@@ -185,14 +212,14 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
           billingPeriod: selectedDate.slice(0, 7),
           date: selectedDate,
           mealType: 'dinner',
-          ratePaise: Math.round(dinnerAmount * 100),
-          attended: true,
+          ratePaise: Math.round(dRs * 100),
+          attended: dRs > 0,
           notes: `Dinner (${dinnerNote})`,
         });
       }
       setFeedback({
         type: 'success',
-        message: `Logged hostel meals for ${selectedDate} (Breakfast ${formatINR(breakfastAmount, true)} + Dinner ${formatINR(dinnerAmount, true)}).`,
+        message: `Logged hostel meals for ${selectedDate} (Breakfast ${formatINR(bRs, bRs % 1 !== 0)} + Dinner ${formatINR(dRs, dRs % 1 !== 0)}).`,
       });
       await fetchDateData();
       onDataChanged?.();
@@ -274,9 +301,9 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
     for (const action of actions) {
       if (action.kind === 'meal') {
         if (action.mealType === 'breakfast') {
-          setBreakfastAmount(Number((action.ratePaise / 100).toFixed(2)));
+          setBreakfastAmount(String(Number((action.ratePaise / 100).toFixed(2))));
         } else if (action.mealType === 'dinner') {
-          setDinnerAmount(Number((action.ratePaise / 100).toFixed(2)));
+          setDinnerAmount(String(Number((action.ratePaise / 100).toFixed(2))));
         }
 
         await apiClient.post('/admin/mess/meals', {
@@ -315,6 +342,8 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
   const totalDay = totalMessDay + totalOutsideDay;
 
   const dinnerThreeShareRupees = Number(((2 * baseDinner) / 3).toFixed(2)); // ₹46.67 when 2 plates shared by 3
+  const breakfastNumeric = breakfastAmount.trim() === '' ? 0 : Number(breakfastAmount) || 0;
+  const dinnerNumeric = dinnerAmount.trim() === '' ? 0 : Number(dinnerAmount) || 0;
 
   return (
     <div className="bg-white border border-neutral-200 rounded-2xl p-6 sm:p-7 space-y-6">
@@ -455,10 +484,16 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
                   <div className="flex items-center gap-2">
                     <div className="w-24">
                       <Input
-                        type="number"
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0"
                         value={breakfastAmount}
-                        onChange={(e) => setBreakfastAmount(Number(e.target.value))}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw === '' || /^\d*(\.\d{0,2})?$/.test(raw)) {
+                            setBreakfastAmount(raw);
+                          }
+                        }}
                         className="py-1 text-xs tabular-nums"
                       />
                     </div>
@@ -485,11 +520,11 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
                       key={preset.label}
                       type="button"
                       onClick={() => {
-                        setBreakfastAmount(preset.val);
+                        setBreakfastAmount(String(preset.val));
                         setBreakfastNote(preset.note);
                       }}
                       className={`rounded-md border px-2 py-1 text-[11px] font-medium tabular-nums ${
-                        breakfastAmount === preset.val
+                        breakfastAmount.trim() !== '' && breakfastNumeric === preset.val
                           ? 'border-neutral-900 bg-neutral-900 text-white'
                           : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100'
                       }`}
@@ -534,10 +569,16 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
                   <div className="flex items-center gap-2">
                     <div className="w-24">
                       <Input
-                        type="number"
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0"
                         value={dinnerAmount}
-                        onChange={(e) => setDinnerAmount(Number(e.target.value))}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw === '' || /^\d*(\.\d{0,2})?$/.test(raw)) {
+                            setDinnerAmount(raw);
+                          }
+                        }}
                         className="py-1 text-xs tabular-nums"
                       />
                     </div>
@@ -565,11 +606,11 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
                       key={preset.label}
                       type="button"
                       onClick={() => {
-                        setDinnerAmount(preset.val);
+                        setDinnerAmount(String(preset.val));
                         setDinnerNote(preset.note);
                       }}
                       className={`rounded-md border px-2 py-1 text-[11px] font-medium tabular-nums ${
-                        dinnerAmount === preset.val
+                        dinnerAmount.trim() !== '' && dinnerNumeric === preset.val
                           ? 'border-neutral-900 bg-neutral-900 text-white'
                           : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100'
                       }`}
@@ -589,8 +630,8 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
                 isLoading={messLoading}
                 onClick={handleLogBothMeals}
               >
-                Log both meals (Breakfast ₹{breakfastAmount} + Dinner ₹{dinnerAmount} = ₹
-                {(breakfastAmount + dinnerAmount).toFixed((breakfastAmount + dinnerAmount) % 1 === 0 ? 0 : 2)})
+                Log both meals (Breakfast ₹{breakfastNumeric} + Dinner ₹{dinnerNumeric} = ₹
+                {(breakfastNumeric + dinnerNumeric).toFixed((breakfastNumeric + dinnerNumeric) % 1 === 0 ? 0 : 2)})
               </Button>
             )}
           </div>
@@ -627,12 +668,17 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
               />
               <Input
                 label="Amount (INR)"
-                type="number"
+                type="text"
+                inputMode="decimal"
                 placeholder="Amount"
                 value={outsideAmount}
-                onChange={(e) => setOutsideAmount(e.target.value === '' ? '' : Number(e.target.value))}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (raw === '' || /^\d*(\.\d{0,2})?$/.test(raw)) {
+                    setOutsideAmount(raw);
+                  }
+                }}
                 required
-                min={1}
               />
             </div>
 

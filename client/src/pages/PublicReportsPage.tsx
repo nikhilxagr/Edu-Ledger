@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   FileText,
   FileSpreadsheet,
@@ -11,8 +12,10 @@ import {
   Calendar,
   RefreshCw,
   Clock,
+  Lock,
 } from 'lucide-react';
 import { useDemoData } from '../context/DemoDataContext';
+import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import { CurrencyDisplay } from '../components/ui/CurrencyDisplay';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -49,15 +52,27 @@ interface PublicOverviewResponse {
     totalOutstandingPaise: number;
     messMode: 'fixed' | 'per_meal';
   };
+  charts?: {
+    dailyTrend: Array<{
+      date: string;
+      hostelPaise: number;
+      messPaise: number;
+      outsidePaise: number;
+      totalPaise: number;
+    }>;
+  };
 }
 
 export const PublicReportsPage: React.FC = () => {
   const {
     activePeriod,
     getPeriodSummary,
+    dailySpendingTrend,
     downloadCSV: demoDownloadCSV,
     downloadPDF: demoDownloadPDF,
   } = useDemoData();
+  const { isAdmin } = useAuth();
+  const navigate = useNavigate();
 
   const [publishedReports, setPublishedReports] = useState<PublicReportItem[]>([]);
   const [selectedPeriod, setSelectedPeriod] = useState<string>(activePeriod);
@@ -146,8 +161,12 @@ export const PublicReportsPage: React.FC = () => {
     ? overviewData.paymentLedger.totalOutstandingPaise / 100
     : Math.max(0, charged - paid);
 
-  // Direct public export — never redirects to /admin or requires login
+  // Report exports are restricted to Admin — normal visitors redirect to Admin Login
   const handleDownloadPDF = async () => {
+    if (!isAdmin) {
+      navigate('/admin/login');
+      return;
+    }
     try {
       await apiClient.download(
         `/public/overview/${selectedPeriod}/pdf`,
@@ -159,6 +178,10 @@ export const PublicReportsPage: React.FC = () => {
   };
 
   const handleDownloadCSV = async () => {
+    if (!isAdmin) {
+      navigate('/admin/login');
+      return;
+    }
     try {
       await apiClient.download(
         `/public/overview/${selectedPeriod}/csv`,
@@ -169,16 +192,30 @@ export const PublicReportsPage: React.FC = () => {
     }
   };
 
+  const dayWiseRows = overviewData?.charts?.dailyTrend
+    ? overviewData.charts.dailyTrend
+        .map((d) => ({
+          date: d.date,
+          hostel: d.hostelPaise / 100,
+          mess: d.messPaise / 100,
+          outside: d.outsidePaise / 100,
+          total: (d.hostelPaise + d.messPaise + d.outsidePaise) / 100,
+        }))
+        .filter((d) => d.total > 0)
+    : selectedPeriod === activePeriod
+    ? dailySpendingTrend.filter((d) => d.total > 0)
+    : [];
+
   return (
     <div className="space-y-8">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-neutral-200">
         <div>
           <h1 className="text-2xl sm:text-3xl font-semibold text-neutral-900 tracking-tight">
-            Monthly Statements &amp; Exports
+            Monthly Statements &amp; Day-Wise Totals
           </h1>
           <p className="text-xs text-neutral-600 mt-1">
-            View summarized monthly totals and export official CSV or PDF reports directly without logging in.
+            View day-wise and monthly expenditure totals. PDF and CSV report exports require Admin sign-in.
           </p>
         </div>
 
@@ -187,16 +224,30 @@ export const PublicReportsPage: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
-            iconLeft={<FileSpreadsheet className="w-4 h-4 text-emerald-700" strokeWidth={1.5} />}
+            iconLeft={
+              isAdmin ? (
+                <FileSpreadsheet className="w-4 h-4 text-emerald-700" strokeWidth={1.5} />
+              ) : (
+                <Lock className="w-3.5 h-3.5 text-neutral-500" strokeWidth={1.5} />
+              )
+            }
             onClick={handleDownloadCSV}
+            title={isAdmin ? 'Download CSV report' : 'Admin login required to download CSV'}
           >
             Download CSV
           </Button>
           <Button
             variant="primary"
             size="sm"
-            iconLeft={<FileText className="w-4 h-4" strokeWidth={1.5} />}
+            iconLeft={
+              isAdmin ? (
+                <FileText className="w-4 h-4" strokeWidth={1.5} />
+              ) : (
+                <Lock className="w-3.5 h-3.5" strokeWidth={1.5} />
+              )
+            }
             onClick={handleDownloadPDF}
+            title={isAdmin ? 'Download PDF report' : 'Admin login required to download PDF'}
           >
             Download PDF
           </Button>
@@ -388,16 +439,71 @@ export const PublicReportsPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Day-Wise Total Expenses */}
+        <div className="space-y-3">
+          <h3 className="text-xs font-medium text-neutral-500">
+            Day-Wise Total Expenses ({selectedPeriod})
+          </h3>
+          {dayWiseRows.length === 0 ? (
+            <div className="p-6 rounded-xl border border-neutral-200 bg-neutral-50 text-center text-xs text-neutral-500">
+              No daily expense entries recorded for {selectedPeriod} yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-neutral-200">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-500 text-[11px]">
+                    <th className="py-2.5 px-4 font-medium">Date</th>
+                    <th className="py-2.5 px-4 font-medium text-right">Hostel</th>
+                    <th className="py-2.5 px-4 font-medium text-right">Mess</th>
+                    <th className="py-2.5 px-4 font-medium text-right">Outside</th>
+                    <th className="py-2.5 px-4 font-medium text-right">Day Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-200">
+                  {dayWiseRows.map((row) => (
+                    <tr key={row.date} className="hover:bg-neutral-50 transition-colors">
+                      <td className="py-2.5 px-4 font-mono tabular-nums font-medium text-neutral-900">
+                        {row.date}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono tabular-nums text-right text-neutral-600">
+                        {row.hostel > 0 ? formatINR(row.hostel) : '—'}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono tabular-nums text-right text-emerald-700">
+                        {row.mess > 0 ? formatINR(row.mess) : '—'}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono tabular-nums text-right text-amber-700">
+                        {row.outside > 0 ? formatINR(row.outside) : '—'}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono tabular-nums text-right font-semibold text-neutral-900">
+                        {formatINR(row.total)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
         {/* Bottom Export Bar */}
         <div className="pt-4 border-t border-neutral-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
           <span className="text-neutral-500">
-            Edu Ledger · Direct read-only export (no Admin login required)
+            {isAdmin
+              ? 'Edu Ledger · Admin export session ready'
+              : 'Edu Ledger · CSV & PDF downloads require Admin login'}
           </span>
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
               size="sm"
-              iconLeft={<FileSpreadsheet className="w-4 h-4 text-emerald-700" strokeWidth={1.5} />}
+              iconLeft={
+                isAdmin ? (
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-700" strokeWidth={1.5} />
+                ) : (
+                  <Lock className="w-3.5 h-3.5 text-neutral-500" strokeWidth={1.5} />
+                )
+              }
               onClick={handleDownloadCSV}
             >
               Save CSV File
@@ -405,7 +511,13 @@ export const PublicReportsPage: React.FC = () => {
             <Button
               variant="primary"
               size="sm"
-              iconLeft={<Printer className="w-4 h-4" strokeWidth={1.5} />}
+              iconLeft={
+                isAdmin ? (
+                  <Printer className="w-4 h-4" strokeWidth={1.5} />
+                ) : (
+                  <Lock className="w-3.5 h-3.5" strokeWidth={1.5} />
+                )
+              }
               onClick={handleDownloadPDF}
             >
               Download PDF

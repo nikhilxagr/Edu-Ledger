@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Wallet,
   Home,
@@ -12,9 +13,10 @@ import {
   FileText,
   ShieldCheck,
   RefreshCw,
-  Sparkles,
+  Lock,
 } from 'lucide-react';
 import { useDemoData } from '../context/DemoDataContext';
+import { useAuth } from '../context/AuthContext';
 import { StatCard } from '../components/ui/StatCard';
 import { MonthSelector } from '../components/ui/MonthSelector';
 import { Button } from '../components/ui/Button';
@@ -99,6 +101,8 @@ export const PublicDashboardPage: React.FC = () => {
     downloadCSV,
     downloadPDF,
   } = useDemoData();
+  const { isAdmin } = useAuth();
+  const navigate = useNavigate();
 
   const [publicData, setPublicData] = useState<PublicDashboardPayload | null>(null);
   const [loading, setLoading] = useState(false);
@@ -125,6 +129,10 @@ export const PublicDashboardPage: React.FC = () => {
   }, [fetchPublicOverview]);
 
   const handleExportCsv = async () => {
+    if (!isAdmin) {
+      navigate('/admin/login');
+      return;
+    }
     try {
       await apiClient.download(
         `/public/overview/${activePeriod}/csv`,
@@ -136,6 +144,10 @@ export const PublicDashboardPage: React.FC = () => {
   };
 
   const handleExportPdf = async () => {
+    if (!isAdmin) {
+      navigate('/admin/login');
+      return;
+    }
     try {
       await apiClient.download(
         `/public/overview/${activePeriod}/pdf`,
@@ -227,18 +239,30 @@ export const PublicDashboardPage: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
-            iconLeft={<FileSpreadsheet className="w-4 h-4 text-emerald-700" strokeWidth={1.5} />}
+            iconLeft={
+              isAdmin ? (
+                <FileSpreadsheet className="w-4 h-4 text-emerald-700" strokeWidth={1.5} />
+              ) : (
+                <Lock className="w-3.5 h-3.5 text-neutral-500" strokeWidth={1.5} />
+              )
+            }
             onClick={handleExportCsv}
-            title="Download CSV summary without login"
+            title={isAdmin ? 'Export CSV report' : 'Admin login required to export CSV'}
           >
             Export CSV
           </Button>
           <Button
             variant="primary"
             size="sm"
-            iconLeft={<FileText className="w-4 h-4" strokeWidth={1.5} />}
+            iconLeft={
+              isAdmin ? (
+                <FileText className="w-4 h-4" strokeWidth={1.5} />
+              ) : (
+                <Lock className="w-3.5 h-3.5" strokeWidth={1.5} />
+              )
+            }
             onClick={handleExportPdf}
-            title="Download PDF summary without login"
+            title={isAdmin ? 'Download PDF report' : 'Admin login required to download PDF'}
           >
             Download PDF
           </Button>
@@ -341,10 +365,79 @@ export const PublicDashboardPage: React.FC = () => {
         </div>
       </section>
 
+      {/* Day-Wise Total Expense Breakdown */}
+      <section aria-label="Day-Wise Expense Totals" className="rounded-2xl bg-white border border-neutral-200 overflow-hidden">
+        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold text-neutral-900">
+              Day-Wise Total Expenses · {activePeriod}
+            </h2>
+            <p className="text-xs text-neutral-500 mt-0.5">
+              Daily total recognized expenditure across hostel room fee, mess meals, and outside spending
+            </p>
+          </div>
+          <span className="text-xs font-mono tabular-nums font-semibold text-neutral-900 bg-neutral-100 px-2.5 py-1 rounded border border-neutral-200">
+            Total: {formatINR(totalExpense)}
+          </span>
+        </div>
+
+        {dailyChartData.filter((d) => d.total > 0).length === 0 ? (
+          <div className="p-8 text-center text-xs text-neutral-500">
+            No daily expenses recorded for {activePeriod} yet.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-500 text-[11px]">
+                  <th className="py-3 px-6 font-medium">Date</th>
+                  <th className="py-3 px-4 font-medium text-right">Hostel Fee</th>
+                  <th className="py-3 px-4 font-medium text-right">Mess Dining</th>
+                  <th className="py-3 px-4 font-medium text-right">Outside</th>
+                  <th className="py-3 px-6 font-medium text-right">Day Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-200">
+                {dailyChartData
+                  .filter((d) => d.total > 0)
+                  .map((day) => (
+                    <tr key={day.date} className="hover:bg-neutral-50 transition-colors">
+                      <td className="py-3 px-6 font-mono tabular-nums font-medium text-neutral-900">
+                        {day.date}
+                      </td>
+                      <td className="py-3 px-4 font-mono tabular-nums text-right text-neutral-600">
+                        {day.hostel > 0 ? formatINR(day.hostel) : '—'}
+                      </td>
+                      <td className="py-3 px-4 font-mono tabular-nums text-right text-emerald-700">
+                        {day.mess > 0 ? formatINR(day.mess) : '—'}
+                      </td>
+                      <td className="py-3 px-4 font-mono tabular-nums text-right text-amber-700">
+                        {day.outside > 0 ? formatINR(day.outside) : '—'}
+                      </td>
+                      <td className="py-3 px-6 font-mono tabular-nums text-right font-semibold text-neutral-900">
+                        {formatINR(day.total)}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-neutral-200 bg-neutral-50 font-semibold text-neutral-900">
+                  <td className="py-3 px-6">Month Total</td>
+                  <td className="py-3 px-4 font-mono tabular-nums text-right">{formatINR(hostelFee)}</td>
+                  <td className="py-3 px-4 font-mono tabular-nums text-right text-emerald-700">{formatINR(messExpense)}</td>
+                  <td className="py-3 px-4 font-mono tabular-nums text-right text-amber-700">{formatINR(outsideExpense)}</td>
+                  <td className="py-3 px-6 font-mono tabular-nums text-right">{formatINR(totalExpense)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </section>
+
       {publicData && publicData.insights && publicData.insights.length > 0 && (
         <div className="p-5 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-3">
           <div className="flex items-center gap-2 text-neutral-900">
-            <Sparkles className="w-4 h-4 text-neutral-700" strokeWidth={1.5} />
+            <FileText className="w-4 h-4 text-neutral-700" strokeWidth={1.5} />
             <h2 className="text-xs font-semibold text-neutral-900">
               Monthly Spending Insights · {activePeriod}
             </h2>

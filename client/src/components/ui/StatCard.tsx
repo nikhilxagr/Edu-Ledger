@@ -28,7 +28,7 @@ export const StatCard: React.FC<StatCardProps> = ({
 }) => {
   let cardStyles = 'bg-white border border-neutral-200 hover:border-neutral-300';
   if (highlight) {
-    cardStyles = 'bg-white border-2 border-neutral-900';
+    cardStyles = 'bg-neutral-50 border border-neutral-300 hover:border-neutral-400';
   } else if (alert) {
     cardStyles = 'bg-rose-50/70 border border-rose-200';
   }
