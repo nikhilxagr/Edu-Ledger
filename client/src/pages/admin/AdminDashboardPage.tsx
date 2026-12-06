@@ -18,7 +18,10 @@ import {
   CheckCircle,
   AlertCircle,
   HelpCircle,
+  Coffee,
+  Moon,
 } from 'lucide-react';
+import { getTodayIST } from '../../utils/plates';
 import { useDemoData } from '../../context/DemoDataContext';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { StatCard } from '../../components/ui/StatCard';
@@ -146,26 +149,39 @@ export const AdminDashboardPage: React.FC = () => {
   } = useDemoData();
 
   const [analytics, setAnalytics] = useState<ApiAnalyticsData | null>(null);
+  const [todayMeals, setTodayMeals] = useState<Array<{ _id: string; mealType: string; costPaise: number; attended: boolean }>>([]);
   const [loading, setLoading] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
+  const today = getTodayIST();
+
   const fetchAnalytics = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await apiClient.get<{ success: boolean; data: ApiAnalyticsData }>(
-        '/admin/analytics/dashboard',
-        { params: { period: activePeriod } }
-      );
-      if (res.success && res.data) {
-        setAnalytics(res.data);
+      const [analyticsRes, mealsRes] = await Promise.all([
+        apiClient.get<{ success: boolean; data: ApiAnalyticsData }>(
+          '/admin/analytics/dashboard',
+          { params: { period: activePeriod } }
+        ),
+        apiClient
+          .get<{ success: boolean; data: { records: Array<{ _id: string; mealType: string; costPaise: number; attended: boolean }> } }>(
+            `/admin/mess/meals?billingPeriod=${today.slice(0, 7)}&date=${today}`
+          )
+          .catch(() => null),
+      ]);
+      if (analyticsRes.success && analyticsRes.data) {
+        setAnalytics(analyticsRes.data);
+      }
+      if (mealsRes?.success && mealsRes.data?.records) {
+        setTodayMeals(mealsRes.data.records);
       }
     } catch {
       // Graceful offline fallback: keep local demo context state
     } finally {
       setLoading(false);
     }
-  }, [activePeriod]);
+  }, [activePeriod, today]);
 
   useEffect(() => {
     fetchAnalytics();
@@ -261,24 +277,24 @@ export const AdminDashboardPage: React.FC = () => {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <MonthSelector />
+            <MonthSelector className="hidden lg:inline-flex" />
             <Button
               variant="outline"
               size="sm"
-              iconLeft={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}
+              iconLeft={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.5} />}
               onClick={fetchAnalytics}
             >
               Refresh
             </Button>
-            <Link to="/admin/expenses">
-              <Button variant="primary" size="sm" iconLeft={<PlusCircle className="w-4 h-4" />}>
-                Record Expense
+            <Link to="/admin/mess">
+              <Button variant="primary" size="sm" iconLeft={<PlusCircle className="w-4 h-4" strokeWidth={1.5} />}>
+                Log Meal
               </Button>
             </Link>
             <Button
               variant={isPublished ? 'outline' : 'secondary'}
               size="sm"
-              iconLeft={<FileCheck2 className="w-4 h-4 text-emerald-400" />}
+              iconLeft={<FileCheck2 className="w-4 h-4 text-emerald-700" strokeWidth={1.5} />}
               onClick={handleTogglePublish}
               disabled={publishing}
             >
@@ -305,21 +321,82 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Over-budget Alert if Exceeded */}
-      <UnifiedFinanceCard billingPeriod={activePeriod} />
-      {isOverBudget && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-3 text-xs text-rose-800 shadow-sm">
-          <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-          <div>
-            <strong className="text-rose-900 block text-sm font-bold">Monthly Budget Ceilings Exceeded!</strong>
-            <p className="text-rose-700 text-xs mt-0.5">
-              Net expenditure ({formatINR(totalExpense)}) has exceeded the established budget ceiling of {formatINR(budget)} by {formatINR(Math.abs(remaining))}.
-            </p>
-          </div>
-        </div>
-      )}
+      {/* Today's Meals First (Click anywhere on card to open Mess Management) */}
+      <section aria-label="Today's Hostel Meals" className="space-y-3">
+        {(() => {
+          const bMeal = todayMeals.find((m) => m.mealType === 'breakfast' && m.attended);
+          const dMeal = todayMeals.find((m) => m.mealType === 'dinner' && m.attended);
+          const todayMessRupees = ((bMeal?.costPaise || 0) + (dMeal?.costPaise || 0)) / 100;
+          const todayLabel = new Date(`${today}T00:00:00Z`).toLocaleDateString('en-IN', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'short',
+            timeZone: 'UTC',
+          });
 
-      {/* Domain Operations Launchpad */}
+          return (
+            <Link
+              to="/admin/mess"
+              className="block rounded-2xl border border-neutral-200 bg-white p-4 sm:p-6 hover:border-neutral-400 transition-colors group"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-neutral-100">
+                <div>
+                  <div className="text-xs text-neutral-500">{todayLabel}</div>
+                  <h2 className="text-base sm:text-lg font-semibold text-neutral-900">
+                    Today&apos;s Hostel Meals
+                  </h2>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-sm sm:text-base font-semibold font-mono text-emerald-700 tabular-nums">
+                    {formatINR(todayMessRupees, todayMessRupees % 1 !== 0)}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-700 group-hover:text-neutral-900">
+                    Log meals <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4">
+                <div className="rounded-xl border border-neutral-200 bg-amber-50/50 p-4 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <span className="w-9 h-9 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-center shrink-0">
+                      <Coffee className="w-4 h-4" strokeWidth={1.5} />
+                    </span>
+                    <div>
+                      <div className="text-xs font-semibold text-neutral-900">Morning (Breakfast)</div>
+                      <div className="text-[11px] text-neutral-600">
+                        {bMeal ? 'Recorded today' : 'Tap to add · ₹50 base'}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-base sm:text-lg font-semibold font-mono text-neutral-900 tabular-nums">
+                    {bMeal ? formatINR(bMeal.costPaise / 100, bMeal.costPaise % 100 !== 0) : 'Not set'}
+                  </span>
+                </div>
+
+                <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <span className="w-9 h-9 rounded-lg bg-white text-neutral-800 border border-neutral-200 flex items-center justify-center shrink-0">
+                      <Moon className="w-4 h-4" strokeWidth={1.5} />
+                    </span>
+                    <div>
+                      <div className="text-xs font-semibold text-neutral-900">Night (Dinner)</div>
+                      <div className="text-[11px] text-neutral-600">
+                        {dMeal ? 'Recorded today' : 'Tap to add · ₹70 base'}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-base sm:text-lg font-semibold font-mono text-neutral-900 tabular-nums">
+                    {dMeal ? formatINR(dMeal.costPaise / 100, dMeal.costPaise % 100 !== 0) : 'Not set'}
+                  </span>
+                </div>
+              </div>
+            </Link>
+          );
+        })()}
+      </section>
+
+      {/* Domain Operations Launchpad (Whole cards clickable) */}
       <section aria-label="Domain Operations Launchpad" className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
@@ -327,14 +404,17 @@ export const AdminDashboardPage: React.FC = () => {
               Domain operations &amp; data entry
             </h2>
             <p className="text-xs text-neutral-500 mt-0.5">
-              Daily food logging, outside expenses, and fee editing are isolated into dedicated routes
+              Tap anywhere on a card to open its management page
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           {/* Domain 1: Hostel Food & Daily Mess */}
-          <div className="bg-white rounded-2xl border border-neutral-200 p-5 hover:border-neutral-300 transition-colors flex flex-col justify-between group">
+          <Link
+            to="/admin/mess"
+            className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 hover:border-neutral-400 active:scale-[0.99] transition-[border-color,transform] flex flex-col justify-between group"
+          >
             <div>
               <div className="flex items-center justify-between mb-3">
                 <div className="w-10 h-10 rounded-xl bg-neutral-100 border border-neutral-200 text-neutral-700 flex items-center justify-center">
@@ -348,24 +428,24 @@ export const AdminDashboardPage: React.FC = () => {
                 Hostel Food &amp; Meals
               </h3>
               <p className="text-xs text-neutral-500 mt-1 line-clamp-2">
-                Log daily breakfast (₹50) and dinner (₹70) with sharing presets, voice entry, and date pickers
+                Log daily breakfast (₹50) and dinner (₹70) with sharing presets and date pickers
               </p>
             </div>
             <div className="pt-4 mt-4 border-t border-neutral-100 flex items-center justify-between">
-              <span className="text-xs font-semibold text-neutral-700 font-mono tabular-nums">
-                {formatINR(analytics?.kpis.messExpenditurePaise || 0)}
+              <span className="text-xs font-semibold text-emerald-700 font-mono tabular-nums">
+                {formatINR(messExpense, messExpense % 1 !== 0)}
               </span>
-              <Link
-                to="/admin/mess"
-                className="inline-flex items-center gap-1 text-xs font-medium text-neutral-900 hover:text-neutral-600 transition-colors"
-              >
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-900 group-hover:text-neutral-600 transition-colors">
                 Manage meals <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
-              </Link>
+              </span>
             </div>
-          </div>
+          </Link>
 
           {/* Domain 2: Outside Food & Spending */}
-          <div className="bg-white rounded-2xl border border-neutral-200 p-5 hover:border-neutral-300 transition-colors flex flex-col justify-between group">
+          <Link
+            to="/admin/expenses"
+            className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 hover:border-neutral-400 active:scale-[0.99] transition-[border-color,transform] flex flex-col justify-between group"
+          >
             <div>
               <div className="flex items-center justify-between mb-3">
                 <div className="w-10 h-10 rounded-xl bg-neutral-100 border border-neutral-200 text-neutral-700 flex items-center justify-center">
@@ -384,19 +464,19 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
             <div className="pt-4 mt-4 border-t border-neutral-100 flex items-center justify-between">
               <span className="text-xs font-semibold text-neutral-700 font-mono tabular-nums">
-                {formatINR(analytics?.kpis.outsideSpendingPaise || 0)}
+                {formatINR(outsideExpense, outsideExpense % 1 !== 0)}
               </span>
-              <Link
-                to="/admin/expenses"
-                className="inline-flex items-center gap-1 text-xs font-medium text-neutral-900 hover:text-neutral-600 transition-colors"
-              >
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-900 group-hover:text-neutral-600 transition-colors">
                 Manage spending <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
-              </Link>
+              </span>
             </div>
-          </div>
+          </Link>
 
           {/* Domain 3: Hostel Accommodation */}
-          <div className="bg-white rounded-2xl border border-neutral-200 p-5 hover:border-neutral-300 transition-colors flex flex-col justify-between group">
+          <Link
+            to="/admin/hostel-fees"
+            className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 hover:border-neutral-400 active:scale-[0.99] transition-[border-color,transform] flex flex-col justify-between group"
+          >
             <div>
               <div className="flex items-center justify-between mb-3">
                 <div className="w-10 h-10 rounded-xl bg-neutral-100 border border-neutral-200 text-neutral-700 flex items-center justify-center">
@@ -417,17 +497,17 @@ export const AdminDashboardPage: React.FC = () => {
               <span className="text-xs font-semibold text-neutral-700 font-mono tabular-nums">
                 {formatINR(hostelFee)}
               </span>
-              <Link
-                to="/admin/hostel-fees"
-                className="inline-flex items-center gap-1 text-xs font-medium text-neutral-900 hover:text-neutral-600 transition-colors"
-              >
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-900 group-hover:text-neutral-600 transition-colors">
                 Manage fees <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
-              </Link>
+              </span>
             </div>
-          </div>
+          </Link>
 
           {/* Domain 4: Budgets & Spending Ceilings */}
-          <div className="bg-white rounded-2xl border border-neutral-200 p-5 hover:border-neutral-300 transition-colors flex flex-col justify-between group">
+          <Link
+            to="/admin/budgets"
+            className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 hover:border-neutral-400 active:scale-[0.99] transition-[border-color,transform] flex flex-col justify-between group"
+          >
             <div>
               <div className="flex items-center justify-between mb-3">
                 <div className="w-10 h-10 rounded-xl bg-neutral-100 border border-neutral-200 text-neutral-700 flex items-center justify-center">
@@ -448,16 +528,27 @@ export const AdminDashboardPage: React.FC = () => {
               <span className="text-xs font-semibold text-neutral-700 font-mono tabular-nums">
                 {formatINR(budget)}
               </span>
-              <Link
-                to="/admin/budgets"
-                className="inline-flex items-center gap-1 text-xs font-medium text-neutral-900 hover:text-neutral-600 transition-colors"
-              >
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-900 group-hover:text-neutral-600 transition-colors">
                 Configure <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
-              </Link>
+              </span>
             </div>
-          </div>
+          </Link>
         </div>
       </section>
+
+      {/* Over-budget Alert & Unified Finance Summary */}
+      <UnifiedFinanceCard billingPeriod={activePeriod} />
+      {isOverBudget && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-3 text-xs text-rose-800 shadow-sm">
+          <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+          <div>
+            <strong className="text-rose-900 block text-sm font-bold">Monthly Budget Ceilings Exceeded!</strong>
+            <p className="text-rose-700 text-xs mt-0.5">
+              Net expenditure ({formatINR(totalExpense)}) has exceeded the established budget ceiling of {formatINR(budget)} by {formatINR(Math.abs(remaining))}.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* 9 Core KPI Cards Grid */}
       <section aria-label="Financial KPI Cards" className="space-y-3">
