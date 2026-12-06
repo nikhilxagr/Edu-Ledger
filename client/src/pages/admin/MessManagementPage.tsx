@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  ShieldAlert,
   PlusCircle,
   CheckCircle2,
   XCircle,
@@ -83,7 +82,7 @@ export const MessManagementPage: React.FC = () => {
     return today.startsWith(activePeriod) ? today : `${activePeriod}-01`;
   });
   const [mealType, setMealType] = useState<MealType>('breakfast');
-  const [mealRate, setMealRate] = useState(50);
+  const [mealRate, setMealRate] = useState<string>('50');
   const [mealAttended, setMealAttended] = useState(true);
   const [mealNotes, setMealNotes] = useState('');
   const [submittingMeal, setSubmittingMeal] = useState(false);
@@ -93,7 +92,7 @@ export const MessManagementPage: React.FC = () => {
     const initialDate = today.startsWith(activePeriod) ? today : `${activePeriod}-01`;
     setMealDate(initialDate);
     setMealType(type);
-    setMealRate(type === 'breakfast' ? 50 : type === 'dinner' ? 70 : appSettings.defaultMealRates[type] || 50);
+    setMealRate(String(type === 'breakfast' ? 50 : type === 'dinner' ? 70 : appSettings.defaultMealRates[type] || 50));
     setMealNotes('');
     setMealAttended(true);
     setMealModalOpen(true);
@@ -101,7 +100,7 @@ export const MessManagementPage: React.FC = () => {
 
   // Fixed Fee Modal state
   const [fixedModalOpen, setFixedModalOpen] = useState(false);
-  const [fixedFeeInput, setFixedFeeInput] = useState(fixedAmount);
+  const [fixedFeeInput, setFixedFeeInput] = useState<string>(String(fixedAmount));
   const [fixedStatus, setFixedStatus] = useState<HostelPaymentStatus>(
     dbPeriod?.fixedPaymentStatus || currentConfig?.fixedMessFee?.paymentStatus || 'paid'
   );
@@ -119,7 +118,7 @@ export const MessManagementPage: React.FC = () => {
       );
       if (periodRes.success && periodRes.data?.period) {
         setDbPeriod(periodRes.data.period);
-        setFixedFeeInput((periodRes.data.period.fixedFeePaise || 320000) / 100);
+        setFixedFeeInput(String((periodRes.data.period.fixedFeePaise || 320000) / 100));
         if (periodRes.data.period.fixedPaymentStatus) {
           setFixedStatus(periodRes.data.period.fixedPaymentStatus);
         }
@@ -161,6 +160,11 @@ export const MessManagementPage: React.FC = () => {
 
   const handleAddMeal = async (e: React.FormEvent) => {
     e.preventDefault();
+    const numericRate = mealRate.trim() === '' ? NaN : Number(mealRate);
+    if (!Number.isFinite(numericRate) || numericRate < 0) {
+      setFeedback({ type: 'error', message: 'Please enter a valid meal amount.' });
+      return;
+    }
     setSubmittingMeal(true);
     setFeedback(null);
 
@@ -169,7 +173,7 @@ export const MessManagementPage: React.FC = () => {
         billingPeriod: activePeriod,
         date: mealDate,
         mealType,
-        ratePaise: Math.round(mealRate * 100),
+        ratePaise: Math.round(numericRate * 100),
         attended: mealAttended,
         notes: mealNotes,
       });
@@ -182,7 +186,7 @@ export const MessManagementPage: React.FC = () => {
         billingPeriod: activePeriod,
         date: mealDate,
         mealType,
-        rate: mealRate,
+        rate: numericRate,
         attended: mealAttended,
         notes: mealNotes,
       });
@@ -207,22 +211,27 @@ export const MessManagementPage: React.FC = () => {
 
   const handleSaveFixedFee = async (e: React.FormEvent) => {
     e.preventDefault();
+    const numericFixed = fixedFeeInput.trim() === '' ? NaN : Number(fixedFeeInput);
+    if (!Number.isFinite(numericFixed) || numericFixed <= 0) {
+      setFeedback({ type: 'error', message: 'Please enter a valid positive fixed fee amount.' });
+      return;
+    }
     setSubmittingFixed(true);
     setFeedback(null);
 
     try {
       await apiClient.patch(`/admin/mess/periods/${activePeriod}`, {
         billingMode: 'fixed',
-        fixedFeePaise: Math.round(fixedFeeInput * 100),
+        fixedFeePaise: Math.round(numericFixed * 100),
         fixedPaymentStatus: fixedStatus,
         remarks: fixedRemarks,
       });
-      setFeedback({ type: 'success', message: `Fixed mess fee configured to ${formatINR(fixedFeeInput)}.` });
+      setFeedback({ type: 'success', message: `Fixed mess fee configured to ${formatINR(numericFixed)}.` });
       await fetchMessData();
     } catch (err: any) {
       setFeedback({ type: 'error', message: err.message || 'Failed to update fixed mess fee.' });
     } finally {
-      updateFixedMessFee(activePeriod, fixedFeeInput, fixedStatus, fixedRemarks);
+      updateFixedMessFee(activePeriod, numericFixed, fixedStatus, fixedRemarks);
       setSubmittingFixed(false);
       setFixedModalOpen(false);
     }
@@ -325,17 +334,6 @@ export const MessManagementPage: React.FC = () => {
         </div>
       )}
 
-      {/* Deduplication Anti-Double-Billing Warning Banner */}
-      <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-200 flex items-start gap-3.5 text-xs text-amber-950 shadow-xs">
-        <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <strong className="text-amber-950 block font-bold text-xs">Anti-Duplication Billing Rule:</strong>
-          <p className="text-amber-900/90 text-xs leading-relaxed">
-            The hostel dining engine supports two mutually exclusive modes. When a <strong className="text-amber-950 font-bold">Fixed Monthly Mess Fee</strong> is recorded, individual meal attendance records do not add duplicate food charges. When <strong className="text-amber-950 font-bold">Per-Meal Billing</strong> is enabled, total dining cost is dynamically aggregated from verified meal attendances.
-          </p>
-        </div>
-      </div>
-
       {/* Dedicated Hostel Meal Daily Logging Engine */}
       <DailyExpenseQuickLogger mode="mess-only" onDataChanged={fetchMessData} />
 
@@ -424,7 +422,7 @@ export const MessManagementPage: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-600 uppercase tracking-wider text-[11px]">
+              <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-600 text-[11px]">
                 <th className="py-3 px-4 font-semibold">Date</th>
                 <th className="py-3 px-4 font-semibold">Meal Type</th>
                 <th className="py-3 px-4 font-semibold">Unit Rate (INR)</th>
@@ -555,7 +553,7 @@ export const MessManagementPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setMealType('breakfast');
-                  setMealRate(50);
+                  setMealRate('50');
                 }}
                 className={`py-2 px-3 rounded-xl text-xs font-medium border transition-colors flex items-center justify-center gap-1.5 ${
                   mealType === 'breakfast'
@@ -569,7 +567,7 @@ export const MessManagementPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setMealType('dinner');
-                  setMealRate(70);
+                  setMealRate('70');
                 }}
                 className={`py-2 px-3 rounded-xl text-xs font-medium border transition-colors flex items-center justify-center gap-1.5 ${
                   mealType === 'dinner'
@@ -583,7 +581,7 @@ export const MessManagementPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setMealType('lunch');
-                  setMealRate(70);
+                  setMealRate('70');
                 }}
                 className={`py-2 px-3 rounded-xl text-xs font-medium border transition-colors flex items-center justify-center gap-1.5 ${
                   mealType === 'lunch'
@@ -597,7 +595,7 @@ export const MessManagementPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setMealType('snacks');
-                  setMealRate(25);
+                  setMealRate('25');
                 }}
                 className={`py-2 px-3 rounded-xl text-xs font-medium border transition-colors flex items-center justify-center gap-1.5 ${
                   mealType === 'snacks'
@@ -612,9 +610,15 @@ export const MessManagementPage: React.FC = () => {
 
           <Input
             label="Manual Money / Charge (₹ INR)"
-            type="number"
+            type="text"
+            inputMode="decimal"
             value={mealRate}
-            onChange={(e) => setMealRate(parseFloat(e.target.value) || 0)}
+            onChange={(e) => {
+              const raw = e.target.value;
+              if (raw === '' || /^\d*(\.\d{0,2})?$/.test(raw)) {
+                setMealRate(raw);
+              }
+            }}
             placeholder="e.g. 40, 80"
             helperText="Enter the exact manual money charged for this meal"
             required
@@ -670,9 +674,16 @@ export const MessManagementPage: React.FC = () => {
         <form onSubmit={handleSaveFixedFee} className="space-y-4">
           <Input
             label="Fixed Mess Fee Amount (INR)"
-            type="number"
+            type="text"
+            inputMode="decimal"
+            placeholder="3200"
             value={fixedFeeInput}
-            onChange={(e) => setFixedFeeInput(parseFloat(e.target.value) || 0)}
+            onChange={(e) => {
+              const raw = e.target.value;
+              if (raw === '' || /^\d*(\.\d{0,2})?$/.test(raw)) {
+                setFixedFeeInput(raw);
+              }
+            }}
             required
           />
 
