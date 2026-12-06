@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Wallet,
   Home,
@@ -13,7 +13,6 @@ import {
   FileText,
   ShieldCheck,
   RefreshCw,
-  Lock,
 } from 'lucide-react';
 import { useDemoData } from '../context/DemoDataContext';
 import { useAuth } from '../context/AuthContext';
@@ -27,6 +26,7 @@ import { CategoryBreakdownBarChart } from '../components/charts/CategoryBreakdow
 import { MonthOverMonthComparisonChart } from '../components/charts/MonthOverMonthComparisonChart';
 import { formatINR } from '../utils/currency';
 import { apiClient } from '../services/apiClient';
+import { getCurrentMonthIST } from '../utils/plates';
 
 interface PublicDashboardPayload {
   billingPeriod: string;
@@ -89,12 +89,28 @@ interface PublicDashboardPayload {
       percentageChange: number | null;
     };
   };
+  mealBreakdown?: {
+    breakfastPaise: number;
+    breakfastCount: number;
+    dinnerPaise: number;
+    dinnerCount: number;
+    byDate?: Record<
+      string,
+      {
+        breakfastPaise: number;
+        dinnerPaise: number;
+        totalPaise: number;
+        mealCount: number;
+      }
+    >;
+  };
   insights?: string[];
 }
 
 export const PublicDashboardPage: React.FC = () => {
   const {
     activePeriod,
+    setActivePeriod,
     currentSummary,
     dailySpendingTrend,
     categoryBreakdown,
@@ -103,6 +119,15 @@ export const PublicDashboardPage: React.FC = () => {
   } = useDemoData();
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const currentMonth = getCurrentMonthIST();
+  const effectivePeriod = isAdmin ? activePeriod : currentMonth;
+
+  useEffect(() => {
+    if (!isAdmin && activePeriod !== currentMonth) {
+      setActivePeriod(currentMonth);
+    }
+  }, [isAdmin, activePeriod, currentMonth, setActivePeriod]);
 
   const [publicData, setPublicData] = useState<PublicDashboardPayload | null>(null);
   const [loading, setLoading] = useState(false);
@@ -112,7 +137,7 @@ export const PublicDashboardPage: React.FC = () => {
       setLoading(true);
       const res = await apiClient.get<{ success: boolean; data: PublicDashboardPayload }>(
         '/public/overview',
-        { params: { period: activePeriod } }
+        { params: { period: effectivePeriod } }
       );
       if (res.success && res.data) {
         setPublicData(res.data);
@@ -122,11 +147,23 @@ export const PublicDashboardPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [activePeriod]);
+  }, [effectivePeriod]);
 
   useEffect(() => {
     void fetchPublicOverview();
   }, [fetchPublicOverview]);
+
+  useEffect(() => {
+    if (!location.hash) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const id = location.hash.slice(1);
+    const timer = window.setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [location.hash, location.key]);
 
   const handleExportCsv = async () => {
     if (!isAdmin) {
@@ -222,12 +259,20 @@ export const PublicDashboardPage: React.FC = () => {
             />
           </div>
           <p className="text-xs text-neutral-600 mt-1">
-            Clean read-only overview of monthly expenses · Baseline Room Fee ₹2,600/mo · Currency: INR (₹)
+            {isAdmin
+              ? 'Full overview of monthly expenses · Baseline Room Fee ₹2,600/mo · Currency: INR (₹)'
+              : 'Read-only current month overview of hostel mess and outside spending · Currency: INR (₹)'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <MonthSelector showPublicationBadge={false} />
+          {isAdmin ? (
+            <MonthSelector showPublicationBadge={false} />
+          ) : (
+            <span className="px-3 py-1.5 rounded-lg bg-white border border-neutral-200 text-xs font-medium text-neutral-700 tabular-nums">
+              Current month · {currentMonth}
+            </span>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -236,63 +281,59 @@ export const PublicDashboardPage: React.FC = () => {
           >
             Refresh
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            iconLeft={
-              isAdmin ? (
-                <FileSpreadsheet className="w-4 h-4 text-emerald-700" strokeWidth={1.5} />
-              ) : (
-                <Lock className="w-3.5 h-3.5 text-neutral-500" strokeWidth={1.5} />
-              )
-            }
-            onClick={handleExportCsv}
-            title={isAdmin ? 'Export CSV report' : 'Admin login required to export CSV'}
-          >
-            Export CSV
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            iconLeft={
-              isAdmin ? (
-                <FileText className="w-4 h-4" strokeWidth={1.5} />
-              ) : (
-                <Lock className="w-3.5 h-3.5" strokeWidth={1.5} />
-              )
-            }
-            onClick={handleExportPdf}
-            title={isAdmin ? 'Download PDF report' : 'Admin login required to download PDF'}
-          >
-            Download PDF
-          </Button>
+          {isAdmin && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                iconLeft={<FileSpreadsheet className="w-4 h-4 text-emerald-700" strokeWidth={1.5} />}
+                onClick={handleExportCsv}
+                title="Export CSV report"
+              >
+                Export CSV
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                iconLeft={<FileText className="w-4 h-4" strokeWidth={1.5} />}
+                onClick={handleExportPdf}
+                title="Download PDF report"
+              >
+                Download PDF
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
-      {/* 9 Verified Financial KPI Cards */}
+      {/* Verified Financial KPI Cards (Room Fees & Budgets Hidden for Public View) */}
       <section aria-label="Monthly Expense Summary" className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-medium text-neutral-500">
-            Monthly Expense Summary · {activePeriod}
+            Monthly Expense Summary · {effectivePeriod}
           </h2>
-          <span className="text-xs text-neutral-500 font-mono tabular-nums">9 Metrics</span>
+          <span className="text-xs text-neutral-500 font-mono tabular-nums">
+            {isAdmin ? '9 Metrics' : '5 Public Metrics'}
+          </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <StatCard
-            title="1. Hostel Room Fee"
-            amount={hostelFee}
-            subtitle="₹2,600 Default Baseline"
-            icon={<Home className="w-4 h-4" strokeWidth={1.5} />}
-            iconBgColor="bg-neutral-100 text-neutral-800 border border-neutral-200"
-            statusBadge={{
-              text: publicData?.paymentLedger ? publicData.paymentLedger.hostelStatus : 'pending',
-              variant: publicData?.paymentLedger?.hostelStatus === 'paid' ? 'paid' : 'pending',
-            }}
-          />
+          {isAdmin && (
+            <StatCard
+              title="1. Hostel Room Fee"
+              amount={hostelFee}
+              subtitle="₹2,600 Default Baseline"
+              icon={<Home className="w-4 h-4" strokeWidth={1.5} />}
+              iconBgColor="bg-neutral-100 text-neutral-800 border border-neutral-200"
+              statusBadge={{
+                text: publicData?.paymentLedger ? publicData.paymentLedger.hostelStatus : 'pending',
+                variant: publicData?.paymentLedger?.hostelStatus === 'paid' ? 'paid' : 'pending',
+              }}
+            />
+          )}
 
           <StatCard
-            title="2. Mess Dining Expenses"
+            title={isAdmin ? '2. Mess Dining Expenses' : '1. Mess Dining Expenses'}
             amount={messExpense}
             subtitle={
               publicData?.paymentLedger?.messMode === 'fixed'
@@ -308,7 +349,7 @@ export const PublicDashboardPage: React.FC = () => {
           />
 
           <StatCard
-            title="3. Outside Spending"
+            title={isAdmin ? '3. Outside Spending' : '2. Outside Spending'}
             amount={outsideExpense}
             subtitle="Snacks, street food & deliveries"
             icon={<Receipt className="w-4 h-4" strokeWidth={1.5} />}
@@ -316,48 +357,52 @@ export const PublicDashboardPage: React.FC = () => {
           />
 
           <StatCard
-            title="4. Total Recognized Spend"
-            amount={totalExpense}
-            subtitle="Hostel + Mess + Outside"
+            title={isAdmin ? '4. Total Recognized Spend' : '3. Mess + Outside Total'}
+            amount={isAdmin ? totalExpense : messExpense + outsideExpense}
+            subtitle={isAdmin ? 'Hostel + Mess + Outside' : 'Mess Dining + Outside Living'}
             icon={<Wallet className="w-4 h-4" strokeWidth={1.5} />}
             highlight
           />
 
-          <StatCard
-            title="5. Monthly Budget Target"
-            amount={budget}
-            subtitle={budget > 0 ? 'Configured ceiling' : 'No budget limit set'}
-            icon={<PiggyBank className="w-4 h-4" strokeWidth={1.5} />}
-          />
+          {isAdmin && (
+            <>
+              <StatCard
+                title="5. Monthly Budget Target"
+                amount={budget}
+                subtitle={budget > 0 ? 'Configured ceiling' : 'No budget limit set'}
+                icon={<PiggyBank className="w-4 h-4" strokeWidth={1.5} />}
+              />
+
+              <StatCard
+                title="6. Remaining Budget"
+                amount={remaining}
+                subtitle={isOverBudget ? 'Over budget' : 'Available balance'}
+                icon={<TrendingDown className="w-4 h-4" strokeWidth={1.5} />}
+                alert={isOverBudget}
+              />
+
+              <StatCard
+                title="7. Budget Utilization"
+                amount={0}
+                subtitle={`${utilization.toFixed(1)}% of monthly budget`}
+                icon={<TrendingUp className="w-4 h-4" strokeWidth={1.5} />}
+                statusBadge={{
+                  text: `${utilization.toFixed(1)}%`,
+                  variant: isOverBudget ? 'suspended' : 'active',
+                }}
+              />
+            </>
+          )}
 
           <StatCard
-            title="6. Remaining Budget"
-            amount={remaining}
-            subtitle={isOverBudget ? 'Over budget' : 'Available balance'}
-            icon={<TrendingDown className="w-4 h-4" strokeWidth={1.5} />}
-            alert={isOverBudget}
-          />
-
-          <StatCard
-            title="7. Budget Utilization"
-            amount={0}
-            subtitle={`${utilization.toFixed(1)}% of monthly budget`}
-            icon={<TrendingUp className="w-4 h-4" strokeWidth={1.5} />}
-            statusBadge={{
-              text: `${utilization.toFixed(1)}%`,
-              variant: isOverBudget ? 'suspended' : 'active',
-            }}
-          />
-
-          <StatCard
-            title="8. Average Daily Spend"
+            title={isAdmin ? '8. Average Daily Spend' : '4. Average Daily Spend'}
             amount={averageDaily}
             subtitle={averageDailySubtitle}
             icon={<Calendar className="w-4 h-4" strokeWidth={1.5} />}
           />
 
           <StatCard
-            title="9. Highest Spending Day"
+            title={isAdmin ? '9. Highest Spending Day' : '5. Highest Spending Day'}
             amount={highestDayAmount}
             subtitle={highestDaySubtitle}
             icon={<Calendar className="w-4 h-4" strokeWidth={1.5} />}
@@ -366,24 +411,26 @@ export const PublicDashboardPage: React.FC = () => {
       </section>
 
       {/* Day-Wise Total Expense Breakdown */}
-      <section aria-label="Day-Wise Expense Totals" className="rounded-2xl bg-white border border-neutral-200 overflow-hidden">
+      <section id="day-wise" aria-label="Day-Wise Expense Totals" className="scroll-mt-20 rounded-2xl bg-white border border-neutral-200 overflow-hidden">
         <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between gap-4">
           <div>
             <h2 className="text-base font-semibold text-neutral-900">
-              Day-Wise Total Expenses · {activePeriod}
+              Day-Wise Total Expenses · {effectivePeriod}
             </h2>
             <p className="text-xs text-neutral-500 mt-0.5">
-              Daily total recognized expenditure across hostel room fee, mess meals, and outside spending
+              {isAdmin
+                ? 'Daily total recognized expenditure across hostel room fee, mess meals, and outside spending'
+                : 'Daily hostel mess and outside spending totals'}
             </p>
           </div>
           <span className="text-xs font-mono tabular-nums font-semibold text-neutral-900 bg-neutral-100 px-2.5 py-1 rounded border border-neutral-200">
-            Total: {formatINR(totalExpense)}
+            Total: {formatINR(isAdmin ? totalExpense : messExpense + outsideExpense)}
           </span>
         </div>
 
-        {dailyChartData.filter((d) => d.total > 0).length === 0 ? (
+        {dailyChartData.filter((d) => (isAdmin ? d.total : d.mess + d.outside) > 0).length === 0 ? (
           <div className="p-8 text-center text-xs text-neutral-500">
-            No daily expenses recorded for {activePeriod} yet.
+            No daily expenses recorded for {effectivePeriod} yet.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -391,7 +438,7 @@ export const PublicDashboardPage: React.FC = () => {
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-500 text-[11px]">
                   <th className="py-3 px-6 font-medium">Date</th>
-                  <th className="py-3 px-4 font-medium text-right">Hostel Fee</th>
+                  {isAdmin && <th className="py-3 px-4 font-medium text-right">Hostel Fee</th>}
                   <th className="py-3 px-4 font-medium text-right">Mess Dining</th>
                   <th className="py-3 px-4 font-medium text-right">Outside</th>
                   <th className="py-3 px-6 font-medium text-right">Day Total</th>
@@ -399,15 +446,17 @@ export const PublicDashboardPage: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-neutral-200">
                 {dailyChartData
-                  .filter((d) => d.total > 0)
+                  .filter((d) => (isAdmin ? d.total : d.mess + d.outside) > 0)
                   .map((day) => (
                     <tr key={day.date} className="hover:bg-neutral-50 transition-colors">
                       <td className="py-3 px-6 font-mono tabular-nums font-medium text-neutral-900">
                         {day.date}
                       </td>
-                      <td className="py-3 px-4 font-mono tabular-nums text-right text-neutral-600">
-                        {day.hostel > 0 ? formatINR(day.hostel) : '—'}
-                      </td>
+                      {isAdmin && (
+                        <td className="py-3 px-4 font-mono tabular-nums text-right text-neutral-600">
+                          {day.hostel > 0 ? formatINR(day.hostel) : '—'}
+                        </td>
+                      )}
                       <td className="py-3 px-4 font-mono tabular-nums text-right text-emerald-700">
                         {day.mess > 0 ? formatINR(day.mess) : '—'}
                       </td>
@@ -415,7 +464,7 @@ export const PublicDashboardPage: React.FC = () => {
                         {day.outside > 0 ? formatINR(day.outside) : '—'}
                       </td>
                       <td className="py-3 px-6 font-mono tabular-nums text-right font-semibold text-neutral-900">
-                        {formatINR(day.total)}
+                        {formatINR(isAdmin ? day.total : day.mess + day.outside)}
                       </td>
                     </tr>
                   ))}
@@ -423,10 +472,12 @@ export const PublicDashboardPage: React.FC = () => {
               <tfoot>
                 <tr className="border-t border-neutral-200 bg-neutral-50 font-semibold text-neutral-900">
                   <td className="py-3 px-6">Month Total</td>
-                  <td className="py-3 px-4 font-mono tabular-nums text-right">{formatINR(hostelFee)}</td>
+                  {isAdmin && <td className="py-3 px-4 font-mono tabular-nums text-right">{formatINR(hostelFee)}</td>}
                   <td className="py-3 px-4 font-mono tabular-nums text-right text-emerald-700">{formatINR(messExpense)}</td>
                   <td className="py-3 px-4 font-mono tabular-nums text-right text-amber-700">{formatINR(outsideExpense)}</td>
-                  <td className="py-3 px-6 font-mono tabular-nums text-right">{formatINR(totalExpense)}</td>
+                  <td className="py-3 px-6 font-mono tabular-nums text-right">
+                    {formatINR(isAdmin ? totalExpense : messExpense + outsideExpense)}
+                  </td>
                 </tr>
               </tfoot>
             </table>
@@ -484,7 +535,7 @@ export const PublicDashboardPage: React.FC = () => {
           </div>
 
           <ExpenseDistributionDonutChart
-            hostelFee={hostelFee}
+            hostelFee={isAdmin ? hostelFee : 0}
             messExpense={messExpense}
             outsideExpense={outsideExpense}
           />
@@ -492,7 +543,7 @@ export const PublicDashboardPage: React.FC = () => {
       </div>
 
       {/* Outside Spending Category Breakdown & MoM Comparison */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div id="outside" className="scroll-mt-20 grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
           <div className="flex items-center justify-between">
             <div>
@@ -551,7 +602,9 @@ export const PublicDashboardPage: React.FC = () => {
         <div className="space-y-0.5">
           <strong className="text-neutral-900 block text-xs">Edu Ledger Read-Only User View</strong>
           <p className="text-neutral-600 text-[11px] leading-relaxed">
-            Hostel accommodation charges (defaulting to <strong>₹2,600/month</strong>) remain cleanly separated from mess dining totals and outside expenses. Only verified Admin sessions can add or edit entries.
+            {isAdmin
+              ? 'Hostel accommodation charges (defaulting to ₹2,600/month) remain cleanly separated from mess dining totals and outside expenses. Only verified Admin sessions can add or edit entries.'
+              : 'Confidential hostel room fees, student payment ledgers, budgets, and reports are restricted to Admin accounts. Only verified Admin sessions can add or edit entries.'}
           </p>
         </div>
       </div>
