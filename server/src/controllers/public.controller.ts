@@ -2,6 +2,104 @@ import { Request, Response, NextFunction } from 'express';
 import { PublishedReport } from '../models/PublishedReport.js';
 import * as analyticsService from '../services/analytics.service.js';
 import * as reportService from '../services/report.service.js';
+import { getLogicalMonthInTimeZone } from '../utils/date.js';
+
+function isAdminRequest(req: Request): boolean {
+  return req.user?.role === 'admin' || req.user?.role === 'super_admin';
+}
+
+function sanitizePublicAnalytics(
+  analytics: Awaited<ReturnType<typeof analyticsService.calculatePeriodAnalytics>>,
+  includeConfidential: boolean
+) {
+  if (includeConfidential) {
+    return {
+      kpis: analytics.kpis,
+      paymentLedger: {
+        totalChargedPaise: analytics.paymentLedger.totalChargedPaise,
+        totalPaidPaise: analytics.paymentLedger.totalPaidPaise,
+        totalOutstandingPaise: analytics.paymentLedger.totalOutstandingPaise,
+        hostelStatus: analytics.paymentLedger.hostel.status,
+        messMode: analytics.paymentLedger.mess.mode,
+      },
+      charts: analytics.charts,
+      insights: analytics.insights,
+      mealBreakdown: analytics.mealBreakdown,
+    };
+  }
+
+  // Strip confidential hostel room fees, budgets, payment statuses, and debt balances from public responses
+  const publicTotalPaise = analytics.kpis.messExpenditurePaise + analytics.kpis.outsideSpendingPaise;
+  const publicDailyTrend = analytics.charts.dailyTrend.map((d) => ({
+    ...d,
+    hostelPaise: 0,
+    totalPaise: d.messPaise + d.outsidePaise,
+  }));
+
+  const publicPeakDay = publicDailyTrend.reduce<{
+    date: string;
+    amountPaise: number;
+    breakdown: { hostelPaise: number; messPaise: number; outsidePaise: number };
+  } | null>((best, d) => {
+    if (d.totalPaise <= 0) return best;
+    if (!best || d.totalPaise > best.amountPaise) {
+      return {
+        date: d.date,
+        amountPaise: d.totalPaise,
+        breakdown: {
+          hostelPaise: 0,
+          messPaise: d.messPaise,
+          outsidePaise: d.outsidePaise,
+        },
+      };
+    }
+    return best;
+  }, null);
+
+  return {
+    kpis: {
+      hostelAccommodationChargesPaise: 0,
+      messExpenditurePaise: analytics.kpis.messExpenditurePaise,
+      outsideSpendingPaise: analytics.kpis.outsideSpendingPaise,
+      totalRecognizedExpenditurePaise: publicTotalPaise,
+      monthlyBudgetPaise: 0,
+      remainingBudgetPaise: null,
+      budgetUtilizationPct: 0,
+      isOverBudget: false,
+      averageDailySpending: {
+        amountPaise: Math.round(publicTotalPaise / Math.max(1, analytics.kpis.averageDailySpending.daysElapsed)),
+        daysElapsed: analytics.kpis.averageDailySpending.daysElapsed,
+        daysInMonth: analytics.kpis.averageDailySpending.daysInMonth,
+        explanation: `Mess + outside average across ${analytics.kpis.averageDailySpending.daysElapsed} elapsed day(s)`,
+      },
+      highestSpendingDay: publicPeakDay,
+    },
+    paymentLedger: {
+      messMode: analytics.paymentLedger.mess.mode,
+    },
+    charts: {
+      dailyTrend: publicDailyTrend,
+      outsideCategoryBreakdown: analytics.charts.outsideCategoryBreakdown,
+      momComparison: {
+        previousPeriod: analytics.charts.momComparison.previousPeriod,
+        hasPreviousData: false,
+        currentTotalPaise: publicTotalPaise,
+        previousTotalPaise: 0,
+        absoluteChangePaise: 0,
+        percentageChange: null,
+      },
+    },
+    insights: [],
+    mealBreakdown: analytics.mealBreakdown,
+  };
+}
+function resolveAllowedPeriod(req: Request): string {
+  const currentMonth = getLogicalMonthInTimeZone();
+  if (!isAdminRequest(req)) return currentMonth;
+  return typeof req.query.period === 'string' && req.query.period.trim()
+    ? req.query.period.trim()
+    : currentMonth;
+}
 
 export const getPublicDashboard = async (
   req: Request,
@@ -9,10 +107,8 @@ export const getPublicDashboard = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const period =
-      typeof req.query.period === 'string' && req.query.period.trim()
-        ? req.query.period.trim()
-        : `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+    const period = resolveAllowedPeriod(req);
+    const includeConfidential = isAdminRequest(req);
 
     const report = await PublishedReport.findOne({ billingPeriod: period, isPublished: true });
 
@@ -29,6 +125,7 @@ export const getPublicDashboard = async (
     }
 
     const analytics = await analyticsService.calculatePeriodAnalytics(period);
+    const payload = sanitizePublicAnalytics(analytics, includeConfidential);
 
     res.status(200).json({
       success: true,
@@ -36,17 +133,7 @@ export const getPublicDashboard = async (
         billingPeriod: analytics.billingPeriod,
         isPublished: true,
         publishedAt: report.publishedAt || analytics.publishedAt,
-        kpis: analytics.kpis,
-        paymentLedger: {
-          totalChargedPaise: analytics.paymentLedger.totalChargedPaise,
-          totalPaidPaise: analytics.paymentLedger.totalPaidPaise,
-          totalOutstandingPaise: analytics.paymentLedger.totalOutstandingPaise,
-          hostelStatus: analytics.paymentLedger.hostel.status,
-          messMode: analytics.paymentLedger.mess.mode,
-        },
-        charts: analytics.charts,
-        insights: analytics.insights,
-        mealBreakdown: analytics.mealBreakdown,
+        ...payload,
       },
     });
   } catch (error) {
@@ -55,7 +142,7 @@ export const getPublicDashboard = async (
 };
 
 /**
- * Sanitized live expense overview for User View (no login required, zero PII/audit logs).
+ * Sanitized live expense overview for User View (no login required, zero PII/room fees/budgets/audit logs).
  */
 export const getPublicOverview = async (
   req: Request,
@@ -63,15 +150,14 @@ export const getPublicOverview = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const period =
-      typeof req.query.period === 'string' && req.query.period.trim()
-        ? req.query.period.trim()
-        : `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+    const period = resolveAllowedPeriod(req);
+    const includeConfidential = isAdminRequest(req);
 
     const [report, analytics] = await Promise.all([
       PublishedReport.findOne({ billingPeriod: period, isPublished: true }).lean(),
       analyticsService.calculatePeriodAnalytics(period),
     ]);
+    const payload = sanitizePublicAnalytics(analytics, includeConfidential);
 
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, private');
     res.status(200).json({
@@ -80,17 +166,7 @@ export const getPublicOverview = async (
         billingPeriod: analytics.billingPeriod,
         isPublished: Boolean(report?.isPublished),
         publishedAt: report?.publishedAt || analytics.publishedAt,
-        kpis: analytics.kpis,
-        paymentLedger: {
-          totalChargedPaise: analytics.paymentLedger.totalChargedPaise,
-          totalPaidPaise: analytics.paymentLedger.totalPaidPaise,
-          totalOutstandingPaise: analytics.paymentLedger.totalOutstandingPaise,
-          hostelStatus: analytics.paymentLedger.hostel.status,
-          messMode: analytics.paymentLedger.mess.mode,
-        },
-        charts: analytics.charts,
-        insights: analytics.insights,
-        mealBreakdown: analytics.mealBreakdown,
+        ...payload,
       },
     });
   } catch (error) {

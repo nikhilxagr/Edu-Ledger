@@ -203,7 +203,9 @@ describe('MealKhata Feature Parity Modules', () => {
       const overviewRes = await request(app).get('/api/public/overview?period=2026-12');
       expect(overviewRes.status).toBe(200);
       expect(overviewRes.body.success).toBe(true);
-      expect(overviewRes.body.data.kpis.hostelAccommodationChargesPaise).toBe(260000);
+      expect(overviewRes.body.data.kpis.hostelAccommodationChargesPaise).toBe(0);
+      expect(overviewRes.body.data.kpis.monthlyBudgetPaise).toBe(0);
+      expect(overviewRes.body.data.paymentLedger.hostelStatus).toBeUndefined();
       expect(overviewRes.body.data.users).toBeUndefined();
 
       // Normal unauthenticated users are restricted from downloading CSV/PDF reports

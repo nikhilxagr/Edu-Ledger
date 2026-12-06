@@ -6,6 +6,7 @@ import {
   requireSuperAdmin,
   csrfOriginProtection,
 } from '../middleware/auth.middleware.js';
+import { getLogicalMonthInTimeZone } from '../utils/date.js';
 import { messSettlementService } from '../services/messSettlement.service.js';
 import { unifiedFinanceService } from '../services/unifiedFinance.service.js';
 import { assertSafeStudentId } from '../utils/studentId.js';
@@ -13,9 +14,11 @@ import { broadcastDomainEvent } from '../socket.js';
 
 export const messPaymentRoutes = Router();
 
-messPaymentRoutes.get('/summary/:month', async (req: Request, res: Response, next: NextFunction) => {
+messPaymentRoutes.get('/summary/:month', requireAuthenticatedUser, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    res.status(200).json({ success: true, data: await messSettlementService.getMessMonthSummary(String(req.params.month)) });
+    const isAdmin = req.user?.role === 'admin' || req.user?.role === 'super_admin';
+    const targetMonth = isAdmin ? String(req.params.month) : getLogicalMonthInTimeZone();
+    res.status(200).json({ success: true, data: await messSettlementService.getMessMonthSummary(targetMonth) });
   } catch (err) {
     next(err);
   }
@@ -37,7 +40,7 @@ messPaymentRoutes.put('/settings', csrfOriginProtection, requireAuthenticatedUse
   }
 });
 
-messPaymentRoutes.post('/prepare', csrfOriginProtection, requireAuthenticatedUser, requireMemberOrAbove, async (req: Request, res: Response, next: NextFunction) => {
+messPaymentRoutes.post('/prepare', csrfOriginProtection, requireAuthenticatedUser, requireAdminOrAbove, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const rawId = req.user!.role === 'member' ? req.user!.memberId : String(req.body?.memberId || '');
     const memberId = assertSafeStudentId(rawId);
@@ -48,7 +51,7 @@ messPaymentRoutes.post('/prepare', csrfOriginProtection, requireAuthenticatedUse
   }
 });
 
-messPaymentRoutes.post('/', csrfOriginProtection, requireAuthenticatedUser, requireMemberOrAbove, async (req: Request, res: Response, next: NextFunction) => {
+messPaymentRoutes.post('/', csrfOriginProtection, requireAuthenticatedUser, requireAdminOrAbove, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const rawId = req.user!.role === 'member' ? req.user!.memberId : String(req.body?.memberId || '');
     const memberId = assertSafeStudentId(rawId);
@@ -80,7 +83,7 @@ messPaymentRoutes.post('/:paymentId/void', csrfOriginProtection, requireAuthenti
 
 export const settlementRoutes = Router();
 
-settlementRoutes.get('/:month', async (req: Request, res: Response, next: NextFunction) => {
+settlementRoutes.get('/:month', requireAuthenticatedUser, async (req: Request, res: Response, next: NextFunction) => {
   try {
     res.status(200).json({ success: true, data: await messSettlementService.getSettlementStatus(String(req.params.month)) });
   } catch (err) {
