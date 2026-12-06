@@ -64,8 +64,8 @@ export const AdminLayout: React.FC = () => {
   const secondaryMobileLinks = navItems.slice(4);
 
   return (
-    <div className="h-screen overflow-hidden bg-[#fafafa] text-neutral-900 flex flex-col font-sans">
-      <div className="flex-1 flex min-h-0 overflow-hidden">
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden bg-[#fafafa] text-neutral-900 flex flex-col font-sans">
+      <div className="flex-1 flex min-h-0 lg:overflow-hidden">
         {/* Desktop Sidebar (Static Viewport Height) */}
         <aside aria-label="Admin Sidebar" className="hidden lg:flex lg:flex-col w-64 h-full border-r border-neutral-200 bg-white shrink-0">
           {/* Sidebar Header */}
@@ -148,8 +148,8 @@ export const AdminLayout: React.FC = () => {
 
         {/* Content Area with Static Top Navbar & Independent Scrollable Main */}
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
-          {/* Static Top Navbar (Clean Brand on Mobile, No Hamburger) */}
-          <header className="h-14 sm:h-16 shrink-0 border-b border-neutral-200 bg-white px-4 sm:px-6 lg:px-8 flex items-center justify-between z-30">
+          {/* Top Navbar (Sticky on Mobile, Static on Desktop) */}
+          <header className="sticky top-0 lg:static h-14 sm:h-16 shrink-0 border-b border-neutral-200 bg-white px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 z-30">
             <div className="flex items-center gap-2.5 min-w-0">
               <Link to="/admin" className="flex lg:hidden items-center gap-2 min-w-0">
                 <BrandMark size="sm" />
@@ -176,16 +176,16 @@ export const AdminLayout: React.FC = () => {
           </header>
 
           {/* Scrollable Main Nested Admin Content */}
-          <main className="flex-1 overflow-y-auto min-h-0">
+          <main className="flex-1 min-h-0 pb-20 lg:pb-0 lg:overflow-y-auto">
             <div className="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
               <Outlet />
             </div>
           </main>
 
-          {/* Mobile Bottom Tab Bar (No Hamburger Needed) */}
+          {/* Always-Visible Fixed Mobile Bottom Tab Bar */}
           <nav
             aria-label="Mobile Admin Bottom Navigation"
-            className="lg:hidden shrink-0 border-t border-neutral-200 bg-white px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] z-40"
+            className="lg:hidden fixed bottom-0 inset-x-0 border-t border-neutral-200 bg-white px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] z-40"
           >
             <div className="grid grid-cols-5 gap-1">
               {primaryMobileTabs.map((tab) => (

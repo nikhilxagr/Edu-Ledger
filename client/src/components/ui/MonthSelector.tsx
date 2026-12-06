@@ -24,8 +24,8 @@ export const MonthSelector: React.FC<MonthSelectorProps> = ({
   const isPublished = currentConfig?.isPublished ?? false;
 
   return (
-    <div className={`inline-flex items-center gap-3 bg-white border border-neutral-200 rounded-xl px-3 py-1.5 ${className}`}>
-      <div className="flex items-center gap-2 text-neutral-500">
+    <div className={`inline-flex items-center gap-2 sm:gap-3 bg-white border border-neutral-200 rounded-xl px-2.5 sm:px-3 py-1 sm:py-1.5 ${className}`}>
+      <div className="hidden sm:flex items-center gap-2 text-neutral-500">
         <Calendar className="w-4 h-4 text-neutral-700" strokeWidth={1.5} />
         <span className="text-xs font-medium text-neutral-600">
           Period
@@ -36,7 +36,7 @@ export const MonthSelector: React.FC<MonthSelectorProps> = ({
         <select
           value={activePeriod}
           onChange={(e) => setActivePeriod(e.target.value)}
-          className="appearance-none bg-neutral-50 text-neutral-900 text-sm font-medium rounded-lg pl-3 pr-8 py-1.5 border border-neutral-200 hover:border-neutral-300 focus:outline-none focus:ring-2 focus:ring-neutral-900 cursor-pointer tabular-nums"
+          className="appearance-none bg-neutral-50 text-neutral-900 text-xs sm:text-sm font-medium rounded-lg pl-2.5 sm:pl-3 pr-7 sm:pr-8 py-1.5 border border-neutral-200 hover:border-neutral-300 focus:outline-none focus:ring-2 focus:ring-neutral-900 cursor-pointer tabular-nums"
           aria-label="Select Billing Month"
         >
           {availablePeriods.map((period) => (
@@ -52,6 +52,7 @@ export const MonthSelector: React.FC<MonthSelectorProps> = ({
         <StatusBadge
           status={isPublished ? 'Published' : 'Draft'}
           variant={isPublished ? 'published' : 'draft'}
+          className="hidden sm:inline-flex"
         />
       )}
     </div>

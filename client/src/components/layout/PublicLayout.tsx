@@ -201,8 +201,8 @@ export const PublicLayout: React.FC = () => {
   );
 
   return (
-    <div className="h-screen overflow-hidden bg-[#fafafa] text-neutral-900 flex flex-col font-sans selection:bg-neutral-900 selection:text-white">
-      <div className="flex-1 flex min-h-0 overflow-hidden">
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden bg-[#fafafa] text-neutral-900 flex flex-col font-sans selection:bg-neutral-900 selection:text-white">
+      <div className="flex-1 flex min-h-0 lg:overflow-hidden">
         {/* Static Desktop Left Side Panel */}
         <aside
           aria-label="Primary Sidebar"
@@ -236,7 +236,7 @@ export const PublicLayout: React.FC = () => {
 
         {/* Right Side: Clean Static Header + Scrollable Content + Mobile Bottom Tab Bar */}
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
-          <header className="h-14 shrink-0 border-b border-neutral-200 bg-white px-4 sm:px-6 lg:px-8 flex items-center justify-between z-30">
+          <header className="sticky top-0 lg:static h-14 shrink-0 border-b border-neutral-200 bg-white px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 z-30">
             <div className="flex items-center gap-2.5 min-w-0">
               {/* Mobile Clean Brand (No Hamburger) */}
               <Link to="/" className="flex lg:hidden items-center gap-2.5 min-w-0">
@@ -290,7 +290,7 @@ export const PublicLayout: React.FC = () => {
             </div>
           </header>
 
-          <main className="flex-1 overflow-y-auto min-h-0 flex flex-col">
+          <main className="flex-1 min-h-0 pb-20 lg:pb-0 lg:overflow-y-auto flex flex-col">
             <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
               <Outlet />
             </div>
@@ -319,10 +319,10 @@ export const PublicLayout: React.FC = () => {
             </footer>
           </main>
 
-          {/* Mobile Bottom Navigation Bar (App-style 5 Tabs) */}
+          {/* Always-Visible Fixed Mobile Bottom Navigation Bar */}
           <nav
             aria-label="Mobile Bottom Navigation"
-            className="lg:hidden shrink-0 border-t border-neutral-200 bg-white px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] z-40"
+            className="lg:hidden fixed bottom-0 inset-x-0 border-t border-neutral-200 bg-white px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] z-40"
           >
             <div className="grid grid-cols-5 gap-1">
               {mobileTabs.map((tab) => (
