@@ -88,7 +88,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, variant, class
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${current.bg} ${current.text} ${className}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border whitespace-nowrap shrink-0 ${current.bg} ${current.text} ${className}`}
     >
       <span className={`w-1.5 h-1.5 rounded-full ${current.dot}`} />
       {current.label || status}

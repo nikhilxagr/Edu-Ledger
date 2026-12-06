@@ -116,7 +116,7 @@ export const AdminLayout: React.FC = () => {
                     {currentUser?.fullName || 'Super Admin'}
                   </div>
                   <div className="text-[10px] text-neutral-500 truncate">
-                    {currentUser?.email || 'nikhilagrahari.admin@gmail.com'}
+                    {currentUser?.email || 'Verified session'}
                   </div>
                 </div>
               </div>
@@ -149,7 +149,7 @@ export const AdminLayout: React.FC = () => {
         {/* Content Area with Static Top Navbar & Independent Scrollable Main */}
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
           {/* Top Navbar (Sticky on Mobile, Static on Desktop) */}
-          <header className="sticky top-0 lg:static h-14 sm:h-16 shrink-0 border-b border-neutral-200 bg-white px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 z-30">
+          <header className="sticky top-0 lg:static h-14 sm:h-16 shrink-0 border-b border-neutral-200/90 bg-white/95 backdrop-blur-md shadow-[0_1px_3px_rgba(0,0,0,0.03)] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 z-30">
             <div className="flex items-center gap-2.5 min-w-0">
               <Link to="/admin" className="flex lg:hidden items-center gap-2 min-w-0">
                 <BrandMark size="sm" />
@@ -176,7 +176,7 @@ export const AdminLayout: React.FC = () => {
           </header>
 
           {/* Scrollable Main Nested Admin Content */}
-          <main className="flex-1 min-h-0 pb-20 lg:pb-0 lg:overflow-y-auto">
+          <main className="flex-1 min-h-0 pb-24 lg:pb-0 lg:overflow-y-auto scroll-smooth">
             <div className="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
               <Outlet />
             </div>
@@ -185,7 +185,7 @@ export const AdminLayout: React.FC = () => {
           {/* Always-Visible Fixed Mobile Bottom Tab Bar */}
           <nav
             aria-label="Mobile Admin Bottom Navigation"
-            className="lg:hidden fixed bottom-0 inset-x-0 border-t border-neutral-200 bg-white px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] z-40"
+            className="lg:hidden fixed bottom-0 inset-x-0 border-t border-neutral-200/90 bg-white/95 backdrop-blur-md shadow-[0_-4px_16px_rgba(0,0,0,0.05)] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] z-40"
           >
             <div className="grid grid-cols-5 gap-1">
               {primaryMobileTabs.map((tab) => (
@@ -194,7 +194,7 @@ export const AdminLayout: React.FC = () => {
                   to={tab.href}
                   end={tab.href === '/admin'}
                   className={({ isActive }) =>
-                    `flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
+                    `flex flex-col items-center justify-center gap-0.5 py-2 px-1 rounded-xl text-[11px] font-medium whitespace-nowrap active:scale-95 transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                       isActive
                         ? 'text-neutral-900 font-semibold bg-neutral-100'
                         : 'text-neutral-500 hover:text-neutral-900'
@@ -210,7 +210,7 @@ export const AdminLayout: React.FC = () => {
                 type="button"
                 onClick={() => setMoreOpen(true)}
                 aria-expanded={moreOpen}
-                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
+                className={`flex flex-col items-center justify-center gap-0.5 py-2 px-1 rounded-xl text-[11px] font-medium whitespace-nowrap active:scale-95 transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                   moreOpen ? 'text-neutral-900 font-semibold bg-neutral-100' : 'text-neutral-500 hover:text-neutral-900'
                 }`}
               >

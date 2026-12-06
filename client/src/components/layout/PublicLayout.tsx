@@ -44,9 +44,13 @@ export const PublicLayout: React.FC = () => {
   const navLinks = [
     { label: 'Home', href: '/', icon: <Home className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
     { label: 'Meal Calendar', href: '/calendar', icon: <CalendarDays className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
-    { label: 'Payments', href: '/payments', icon: <CreditCard className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
     { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
-    { label: 'Reports', href: '/reports', icon: <FileText className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+    ...(isAdmin
+      ? [
+          { label: 'Payments', href: '/payments', icon: <CreditCard className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+          { label: 'Reports', href: '/reports', icon: <FileText className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+        ]
+      : []),
   ];
 
   const adminQuickLinks = isAdmin
@@ -72,8 +76,8 @@ export const PublicLayout: React.FC = () => {
         { label: 'Home', href: '/', icon: <Home className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
         { label: 'Calendar', href: '/calendar', icon: <CalendarDays className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
         { label: 'Overview', href: '/dashboard', icon: <LayoutDashboard className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
-        { label: 'Payments', href: '/payments', icon: <CreditCard className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
-        { label: 'Reports', href: '/reports', icon: <FileText className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+        { label: 'Day-Wise', href: '/dashboard#day-wise', icon: <UtensilsCrossed className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+        { label: 'Outside', href: '/dashboard#outside', icon: <Receipt className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
       ];
 
   const activeTitle =
@@ -150,7 +154,7 @@ export const PublicLayout: React.FC = () => {
                 {currentUser?.fullName || 'Super Admin'}
               </div>
               <div className="text-[10px] text-neutral-500 truncate">
-                {currentUser?.email || 'nikhilagrahari.admin@gmail.com'}
+                {currentUser?.email || 'Signed in'}
               </div>
             </div>
           </div>
@@ -236,7 +240,7 @@ export const PublicLayout: React.FC = () => {
 
         {/* Right Side: Clean Static Header + Scrollable Content + Mobile Bottom Tab Bar */}
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
-          <header className="sticky top-0 lg:static h-14 shrink-0 border-b border-neutral-200 bg-white px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 z-30">
+          <header className="sticky top-0 lg:static h-14 shrink-0 border-b border-neutral-200/90 bg-white/95 backdrop-blur-md shadow-[0_1px_3px_rgba(0,0,0,0.03)] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 z-30">
             <div className="flex items-center gap-2.5 min-w-0">
               {/* Mobile Clean Brand (No Hamburger) */}
               <Link to="/" className="flex lg:hidden items-center gap-2.5 min-w-0">
@@ -290,7 +294,7 @@ export const PublicLayout: React.FC = () => {
             </div>
           </header>
 
-          <main className="flex-1 min-h-0 pb-20 lg:pb-0 lg:overflow-y-auto flex flex-col">
+          <main className="flex-1 min-h-0 pb-24 lg:pb-0 lg:overflow-y-auto flex flex-col scroll-smooth">
             <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
               <Outlet />
             </div>
@@ -301,16 +305,25 @@ export const PublicLayout: React.FC = () => {
                   <span className="font-semibold text-neutral-900">Edu Ledger</span>
                   <span>·</span>
                   <span>INR (₹)</span>
-                  <span>·</span>
-                  <span>Hostel baseline ₹2,600/mo</span>
+                  {isAdmin && (
+                    <>
+                      <span>·</span>
+                      <span>Hostel baseline ₹2,600/mo</span>
+                    </>
+                  )}
                 </div>
                 <div className="flex items-center gap-4">
                   <Link to="/dashboard" className="hover:text-neutral-900 transition-colors">
                     Overview
                   </Link>
-                  <Link to="/reports" className="hover:text-neutral-900 transition-colors">
-                    Reports
+                  <Link to="/calendar" className="hover:text-neutral-900 transition-colors">
+                    Meal Calendar
                   </Link>
+                  {isAdmin && (
+                    <Link to="/reports" className="hover:text-neutral-900 transition-colors">
+                      Reports
+                    </Link>
+                  )}
                   <Link to="/admin/login" className="hover:text-neutral-900 transition-colors font-medium text-neutral-700">
                     Admin Login
                   </Link>
@@ -322,33 +335,42 @@ export const PublicLayout: React.FC = () => {
           {/* Always-Visible Fixed Mobile Bottom Navigation Bar */}
           <nav
             aria-label="Mobile Bottom Navigation"
-            className="lg:hidden fixed bottom-0 inset-x-0 border-t border-neutral-200 bg-white px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] z-40"
+            className="lg:hidden fixed bottom-0 inset-x-0 border-t border-neutral-200/90 bg-white/95 backdrop-blur-md shadow-[0_-4px_16px_rgba(0,0,0,0.05)] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] z-40"
           >
             <div className="grid grid-cols-5 gap-1">
-              {mobileTabs.map((tab) => (
-                <NavLink
-                  key={tab.href}
-                  to={tab.href}
-                  end={tab.href === '/'}
-                  className={({ isActive }) =>
-                    `flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
-                      isActive
+              {mobileTabs.map((tab) => {
+                const isHashTab = tab.href.includes('#');
+                const [tabPath, tabHash] = tab.href.split('#');
+                const customActive = isHashTab
+                  ? location.pathname === tabPath && location.hash === `#${tabHash}`
+                  : tab.href === '/dashboard'
+                  ? location.pathname === '/dashboard' && !location.hash
+                  : tab.href === '/'
+                  ? location.pathname === '/'
+                  : location.pathname.startsWith(tab.href);
+
+                return (
+                  <Link
+                    key={tab.href}
+                    to={tab.href}
+                    className={`flex flex-col items-center justify-center gap-0.5 py-2 px-1 rounded-xl text-[11px] font-medium whitespace-nowrap active:scale-95 transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      customActive
                         ? 'text-neutral-900 font-semibold bg-neutral-100'
                         : 'text-neutral-500 hover:text-neutral-900'
-                    }`
-                  }
-                >
-                  {tab.icon}
-                  <span className="truncate">{tab.label}</span>
-                </NavLink>
-              ))}
+                    }`}
+                  >
+                    {tab.icon}
+                    <span className="truncate">{tab.label}</span>
+                  </Link>
+                );
+              })}
 
               {isAdmin && (
                 <button
                   type="button"
                   onClick={() => setMoreOpen(true)}
                   aria-expanded={moreOpen}
-                  className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
+                  className={`flex flex-col items-center justify-center gap-0.5 py-2 px-1 rounded-xl text-[11px] font-medium whitespace-nowrap active:scale-95 transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     moreOpen ? 'text-neutral-900 font-semibold bg-neutral-100' : 'text-neutral-500 hover:text-neutral-900'
                   }`}
                 >
