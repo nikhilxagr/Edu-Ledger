@@ -13,7 +13,7 @@ import {
   Moon,
   Trash2,
 } from 'lucide-react';
-import { MealDayView, MealParticipationStatus, MealType } from '../types';
+import { MealDayView, MealParticipationStatus, MealSlotCostView, MealSlotView, MealType } from '../types';
 import { apiClient } from '../services/apiClient';
 import { useAuth } from '../context/AuthContext';
 import { useRealtimeDomainEvents } from '../lib/socket';
@@ -43,19 +43,19 @@ function shiftIsoDate(dateStr: string, deltaDays: number): string {
 function buildFallbackMonthDays(month: string, todayStr: string): MealDayView[] {
   const [y, m] = month.split('-').map(Number);
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const emptyCost = {
-    totalPlates: 0,
-    physicalPlates: 0,
+  const emptyCost: MealSlotCostView = {
+    pricePaise: 0,
     baseTotalPaise: 0,
-    totalCostPaise: 0,
+    totalPlates: 0,
+    totalUnits: 0,
     memberUnits: {},
     memberAmountsPaise: {},
   };
-  const makeSlot = (mealType: MealType) => ({
+  const makeSlot = (mealType: MealType): MealSlotView => ({
     mealType,
     statuses: {},
     customAllocation: null,
-    effectiveAllocation: { mode: 'individual' as const, totalPlates: 0, memberUnits: {} },
+    effectiveAllocation: { mode: 'individual', totalPlates: 0, memberUnits: {} },
     pricePaise: 0,
     defaultPricePaise: 0,
     priceOverride: null,
