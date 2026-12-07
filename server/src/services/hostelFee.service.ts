@@ -3,6 +3,7 @@ import { AuditLog } from '../models/AuditLog.js';
 import { IUser } from '../models/User.js';
 import { NotFoundError, ConflictError } from '../utils/errors.js';
 import { DEFAULT_HOSTEL_FEE_PAISE } from '../utils/money.js';
+import { invalidateLedgerPeriodCaches } from '../utils/memoryCache.js';
 
 export interface HostelFeeFilter {
   year?: string;
@@ -65,6 +66,7 @@ export const createHostelFee = async (
     changesSummary: `Created hostel fee for ${record.billingPeriod}: ${record.amountPaise} paise (₹${record.amountPaise / 100}), status: ${record.status}`,
   });
 
+  invalidateLedgerPeriodCaches(record.billingPeriod);
   return record;
 };
 
@@ -102,6 +104,7 @@ export const updateHostelFee = async (
     changesSummary: `Updated hostel fee ${record.billingPeriod}: Amount ${prevAmount}->${record.amountPaise} paise, Status ${prevStatus}->${record.status}`,
   });
 
+  invalidateLedgerPeriodCaches(record.billingPeriod);
   return record;
 };
 
@@ -112,6 +115,8 @@ export const deleteHostelFee = async (id: string, adminUser: IUser): Promise<boo
   }
 
   await HostelFeeRecord.findByIdAndDelete(id);
+
+  invalidateLedgerPeriodCaches(record.billingPeriod);
 
   await AuditLog.create({
     performedBy: adminUser._id,

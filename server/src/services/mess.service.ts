@@ -5,6 +5,7 @@ import { IUser } from '../models/User.js';
 import { MealType } from '../types/index.js';
 import { NotFoundError, ConflictError, ValidationError } from '../utils/errors.js';
 import { DEFAULT_MEAL_RATES_PAISE } from '../utils/money.js';
+import { invalidateLedgerPeriodCaches } from '../utils/memoryCache.js';
 
 export interface MealFilter {
   date?: string;
@@ -28,6 +29,7 @@ export const recalculatePeriodMessExpense = async (billingPeriod: string): Promi
     const total = period.fixedFeePaise || 0;
     period.totalCalculatedMessExpensePaise = total;
     await period.save();
+  invalidateLedgerPeriodCaches(billingPeriod);
     return total;
   } else {
     // Mode is per_meal: sum of all attended chargeable meals
@@ -35,6 +37,7 @@ export const recalculatePeriodMessExpense = async (billingPeriod: string): Promi
     const total = meals.reduce((sum, meal) => sum + (meal.costPaise || 0), 0);
     period.totalCalculatedMessExpensePaise = total;
     await period.save();
+  invalidateLedgerPeriodCaches(billingPeriod);
     return total;
   }
 };
@@ -106,6 +109,7 @@ export const createOrUpdateMessPeriod = async (
   }
 
   await period.save();
+  invalidateLedgerPeriodCaches(billingPeriod);
 
   await AuditLog.create({
     performedBy: adminUser._id,
@@ -206,6 +210,7 @@ export const createMealRecord = async (
     changesSummary: `Logged ${record.mealType} meal on ${record.date} (${record.billingPeriod}): Attended=${record.attended}, Chargeable=${record.isChargeable}, Cost=${record.costPaise} paise`,
   });
 
+  invalidateLedgerPeriodCaches(data.billingPeriod);
   return record;
 };
 
@@ -246,6 +251,7 @@ export const updateMealRecord = async (
     changesSummary: `Updated ${record.mealType} on ${record.date}: Attended=${record.attended}, Cost=${record.costPaise} paise`,
   });
 
+  invalidateLedgerPeriodCaches(record.billingPeriod);
   return record;
 };
 
@@ -271,5 +277,6 @@ export const deleteMealRecord = async (id: string, adminUser: IUser): Promise<bo
     changesSummary: `Deleted ${mealType} meal record on ${date} (${billingPeriod})`,
   });
 
+  invalidateLedgerPeriodCaches(billingPeriod);
   return true;
 };

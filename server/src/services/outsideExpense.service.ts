@@ -3,6 +3,7 @@ import { AuditLog } from '../models/AuditLog.js';
 import { IUser } from '../models/User.js';
 import { NotFoundError } from '../utils/errors.js';
 import { OutsideExpenseCategory, PaymentMethod } from '../types/index.js';
+import { invalidateLedgerPeriodCaches } from '../utils/memoryCache.js';
 
 export interface OutsideExpenseFilterQuery {
   search?: string;
@@ -136,6 +137,7 @@ export const createOutsideExpense = async (
     changesSummary: `Logged expense '${expense.title}' (${expense.category}): ${expense.amountPaise} paise (₹${expense.amountPaise / 100}) via ${expense.paymentMethod} on ${expense.date}`,
   });
 
+  invalidateLedgerPeriodCaches(billingPeriod);
   return expense;
 };
 
@@ -175,6 +177,7 @@ export const updateOutsideExpense = async (
     changesSummary: `Updated expense '${prevTitle}' -> '${expense.title}': ${prevAmount} -> ${expense.amountPaise} paise`,
   });
 
+  invalidateLedgerPeriodCaches(expense.billingPeriod);
   return expense;
 };
 
@@ -198,5 +201,6 @@ export const deleteOutsideExpense = async (
     changesSummary: `Deleted expense '${expense.title}' (${expense.amountPaise} paise)`,
   });
 
+  invalidateLedgerPeriodCaches(expense.billingPeriod);
   return true;
 };

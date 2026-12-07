@@ -26,6 +26,9 @@ import {
 } from './plateAllocation.service.js';
 import { assertOperationalFinancialDate } from './systemSettings.service.js';
 import { env } from '../config/env.js';
+import { invalidateLedgerPeriodCaches, serverCache } from '../utils/memoryCache.js';
+
+const CALENDAR_CACHE_TTL_MS = 3 * 60 * 1000;
 
 function mapToRecord<T>(val: Map<string, T> | Record<string, T> | undefined | null): Record<string, T> {
   if (!val) return {};
@@ -196,42 +199,50 @@ export const mealDayService = {
     if (!isValidLogicalMonth(month)) {
       throw new AppError('Month must be formatted as YYYY-MM.', 400, 'VALIDATION_ERROR');
     }
-    const start = firstDateOfMonth(month);
-    const end = lastDateOfMonth(month);
-    const dates: string[] = [];
-    let cursor = start;
-    while (cursor <= end) {
-      dates.push(cursor);
-      cursor = getNextLogicalDate(cursor);
-    }
+    const roleScope = !user
+      ? 'public'
+      : user.role === 'admin' || user.role === 'super_admin'
+      ? 'admin'
+      : `member:${user.memberId || String(user._id)}`;
 
-    const [docs, eligibleByDate, allStudents, defaultRates] = await Promise.all([
-      MealDay.find({ billingPeriod: month }).lean(),
-      studentResolver.listEligibleOnDates(dates),
-      studentResolver.listAll(),
-      resolveMonthMealRates(month),
-    ]);
+    return serverCache.getOrSet(`calendar:${month}:${roleScope}`, CALENDAR_CACHE_TTL_MS, async () => {
+      const start = firstDateOfMonth(month);
+      const end = lastDateOfMonth(month);
+      const dates: string[] = [];
+      let cursor = start;
+      while (cursor <= end) {
+        dates.push(cursor);
+        cursor = getNextLogicalDate(cursor);
+      }
 
-    const docByDate = new Map(docs.map((d) => [d.date, d]));
-    const allStudentsById = new Map(allStudents.map((s) => [s.studentId, s.displayName]));
+      const [docs, eligibleByDate, allStudents, defaultRates] = await Promise.all([
+        MealDay.find({ billingPeriod: month }).lean(),
+        studentResolver.listEligibleOnDates(dates),
+        studentResolver.listAll(),
+        resolveMonthMealRates(month),
+      ]);
 
-    const days = await Promise.all(
-      dates.map((date) =>
-        serializeMealDay(docByDate.get(date) ?? null, date, {
-          eligibleStudents: eligibleByDate.get(date) ?? [],
-          allStudentsById,
-          defaultRates,
-          user,
-        })
-      )
-    );
+      const docByDate = new Map(docs.map((d) => [d.date, d]));
+      const allStudentsById = new Map(allStudents.map((s) => [s.studentId, s.displayName]));
 
-    return {
-      month,
-      today: getLogicalDateInTimeZone(new Date(), APP_TIMEZONE),
-      defaultRates,
-      days,
-    };
+      const days = await Promise.all(
+        dates.map((date) =>
+          serializeMealDay(docByDate.get(date) ?? null, date, {
+            eligibleStudents: eligibleByDate.get(date) ?? [],
+            allStudentsById,
+            defaultRates,
+            user,
+          })
+        )
+      );
+
+      return {
+        month,
+        today: getLogicalDateInTimeZone(new Date(), APP_TIMEZONE),
+        defaultRates,
+        days,
+      };
+    });
   },
 
   async changeStatus(params: {
@@ -308,6 +319,7 @@ export const mealDayService = {
     });
 
     await doc.save();
+    invalidateLedgerPeriodCaches(date.slice(0, 7));
     return {
       changed: true,
       allocationReset,
@@ -375,6 +387,7 @@ export const mealDayService = {
     });
 
     await doc.save();
+    invalidateLedgerPeriodCaches(date.slice(0, 7));
     return { changed: true, data: await serializeMealDay(doc.toObject(), date, { user: actor }) };
   },
 
@@ -401,6 +414,7 @@ export const mealDayService = {
       reason: 'Cleared custom plate allocation',
     });
     await doc.save();
+    invalidateLedgerPeriodCaches(date.slice(0, 7));
     return { changed: true, data: await serializeMealDay(doc.toObject(), date, { user: actor }) };
   },
 
@@ -448,6 +462,7 @@ export const mealDayService = {
       reason: reason?.trim() || null,
     });
     await doc.save();
+    invalidateLedgerPeriodCaches(date.slice(0, 7));
     return { changed: true, data: await serializeMealDay(doc.toObject(), date, { user: actor }) };
   },
 
@@ -475,6 +490,7 @@ export const mealDayService = {
       reason: 'Cleared price override',
     });
     await doc.save();
+    invalidateLedgerPeriodCaches(date.slice(0, 7));
     return { changed: true, data: await serializeMealDay(doc.toObject(), date, { user: actor }) };
   },
 };

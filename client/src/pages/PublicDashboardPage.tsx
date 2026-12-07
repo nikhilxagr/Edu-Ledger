@@ -241,7 +241,7 @@ export const PublicDashboardPage: React.FC = () => {
               icon={<Home className="w-4 h-4" strokeWidth={1.5} />}
               iconBgColor="bg-neutral-100 text-neutral-800 border border-neutral-200"
               statusBadge={{
-                text: publicData?.paymentLedger ? publicData.paymentLedger.hostelStatus : 'pending',
+                text: publicData?.paymentLedger?.hostelStatus ?? 'pending',
                 variant: publicData?.paymentLedger?.hostelStatus === 'paid' ? 'paid' : 'pending',
               }}
             />

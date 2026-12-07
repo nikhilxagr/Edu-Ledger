@@ -3,6 +3,9 @@ import { PublishedReport } from '../models/PublishedReport.js';
 import * as analyticsService from '../services/analytics.service.js';
 import * as reportService from '../services/report.service.js';
 import { getLogicalMonthInTimeZone } from '../utils/date.js';
+import { serverCache } from '../utils/memoryCache.js';
+
+const PUBLIC_CACHE_TTL_MS = 2 * 60 * 1000;
 
 function isAdminRequest(req: Request): boolean {
   return req.user?.role === 'admin' || req.user?.role === 'super_admin';
@@ -109,32 +112,38 @@ export const getPublicDashboard = async (
   try {
     const period = resolveAllowedPeriod(req);
     const includeConfidential = isAdminRequest(req);
+    const cacheKey = `public:dashboard:${period}:${includeConfidential ? 'admin' : 'public'}`;
 
-    const report = await PublishedReport.findOne({ billingPeriod: period, isPublished: true });
+    const data = await serverCache.getOrSet(cacheKey, PUBLIC_CACHE_TTL_MS, async () => {
+      const report = await PublishedReport.findOne({ billingPeriod: period, isPublished: true }).lean();
 
-    if (!report) {
-      res.status(200).json({
-        success: true,
-        data: {
+      if (!report) {
+        return {
           billingPeriod: period,
           isPublished: false,
           message: `Billing period ${period} has not been published yet. Only published cycles are visible to the public.`,
-        },
-      });
-      return;
-    }
+        };
+      }
 
-    const analytics = await analyticsService.calculatePeriodAnalytics(period);
-    const payload = sanitizePublicAnalytics(analytics, includeConfidential);
+      const analytics = await analyticsService.calculatePeriodAnalytics(period);
+      const payload = sanitizePublicAnalytics(analytics, includeConfidential);
 
-    res.status(200).json({
-      success: true,
-      data: {
+      return {
         billingPeriod: analytics.billingPeriod,
         isPublished: true,
         publishedAt: report.publishedAt || analytics.publishedAt,
         ...payload,
-      },
+      };
+    });
+
+    if (!includeConfidential) {
+      res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    } else {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, private');
+    }
+    res.status(200).json({
+      success: true,
+      data,
     });
   } catch (error) {
     next(error);
@@ -152,22 +161,31 @@ export const getPublicOverview = async (
   try {
     const period = resolveAllowedPeriod(req);
     const includeConfidential = isAdminRequest(req);
+    const cacheKey = `public:overview:${period}:${includeConfidential ? 'admin' : 'public'}`;
 
-    const [report, analytics] = await Promise.all([
-      PublishedReport.findOne({ billingPeriod: period, isPublished: true }).lean(),
-      analyticsService.calculatePeriodAnalytics(period),
-    ]);
-    const payload = sanitizePublicAnalytics(analytics, includeConfidential);
+    const data = await serverCache.getOrSet(cacheKey, PUBLIC_CACHE_TTL_MS, async () => {
+      const [report, analytics] = await Promise.all([
+        PublishedReport.findOne({ billingPeriod: period, isPublished: true }).lean(),
+        analyticsService.calculatePeriodAnalytics(period),
+      ]);
+      const payload = sanitizePublicAnalytics(analytics, includeConfidential);
 
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, private');
-    res.status(200).json({
-      success: true,
-      data: {
+      return {
         billingPeriod: analytics.billingPeriod,
         isPublished: Boolean(report?.isPublished),
         publishedAt: report?.publishedAt || analytics.publishedAt,
         ...payload,
-      },
+      };
+    });
+
+    if (!includeConfidential) {
+      res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+    } else {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, private');
+    }
+    res.status(200).json({
+      success: true,
+      data,
     });
   } catch (error) {
     next(error);

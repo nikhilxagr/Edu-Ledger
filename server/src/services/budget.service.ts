@@ -3,6 +3,7 @@ import { AuditLog } from '../models/AuditLog.js';
 import { IUser } from '../models/User.js';
 import { NotFoundError, ConflictError } from '../utils/errors.js';
 import { CategoryBudgetsPaise } from '../types/index.js';
+import { invalidateLedgerPeriodCaches } from '../utils/memoryCache.js';
 
 export const getBudgets = async (): Promise<IMonthlyBudget[]> => {
   return MonthlyBudget.find().sort({ billingPeriod: -1 });
@@ -47,6 +48,7 @@ export const createBudget = async (
     changesSummary: `Created budget for ${budget.billingPeriod}: ${budget.totalBudgetPaise} paise (₹${budget.totalBudgetPaise / 100})`,
   });
 
+  invalidateLedgerPeriodCaches(budget.billingPeriod);
   return budget;
 };
 
@@ -92,6 +94,7 @@ export const updateBudget = async (
     changesSummary: `Updated budget for ${billingPeriod}: ${prevTotal} -> ${budget.totalBudgetPaise} paise`,
   });
 
+  invalidateLedgerPeriodCaches(billingPeriod);
   return budget;
 };
 
@@ -105,6 +108,8 @@ export const deleteBudget = async (
   }
 
   await MonthlyBudget.findOneAndDelete({ billingPeriod });
+
+  invalidateLedgerPeriodCaches(billingPeriod);
 
   await AuditLog.create({
     performedBy: adminUser._id,

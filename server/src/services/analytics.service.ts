@@ -5,6 +5,14 @@ import { OutsideExpense } from '../models/OutsideExpense.js';
 import { MonthlyBudget } from '../models/MonthlyBudget.js';
 import { PublishedReport } from '../models/PublishedReport.js';
 import { OutsideExpenseCategory } from '../types/index.js';
+import { invalidateLedgerPeriodCaches, serverCache } from '../utils/memoryCache.js';
+
+const ANALYTICS_CACHE_TTL_MS = 5 * 60 * 1000;
+
+function execLean<T>(queryOrPromise: T): Promise<Awaited<T>> {
+  const q = queryOrPromise as any;
+  return q && typeof q.lean === 'function' ? q.lean() : (queryOrPromise as Promise<Awaited<T>>);
+}
 
 export interface CategorySummary {
   category: OutsideExpenseCategory;
@@ -173,6 +181,14 @@ export const getDaysInMonth = (year: number, month: number): number => {
 export const calculatePeriodAnalytics = async (
   billingPeriod: string
 ): Promise<DashboardAnalytics> => {
+  return serverCache.getOrSet(`analytics:${billingPeriod}`, ANALYTICS_CACHE_TTL_MS, () =>
+    computePeriodAnalytics(billingPeriod)
+  );
+};
+
+const computePeriodAnalytics = async (
+  billingPeriod: string
+): Promise<DashboardAnalytics> => {
   const [yearStr, monthStr] = billingPeriod.split('-');
   const year = parseInt(yearStr, 10);
   const month = parseInt(monthStr, 10);
@@ -189,8 +205,38 @@ export const calculatePeriodAnalytics = async (
     daysElapsed = 1;
   }
 
+  const previousPeriod = getPreviousBillingPeriod(billingPeriod);
+
+  // Fetch all period documents & previous-period documents in parallel using .lean()
+  const [
+    hostelRecord,
+    messPeriod,
+    mealRecords,
+    outsideExpenses,
+    budgetRecord,
+    prevHostel,
+    prevMess,
+    prevOutside,
+    prevMeals,
+  ] = await Promise.all([
+    execLean(HostelFeeRecord.findOne({ billingPeriod })),
+    execLean(MessBillingPeriod.findOne({ billingPeriod })),
+    execLean(MealRecord.find({ billingPeriod })),
+    execLean(OutsideExpense.find({ billingPeriod })),
+    execLean(MonthlyBudget.findOne({ billingPeriod })),
+    execLean(HostelFeeRecord.findOne({ billingPeriod: previousPeriod })),
+    execLean(MessBillingPeriod.findOne({ billingPeriod: previousPeriod })),
+    execLean(OutsideExpense.find({ billingPeriod: previousPeriod })),
+    execLean(
+      MealRecord.find({
+        billingPeriod: previousPeriod,
+        isChargeable: true,
+        attended: true,
+      })
+    ),
+  ]);
+
   // 1. Hostel Accommodation Fee
-  const hostelRecord = await HostelFeeRecord.findOne({ billingPeriod });
   const hostelChargedPaise = hostelRecord ? hostelRecord.amountPaise : 260000; // Baseline ₹2,600
   const hostelStatus = hostelRecord ? hostelRecord.status : 'pending';
   const hostelPaidPaise = hostelStatus === 'paid' ? hostelChargedPaise : 0;
@@ -199,9 +245,6 @@ export const calculatePeriodAnalytics = async (
   const hostelRecognizedExpensePaise = hostelChargedPaise;
 
   // 2. Hostel Mess Billing
-  const messPeriod = await MessBillingPeriod.findOne({ billingPeriod });
-  // Fetch meals before resolving mode so periods with logged per-meal charges default to 'per_meal'
-  const mealRecords = await MealRecord.find({ billingPeriod });
   const messMode: 'fixed' | 'per_meal' = messPeriod
     ? messPeriod.billingMode
     : mealRecords.some((m) => m.isChargeable)
@@ -228,7 +271,6 @@ export const calculatePeriodAnalytics = async (
   }
 
   // 3. Outside Spending
-  const outsideExpenses = await OutsideExpense.find({ billingPeriod });
   const outsideRecognizedExpensePaise = outsideExpenses.reduce(
     (sum, e) => sum + e.amountPaise,
     0
@@ -293,7 +335,6 @@ export const calculatePeriodAnalytics = async (
     hostelOutstandingPaise + messOutstandingPaise + outsideOutstandingPaise;
 
   // 5. Monthly Budget & Utilization
-  const budgetRecord = await MonthlyBudget.findOne({ billingPeriod });
   const monthlyBudgetPaise = budgetRecord?.totalBudgetPaise || 0;
 
   let remainingBudgetPaise: number | null = null;
@@ -553,14 +594,7 @@ export const calculatePeriodAnalytics = async (
     }
   });
 
-  // 9. Month-over-Month Comparison
-  const previousPeriod = getPreviousBillingPeriod(billingPeriod);
-  const [prevHostel, prevMess, prevOutside] = await Promise.all([
-    HostelFeeRecord.findOne({ billingPeriod: previousPeriod }),
-    MessBillingPeriod.findOne({ billingPeriod: previousPeriod }),
-    OutsideExpense.find({ billingPeriod: previousPeriod }),
-  ]);
-
+  // 9. Month-over-Month Comparison (already fetched in parallel above)
   const hasPreviousData = !!(prevHostel || prevMess || prevOutside.length > 0);
   let previousTotalPaise = 0;
   let absoluteChangePaise = 0;
@@ -572,11 +606,6 @@ export const calculatePeriodAnalytics = async (
     if (prevMess?.billingMode === 'fixed') {
       prevMessPaise = prevMess.fixedFeePaise || 0;
     } else if (prevMess) {
-      const prevMeals = await MealRecord.find({
-        billingPeriod: previousPeriod,
-        isChargeable: true,
-        attended: true,
-      });
       prevMessPaise = prevMeals.reduce((sum, m) => sum + (m.costPaise || 0), 0);
     }
     const prevOutsidePaise = prevOutside.reduce((sum, e) => sum + e.amountPaise, 0);
@@ -768,6 +797,7 @@ export const togglePublicationStatus = async (
   }
 
   await report.save();
+  invalidateLedgerPeriodCaches(billingPeriod);
 
   return {
     billingPeriod: report.billingPeriod,
