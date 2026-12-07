@@ -23,6 +23,7 @@ import { MealType, MessBillingMode, HostelPaymentStatus } from '../../types';
 import { formatINR } from '../../utils/currency';
 import { apiClient } from '../../services/apiClient';
 import { DailyExpenseQuickLogger } from '../../components/features/DailyExpenseQuickLogger';
+import { invalidateAllLedgerQueries } from '../../lib/queryClient';
 
 interface ApiMessPeriod {
   _id: string;
@@ -150,6 +151,7 @@ export const MessManagementPage: React.FC = () => {
         fixedFeePaise: Math.round(fixedAmount * 100),
       });
       setFeedback({ type: 'success', message: `Billing mode switched to ${newMode === 'fixed' ? 'Fixed Monthly Fee' : 'Per-Meal Dynamic'}.` });
+      void invalidateAllLedgerQueries();
       await fetchMessData();
     } catch {
       // Offline fallback
@@ -178,6 +180,7 @@ export const MessManagementPage: React.FC = () => {
         notes: mealNotes,
       });
       setFeedback({ type: 'success', message: `${mealType.toUpperCase()} meal on ${mealDate} logged successfully.` });
+      void invalidateAllLedgerQueries();
       await fetchMessData();
     } catch (err: any) {
       setFeedback({ type: 'error', message: err.message || 'Failed to record meal.' });
@@ -201,6 +204,7 @@ export const MessManagementPage: React.FC = () => {
     try {
       await apiClient.delete(`/admin/mess/meals/${mealId}`);
       setFeedback({ type: 'success', message: 'Meal record deleted successfully.' });
+      void invalidateAllLedgerQueries();
       await fetchMessData();
     } catch {
       // Offline fallback
@@ -227,6 +231,7 @@ export const MessManagementPage: React.FC = () => {
         remarks: fixedRemarks,
       });
       setFeedback({ type: 'success', message: `Fixed mess fee configured to ${formatINR(numericFixed)}.` });
+      void invalidateAllLedgerQueries();
       await fetchMessData();
     } catch (err: any) {
       setFeedback({ type: 'error', message: err.message || 'Failed to update fixed mess fee.' });

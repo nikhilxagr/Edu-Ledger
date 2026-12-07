@@ -15,6 +15,7 @@ import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 import { formatINR } from '../../utils/currency';
 import { apiClient } from '../../services/apiClient';
+import { invalidateAllLedgerQueries } from '../../lib/queryClient';
 import { OutsideExpenseCategory, PaymentMethod, MealType } from '../../types';
 import { getTodayIST } from '../../utils/plates';
 import { ParsedVoiceAction } from '../../utils/voiceCommandParser';
@@ -172,6 +173,7 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
         message: `${type[0].toUpperCase()}${type.slice(1)} recorded for ${targetDateStr} at ${formatINR(amountRs, amountRs % 1 !== 0)}.`,
       });
       await fetchDateData();
+      void invalidateAllLedgerQueries();
       onDataChanged?.();
     } catch (err: any) {
       setFeedback({
@@ -222,6 +224,7 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
         message: `Logged hostel meals for ${selectedDate} (Breakfast ${formatINR(bRs, bRs % 1 !== 0)} + Dinner ${formatINR(dRs, dRs % 1 !== 0)}).`,
       });
       await fetchDateData();
+      void invalidateAllLedgerQueries();
       onDataChanged?.();
     } catch (err: any) {
       setFeedback({
@@ -238,6 +241,7 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
       await apiClient.delete(`/admin/mess/meals/${id}`);
       setFeedback({ type: 'success', message: 'Meal record removed.' });
       await fetchDateData();
+      void invalidateAllLedgerQueries();
       onDataChanged?.();
     } catch (err: any) {
       setFeedback({ type: 'error', message: err?.message || 'Failed to remove meal.' });
@@ -269,6 +273,7 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
       setOutsideTitle('');
       setOutsideAmount('');
       await fetchDateData();
+      void invalidateAllLedgerQueries();
       onDataChanged?.();
     } catch (err: any) {
       setFeedback({
@@ -285,6 +290,7 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
       await apiClient.delete(`/admin/outside-expenses/${id}`);
       setFeedback({ type: 'success', message: 'Outside expense removed.' });
       await fetchDateData();
+      void invalidateAllLedgerQueries();
       onDataChanged?.();
     } catch (err: any) {
       setFeedback({ type: 'error', message: err?.message || 'Failed to delete expense.' });
@@ -334,6 +340,7 @@ export const DailyExpenseQuickLogger: React.FC<Props> = ({ onDataChanged, mode =
       message: `Voice command applied for ${targetDateStr}: ${summaries.join(' · ')}`,
     });
     await fetchDateData();
+    void invalidateAllLedgerQueries();
     onDataChanged?.();
   };
 

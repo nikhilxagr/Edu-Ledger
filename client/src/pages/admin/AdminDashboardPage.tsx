@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Wallet,
   Home,
@@ -35,6 +36,12 @@ import { MonthOverMonthComparisonChart } from '../../components/charts/MonthOver
 import { formatINR } from '../../utils/currency';
 import { apiClient } from '../../services/apiClient';
 import { UnifiedFinanceCard } from '../../components/admin/UnifiedFinanceCard';
+import {
+  cacheStorageKey,
+  queryKeys,
+  readCachedSnapshot,
+  writeCachedSnapshot,
+} from '../../lib/queryClient';
 
 interface ApiAnalyticsData {
   billingPeriod: string;
@@ -147,45 +154,54 @@ export const AdminDashboardPage: React.FC = () => {
     auditLogs,
     togglePublishReport,
   } = useDemoData();
+  const queryClient = useQueryClient();
 
-  const [analytics, setAnalytics] = useState<ApiAnalyticsData | null>(null);
-  const [todayMeals, setTodayMeals] = useState<Array<{ _id: string; mealType: string; costPaise: number; attended: boolean }>>([]);
-  const [loading, setLoading] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const today = getTodayIST();
-
-  const fetchAnalytics = useCallback(async () => {
-    try {
-      setLoading(true);
-      const [analyticsRes, mealsRes] = await Promise.all([
-        apiClient.get<{ success: boolean; data: ApiAnalyticsData }>(
-          '/admin/analytics/dashboard',
-          { params: { period: activePeriod } }
-        ),
-        apiClient
-          .get<{ success: boolean; data: { records: Array<{ _id: string; mealType: string; costPaise: number; attended: boolean }> } }>(
-            `/admin/mess/meals?billingPeriod=${today.slice(0, 7)}&date=${today}`
-          )
-          .catch(() => null),
-      ]);
-      if (analyticsRes.success && analyticsRes.data) {
-        setAnalytics(analyticsRes.data);
+  const cachedAnalytics = readCachedSnapshot<ApiAnalyticsData>(
+    cacheStorageKey('admin', 'analytics', activePeriod)
+  );
+  const analyticsQuery = useQuery({
+    queryKey: queryKeys.adminAnalytics(activePeriod),
+    queryFn: async () => {
+      const res = await apiClient.get<{ success: boolean; data: ApiAnalyticsData }>(
+        '/admin/analytics/dashboard',
+        { params: { period: activePeriod } }
+      );
+      if (res.success && res.data) {
+        writeCachedSnapshot(cacheStorageKey('admin', 'analytics', activePeriod), res.data);
+        return res.data;
       }
-      if (mealsRes?.success && mealsRes.data?.records) {
-        setTodayMeals(mealsRes.data.records);
-      }
-    } catch {
-      // Graceful offline fallback: keep local demo context state
-    } finally {
-      setLoading(false);
-    }
-  }, [activePeriod, today]);
+      return null;
+    },
+    initialData: cachedAnalytics?.data,
+    initialDataUpdatedAt: cachedAnalytics?.updatedAt,
+  });
 
-  useEffect(() => {
-    fetchAnalytics();
-  }, [fetchAnalytics]);
+  const todayMealsQuery = useQuery({
+    queryKey: queryKeys.todayMeals(today),
+    queryFn: async () => {
+      const res = await apiClient.get<{
+        success: boolean;
+        data: { records: Array<{ _id: string; mealType: string; costPaise: number; attended: boolean }> };
+      }>(`/admin/mess/meals?billingPeriod=${today.slice(0, 7)}&date=${today}`);
+      return res.data?.records ?? [];
+    },
+  });
+
+  const analytics = analyticsQuery.data ?? null;
+  const todayMeals = todayMealsQuery.data ?? [];
+  const loading = analyticsQuery.isFetching || todayMealsQuery.isFetching;
+
+  const fetchAnalytics = async () => {
+    await Promise.all([
+      analyticsQuery.refetch(),
+      todayMealsQuery.refetch(),
+      queryClient.invalidateQueries({ queryKey: ['public-overview'] }),
+    ]);
+  };
 
   const handleTogglePublish = async () => {
     const nextPublishedState = analytics ? !analytics.isPublished : !currentSummary.isPublished;

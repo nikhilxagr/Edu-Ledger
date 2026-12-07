@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   Wallet,
   Home,
@@ -27,85 +28,11 @@ import { MonthOverMonthComparisonChart } from '../components/charts/MonthOverMon
 import { formatINR } from '../utils/currency';
 import { apiClient } from '../services/apiClient';
 import { getCurrentMonthIST } from '../utils/plates';
-
-interface PublicDashboardPayload {
-  billingPeriod: string;
-  isPublished: boolean;
-  publishedAt?: string;
-  message?: string;
-  kpis?: {
-    hostelAccommodationChargesPaise: number;
-    messExpenditurePaise: number;
-    outsideSpendingPaise: number;
-    totalRecognizedExpenditurePaise: number;
-    monthlyBudgetPaise: number;
-    remainingBudgetPaise: number | null;
-    budgetUtilizationPct: number;
-    isOverBudget: boolean;
-    averageDailySpending: {
-      amountPaise: number;
-      daysElapsed: number;
-      daysInMonth: number;
-      explanation: string;
-    };
-    highestSpendingDay: {
-      date: string;
-      amountPaise: number;
-      breakdown: {
-        hostelPaise: number;
-        messPaise: number;
-        outsidePaise: number;
-      };
-    } | null;
-  };
-  paymentLedger?: {
-    totalChargedPaise: number;
-    totalPaidPaise: number;
-    totalOutstandingPaise: number;
-    hostelStatus: string;
-    messMode: 'fixed' | 'per_meal';
-  };
-  charts?: {
-    dailyTrend: Array<{
-      date: string;
-      hostelPaise: number;
-      messPaise: number;
-      outsidePaise: number;
-      totalPaise: number;
-    }>;
-    outsideCategoryBreakdown: Array<{
-      category: string;
-      name: string;
-      amountPaise: number;
-      percentage: number;
-      count: number;
-    }>;
-    momComparison: {
-      previousPeriod: string;
-      hasPreviousData: boolean;
-      currentTotalPaise: number;
-      previousTotalPaise: number;
-      absoluteChangePaise: number;
-      percentageChange: number | null;
-    };
-  };
-  mealBreakdown?: {
-    breakfastPaise: number;
-    breakfastCount: number;
-    dinnerPaise: number;
-    dinnerCount: number;
-    byDate?: Record<
-      string,
-      {
-        breakfastPaise: number;
-        dinnerPaise: number;
-        totalPaise: number;
-        mealCount: number;
-      }
-    >;
-  };
-  insights?: string[];
-}
+import { queryKeys } from '../lib/queryClient';
+import {
+  fetchPublicOverview,
+  getInitialPublicOverview,
+} from '../lib/ledgerQueries';
 
 export const PublicDashboardPage: React.FC = () => {
   const {
@@ -129,29 +56,17 @@ export const PublicDashboardPage: React.FC = () => {
     }
   }, [isAdmin, activePeriod, currentMonth, setActivePeriod]);
 
-  const [publicData, setPublicData] = useState<PublicDashboardPayload | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const fetchPublicOverview = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await apiClient.get<{ success: boolean; data: PublicDashboardPayload }>(
-        '/public/overview',
-        { params: { period: effectivePeriod } }
-      );
-      if (res.success && res.data) {
-        setPublicData(res.data);
-      }
-    } catch {
-      // Offline fallback keeps local context summary
-    } finally {
-      setLoading(false);
-    }
-  }, [effectivePeriod]);
-
-  useEffect(() => {
-    void fetchPublicOverview();
-  }, [fetchPublicOverview]);
+  const cachedOverview = getInitialPublicOverview(effectivePeriod, isAdmin);
+  const {
+    data: publicData = null,
+    isFetching: loading,
+    refetch,
+  } = useQuery({
+    queryKey: queryKeys.publicOverview(effectivePeriod, isAdmin),
+    queryFn: () => fetchPublicOverview(effectivePeriod, isAdmin),
+    initialData: cachedOverview?.data,
+    initialDataUpdatedAt: cachedOverview?.updatedAt,
+  });
 
   useEffect(() => {
     if (!location.hash) {
@@ -277,7 +192,7 @@ export const PublicDashboardPage: React.FC = () => {
             variant="outline"
             size="sm"
             iconLeft={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.5} />}
-            onClick={fetchPublicOverview}
+            onClick={() => void refetch()}
           >
             Refresh
           </Button>

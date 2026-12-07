@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { User, UserRole } from '../types';
 import { apiClient, clearStoredAuthToken, setStoredAuthToken } from '../services/apiClient';
+import { clearAllClientCaches } from '../lib/queryClient';
 
 interface AuthContextType {
   currentUser: User | null;
@@ -108,6 +109,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (res.success && res.data?.user) {
         if (res.data.token) setStoredAuthToken(res.data.token);
+        clearAllClientCaches();
         setCurrentUser(mapApiUser(res.data.user));
         broadcastAuthChange('login');
         return true;
@@ -133,6 +135,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (res.success && res.data?.user) {
         if (res.data.token) setStoredAuthToken(res.data.token);
+        clearAllClientCaches();
         setCurrentUser(mapApiUser(res.data.user));
         broadcastAuthChange('login');
         return true;
@@ -157,6 +160,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         if (res.success && res.data?.user) {
           if (res.data.token) setStoredAuthToken(res.data.token);
+          clearAllClientCaches();
           setCurrentUser(mapApiUser(res.data.user));
           broadcastAuthChange('login');
           return true;
@@ -182,6 +186,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Clean up local state regardless of network response
     }
     clearStoredAuthToken();
+    clearAllClientCaches();
     setCurrentUser(null);
     broadcastAuthChange('logout');
   }, []);

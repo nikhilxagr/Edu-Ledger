@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   ChevronRight,
@@ -21,59 +22,22 @@ import { MonthSelector } from '../components/ui/MonthSelector';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { useDemoData } from '../context/DemoDataContext';
 import { useAuth } from '../context/AuthContext';
-import { apiClient } from '../services/apiClient';
 import { formatINR } from '../utils/currency';
 import { getCurrentMonthIST } from '../utils/plates';
-
-interface LandingOverviewResponse {
-  success: boolean;
-  data?: {
-    kpis?: {
-      hostelAccommodationChargesPaise: number;
-      messExpenditurePaise: number;
-      outsideSpendingPaise: number;
-      totalRecognizedExpenditurePaise: number;
-      monthlyBudgetPaise?: number;
-      remainingBudgetPaise?: number | null;
-      budgetUtilizationPct?: number;
-      isOverBudget?: boolean;
-      averageDailySpending?: {
-        amountPaise: number;
-        daysElapsed: number;
-        daysInMonth: number;
-        explanation: string;
-      };
-      highestSpendingDay?: {
-        date: string;
-        amountPaise: number;
-      } | null;
-    };
-    paymentLedger?: {
-      totalChargedPaise?: number;
-      totalPaidPaise?: number;
-      totalOutstandingPaise?: number;
-      hostelStatus?: 'paid' | 'pending' | 'waived';
-      messMode?: 'fixed' | 'per_meal';
-    };
-    mealBreakdown?: {
-      breakfastPaise: number;
-      breakfastCount: number;
-      lunchPaise: number;
-      lunchCount: number;
-      snacksPaise: number;
-      snacksCount: number;
-      dinnerPaise: number;
-      dinnerCount: number;
-    };
-  };
-}
+import { queryKeys } from '../lib/queryClient';
+import {
+  fetchMealCalendar,
+  fetchPublicOverview,
+  getInitialMealCalendar,
+  getInitialPublicOverview,
+} from '../lib/ledgerQueries';
 
 export const LandingPage: React.FC = () => {
   const { activePeriod, setActivePeriod, currentSummary, activeMealRecords, periodConfigs } = useDemoData();
   const { isAdmin } = useAuth();
+  const queryClient = useQueryClient();
   const currentMonth = getCurrentMonthIST();
   const effectivePeriod = isAdmin ? activePeriod : currentMonth;
-  const [liveData, setLiveData] = useState<LandingOverviewResponse['data'] | null>(null);
 
   useEffect(() => {
     if (!isAdmin && activePeriod !== currentMonth) {
@@ -81,24 +45,23 @@ export const LandingPage: React.FC = () => {
     }
   }, [isAdmin, activePeriod, currentMonth, setActivePeriod]);
 
+  const cachedOverview = getInitialPublicOverview(effectivePeriod, isAdmin);
+  const { data: liveData } = useQuery({
+    queryKey: queryKeys.publicOverview(effectivePeriod, isAdmin),
+    queryFn: () => fetchPublicOverview(effectivePeriod, isAdmin),
+    initialData: cachedOverview?.data,
+    initialDataUpdatedAt: cachedOverview?.updatedAt,
+  });
+
+  // Warm Meal Calendar cache in background so switching tabs feels instant
   useEffect(() => {
-    let cancelled = false;
-    void apiClient
-      .get<LandingOverviewResponse>('/public/overview', { params: { period: effectivePeriod } })
-      .then((res) => {
-        if (!cancelled && res.success && res.data) {
-          setLiveData(res.data);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setLiveData(null);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [effectivePeriod]);
+    const cachedCal = getInitialMealCalendar(effectivePeriod, isAdmin);
+    void queryClient.prefetchQuery({
+      queryKey: queryKeys.mealCalendar(effectivePeriod, isAdmin),
+      queryFn: () => fetchMealCalendar(effectivePeriod, isAdmin),
+      ...(cachedCal ? { initialData: cachedCal.data, initialDataUpdatedAt: cachedCal.updatedAt } : {}),
+    });
+  }, [queryClient, effectivePeriod, isAdmin]);
 
   const kpis = liveData?.kpis;
   const hostelFee = kpis

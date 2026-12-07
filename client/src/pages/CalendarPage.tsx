@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarDays,
   ChevronLeft,
@@ -31,6 +32,13 @@ import { PlateSharingModal } from '../components/mess/PlateSharingModal';
 import { PwaStatusBanners } from '../components/pwa/PwaStatusBanners';
 import { VoiceCommandBar } from '../components/features/VoiceCommandBar';
 import { ParsedVoiceAction } from '../utils/voiceCommandParser';
+import { queryKeys } from '../lib/queryClient';
+import {
+  fetchMealCalendar,
+  fetchPublicOverview,
+  getInitialMealCalendar,
+  getInitialPublicOverview,
+} from '../lib/ledgerQueries';
 
 const MEAL_ORDER: MealType[] = ['breakfast', 'lunch', 'snacks', 'dinner'];
 
@@ -128,14 +136,10 @@ interface PublicMealBreakdown {
 
 export const CalendarPage: React.FC = () => {
   const { isAdmin, isSuperAdmin } = useAuth();
+  const queryClient = useQueryClient();
   const currentMonth = getCurrentMonthIST();
   const [month, setMonth] = useState<string>(currentMonth);
-  const [days, setDays] = useState<MealDayView[]>([]);
-  const [personalMeals, setPersonalMeals] = useState<PersonalMealRecord[]>([]);
-  const [publicMealBreakdown, setPublicMealBreakdown] = useState<PublicMealBreakdown | null>(null);
-  const [publicDailyMessMap, setPublicDailyMessMap] = useState<Record<string, number>>({});
   const [selectedDate, setSelectedDate] = useState<string>(getTodayIST());
-  const [loading, setLoading] = useState<boolean>(true);
   const [savingPersonal, setSavingPersonal] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
@@ -176,82 +180,91 @@ export const CalendarPage: React.FC = () => {
     reason: string;
   } | null>(null);
 
-  const fetchCalendar = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    let calendarErr: any = null;
-    try {
-      const [calendarRes, personalRes, overviewRes] = await Promise.all([
-        apiClient
-          .get<{
-            success: boolean;
-            data: { month: string; today: string; days: MealDayView[] };
-          }>(`/meal-days/calendar/${month}`)
-          .catch((err) => {
-            calendarErr = err;
-            return null;
-          }),
-        isAdmin
-          ? apiClient
-              .get<{ success: boolean; data: { records: PersonalMealRecord[] } }>(
-                `/admin/mess/meals?billingPeriod=${month}`
-              )
-              .catch(() => null)
-          : Promise.resolve(null),
-        !isAdmin
-          ? apiClient
-              .get<{
-                success: boolean;
-                data?: {
-                  charts?: { dailyTrend?: Array<{ date: string; messPaise: number }> };
-                  mealBreakdown?: PublicMealBreakdown;
-                };
-              }>(`/public/overview?period=${month}`)
-              .catch(() => null)
-          : Promise.resolve(null),
-      ]);
+  const cachedCalendar = getInitialMealCalendar(month, isAdmin);
+  const calendarQuery = useQuery({
+    queryKey: queryKeys.mealCalendar(month, isAdmin),
+    queryFn: () => fetchMealCalendar(month, isAdmin),
+    initialData: cachedCalendar?.data,
+    initialDataUpdatedAt: cachedCalendar?.updatedAt,
+    retry: 0,
+  });
 
-      if (calendarRes?.success && calendarRes.data?.days) {
-        setDays(calendarRes.data.days);
-        if (!calendarRes.data.days.some((d) => d.date === selectedDate) && calendarRes.data.days.length > 0) {
-          const todayMatch = calendarRes.data.days.find((d) => d.date === calendarRes.data.today);
-          setSelectedDate(todayMatch?.date ?? calendarRes.data.days[0].date);
-        }
-      } else {
-        setDays(buildFallbackMonthDays(month, today));
-      }
+  const adminMealsQuery = useQuery({
+    queryKey: queryKeys.adminMeals(month),
+    queryFn: async () => {
+      const res = await apiClient.get<{ success: boolean; data: { records: PersonalMealRecord[] } }>(
+        `/admin/mess/meals?billingPeriod=${month}`
+      );
+      return res.data?.records ?? [];
+    },
+    enabled: isAdmin,
+  });
 
-      if (personalRes?.success && personalRes.data?.records) {
-        setPersonalMeals(personalRes.data.records);
-      } else if (!isAdmin) {
-        setPersonalMeals([]);
-      }
+  const cachedOverview = getInitialPublicOverview(month, false);
+  const publicOverviewQuery = useQuery({
+    queryKey: queryKeys.publicOverview(month, false),
+    queryFn: () => fetchPublicOverview(month, false),
+    enabled: !isAdmin,
+    initialData: cachedOverview?.data,
+    initialDataUpdatedAt: cachedOverview?.updatedAt,
+  });
 
-      if (overviewRes?.success && overviewRes.data) {
-        const map: Record<string, number> = {};
-        for (const item of overviewRes.data.charts?.dailyTrend || []) {
-          if (item.messPaise > 0) map[item.date] = item.messPaise;
-        }
-        setPublicDailyMessMap(map);
-        setPublicMealBreakdown(overviewRes.data.mealBreakdown || null);
-      } else {
-        setPublicDailyMessMap({});
-        setPublicMealBreakdown(null);
-        if (calendarErr) {
-          setError(calendarErr?.message || 'Unable to reach backend server.');
-        }
+  const fallbackDays = useMemo(() => buildFallbackMonthDays(month, today), [month, today]);
+  const days = calendarQuery.data?.days ?? fallbackDays;
+  const personalMeals = isAdmin ? adminMealsQuery.data ?? [] : [];
+  const publicMealBreakdown: PublicMealBreakdown | null = !isAdmin
+    ? ((publicOverviewQuery.data?.mealBreakdown as PublicMealBreakdown | undefined) ?? null)
+    : null;
+
+  const publicDailyMessMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    if (!isAdmin && publicOverviewQuery.data?.charts?.dailyTrend) {
+      for (const item of publicOverviewQuery.data.charts.dailyTrend) {
+        if (item.messPaise > 0) map[item.date] = item.messPaise;
       }
-    } catch (err: any) {
-      setDays(buildFallbackMonthDays(month, today));
-      setError(err?.message || 'Unable to load meal calendar.');
-    } finally {
-      setLoading(false);
     }
-  }, [month, isAdmin, today]);
+    return map;
+  }, [isAdmin, publicOverviewQuery.data]);
+
+  const loading =
+    calendarQuery.isFetching ||
+    (isAdmin && adminMealsQuery.isFetching) ||
+    (!isAdmin && publicOverviewQuery.isFetching);
 
   useEffect(() => {
-    void fetchCalendar();
-  }, [fetchCalendar]);
+    const apiDays = calendarQuery.data?.days;
+    if (apiDays && apiDays.length > 0 && !apiDays.some((d) => d.date === selectedDate)) {
+      const todayMatch = apiDays.find((d) => d.date === calendarQuery.data?.today);
+      setSelectedDate(todayMatch?.date ?? apiDays[0].date);
+    }
+  }, [calendarQuery.data, selectedDate]);
+
+  useEffect(() => {
+    if (calendarQuery.isError && !publicOverviewQuery.data && !cachedCalendar?.data) {
+      setError((calendarQuery.error as Error)?.message || 'Unable to reach backend server.');
+    } else if (calendarQuery.isSuccess || publicOverviewQuery.isSuccess) {
+      setError(null);
+    }
+  }, [
+    calendarQuery.isError,
+    calendarQuery.isSuccess,
+    calendarQuery.error,
+    publicOverviewQuery.isSuccess,
+    publicOverviewQuery.data,
+    cachedCalendar?.data,
+  ]);
+
+  const fetchCalendar = useCallback(async () => {
+    setError(null);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.mealCalendar(month, isAdmin) }),
+      isAdmin
+        ? queryClient.invalidateQueries({ queryKey: queryKeys.adminMeals(month) })
+        : queryClient.invalidateQueries({ queryKey: queryKeys.publicOverview(month, false) }),
+      queryClient.invalidateQueries({ queryKey: ['public-overview'] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.todayMeals(today) }),
+    ]);
+  }, [queryClient, month, isAdmin, today]);
 
   useRealtimeDomainEvents(['meal:updated', 'settlement:updated'], () => {
     void fetchCalendar();

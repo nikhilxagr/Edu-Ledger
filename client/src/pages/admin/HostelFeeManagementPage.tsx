@@ -19,6 +19,7 @@ import { HostelPaymentStatus } from '../../types';
 import { formatINR } from '../../utils/currency';
 import { apiClient } from '../../services/apiClient';
 import { RoomRegistryPanel } from '../../components/admin/RoomRegistryPanel';
+import { invalidateAllLedgerQueries } from '../../lib/queryClient';
 
 interface ApiHostelFeeRecord {
   _id: string;
@@ -128,6 +129,7 @@ export const HostelFeeManagementPage: React.FC = () => {
         });
       }
       setFeedback({ type: 'success', message: `Hostel fee record for ${activePeriod} updated successfully.` });
+      void invalidateAllLedgerQueries();
       await fetchHostelFees();
     } catch (err: any) {
       setFeedback({
@@ -159,6 +161,7 @@ export const HostelFeeManagementPage: React.FC = () => {
         remarks: schedNotes,
       });
       setFeedback({ type: 'success', message: `Schedule created for ${schedPeriod} at ₹${numericSchedRate}.` });
+      void invalidateAllLedgerQueries();
       await fetchHostelFees();
     } catch (err: any) {
       setFeedback({
