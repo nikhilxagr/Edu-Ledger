@@ -1,14 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Calendar, Bell, CreditCard, KeyRound, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Calendar, Bell, KeyRound, CheckCircle2, AlertCircle } from 'lucide-react';
 import { apiClient } from '../../services/apiClient';
 import { useAuth } from '../../context/AuthContext';
 
 export const LiveSettingsPanel: React.FC = () => {
   const { isSuperAdmin, changePassword } = useAuth();
   const [financialStartDate, setFinancialStartDate] = useState('');
-  const [messReceiverName, setMessReceiverName] = useState('');
-  const [messUpiId, setMessUpiId] = useState('');
-  const [messMobile, setMessMobile] = useState('');
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [reminderTime, setReminderTime] = useState('21:00');
   const [currentPw, setCurrentPw] = useState('');
@@ -19,10 +16,9 @@ export const LiveSettingsPanel: React.FC = () => {
 
   const loadSettings = useCallback(async () => {
     try {
-      const [sysRes, remRes, payRes] = await Promise.all([
+      const [sysRes, remRes] = await Promise.all([
         apiClient.get<{ success: boolean; data: any }>('/settings/system'),
         apiClient.get<{ success: boolean; data: any }>('/settings/reminders'),
-        apiClient.get<{ success: boolean; data: any }>('/payments/settings').catch(() => null),
       ]);
       if (sysRes.success && sysRes.data) {
         setFinancialStartDate(sysRes.data.financialStartDate || '');
@@ -30,11 +26,6 @@ export const LiveSettingsPanel: React.FC = () => {
       if (remRes.success && remRes.data?.reminders) {
         setReminderEnabled(Boolean(remRes.data.reminders.enabled));
         setReminderTime(remRes.data.reminders.time || '21:00');
-      }
-      if (payRes?.success && payRes.data) {
-        setMessReceiverName(payRes.data.receiverName || '');
-        setMessUpiId(payRes.data.upiId || '');
-        setMessMobile(payRes.data.receiverMobile || '');
       }
     } catch {
       // Ignore if unauthenticated
@@ -55,21 +46,6 @@ export const LiveSettingsPanel: React.FC = () => {
       setFeedback({ type: 'success', message: 'Financial cutover date updated.' });
     } catch (err: any) {
       setFeedback({ type: 'error', message: err?.message || 'Failed to save system boundary.' });
-    }
-  };
-
-  const handleSaveMessUpi = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFeedback(null);
-    try {
-      await apiClient.put('/payments/settings', {
-        receiverName: messReceiverName.trim(),
-        upiId: messUpiId.trim() || null,
-        receiverMobile: messMobile.trim() || null,
-      });
-      setFeedback({ type: 'success', message: 'Mess UPI recipient settings updated.' });
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err?.message || 'Failed to save UPI settings.' });
     }
   };
 
@@ -182,46 +158,6 @@ export const LiveSettingsPanel: React.FC = () => {
                 Save schedule
               </button>
             </div>
-          </form>
-
-          <form
-            onSubmit={handleSaveMessUpi}
-            className="rounded-xl border border-neutral-200 bg-white p-5 space-y-3 lg:col-span-2"
-          >
-            <div className="flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-neutral-700" strokeWidth={1.5} />
-              <h3 className="text-base font-medium text-neutral-900">Mess UPI payment receiver</h3>
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <input
-                type="text"
-                required
-                placeholder="Receiver display name"
-                value={messReceiverName}
-                onChange={(e) => setMessReceiverName(e.target.value)}
-                className="rounded-lg border border-neutral-200 px-3 py-2 text-sm"
-              />
-              <input
-                type="text"
-                placeholder="UPI ID (e.g. mess@upi)"
-                value={messUpiId}
-                onChange={(e) => setMessUpiId(e.target.value)}
-                className="rounded-lg border border-neutral-200 px-3 py-2 text-sm"
-              />
-              <input
-                type="text"
-                placeholder="Mobile number"
-                value={messMobile}
-                onChange={(e) => setMessMobile(e.target.value)}
-                className="rounded-lg border border-neutral-200 px-3 py-2 text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
-            >
-              Save mess UPI settings
-            </button>
           </form>
         </div>
       )}

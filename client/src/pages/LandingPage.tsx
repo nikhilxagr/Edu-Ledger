@@ -5,7 +5,6 @@ import {
   ArrowRight,
   ChevronRight,
   CalendarDays,
-  CreditCard,
   FileText,
   LayoutDashboard,
   ShieldCheck,
@@ -150,10 +149,10 @@ export const LandingPage: React.FC = () => {
             icon: <FileText className="w-4 h-4 text-neutral-600" strokeWidth={1.5} />,
           },
           {
-            label: 'Payments',
-            meta: 'Room & mess status',
-            to: '/payments',
-            icon: <CreditCard className="w-4 h-4 text-neutral-600" strokeWidth={1.5} />,
+            label: 'Hostel Stay',
+            meta: 'Ahilya Sadan · ₹2,600/mo',
+            to: '/admin/stays',
+            icon: <Home className="w-4 h-4 text-neutral-600" strokeWidth={1.5} />,
           },
         ]
       : []),
@@ -441,10 +440,10 @@ export const LandingPage: React.FC = () => {
                   <Lock className="w-4 h-4 text-neutral-500" strokeWidth={1.5} />
                 </div>
                 <div className="text-sm font-medium text-neutral-900">
-                  Room Fees, Payments &amp; Budgets
+                  Room Fees, Budgets &amp; Reports
                 </div>
                 <div className="text-[11px] text-neutral-500">
-                  Hidden from public view. Sign in as Admin to access room rent, student dues, and reports.
+                  Hidden from public view. Sign in as Admin to access room rent, budgets, and reports.
                 </div>
               </div>
             </>

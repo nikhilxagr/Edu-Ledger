@@ -5,6 +5,7 @@ import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { createSocketServer } from './socket.js';
 import { logger } from './utils/logger.js';
 import { ensureSuperAdminProvisioned } from './scripts/seedSuperAdmin.js';
+import { ensurePersonalHostelDefaults } from './services/personalBootstrap.service.js';
 
 let server: Server | null = null;
 let io: ReturnType<typeof createSocketServer> | null = null;
@@ -33,6 +34,11 @@ export const startServer = async (): Promise<Server> => {
     await ensureSuperAdminProvisioned('server_startup').catch((seedErr: any) => {
       logger.warn('Automatic Super Admin bootstrap skipped or failed', {
         error: seedErr.message,
+      });
+    });
+    await ensurePersonalHostelDefaults().catch((bootstrapErr: any) => {
+      logger.warn('Personal hostel defaults bootstrap skipped or failed', {
+        error: bootstrapErr.message,
       });
     });
   } catch (error: any) {

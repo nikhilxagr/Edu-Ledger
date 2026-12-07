@@ -23,7 +23,7 @@ export const ensureSuperAdminProvisioned = async (
 ): Promise<void> => {
   const email = env.SUPER_ADMIN_EMAIL;
   const password = env.SUPER_ADMIN_PASSWORD;
-  const displayName = env.SUPER_ADMIN_NAME || 'Primary Super Admin';
+  const displayName = env.SUPER_ADMIN_NAME || 'Nikhil Agrahari';
 
   if (!email || !password) {
     if (source === 'server_startup') {

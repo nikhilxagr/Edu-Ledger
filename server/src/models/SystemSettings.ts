@@ -47,13 +47,13 @@ const SystemSettingsSchema = new Schema<ISystemSettings>(
     },
     institutionName: {
       type: String,
-      default: 'Hostel & Mess Residence',
+      default: 'Ahilya Sadan, Dayal Residency, Lucknow',
       trim: true,
       maxlength: 120,
     },
     hostelName: {
       type: String,
-      default: 'Main Student Residence',
+      default: 'Ahilya Sadan, Dayal Residency, Lucknow',
       trim: true,
       maxlength: 120,
     },

@@ -25,7 +25,6 @@ import { Select } from '../../components/ui/Select';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Modal } from '../../components/ui/Modal';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { StudentRosterPanel } from '../../components/admin/StudentRosterPanel';
 
 interface SafeUserRecord {
   _id: string;
@@ -79,7 +78,6 @@ interface UserDetailResponse {
 
 export const UserManagementPage: React.FC = () => {
   const { currentUser } = useAuth();
-  const [activeTab, setActiveTab] = useState<'accounts' | 'roster'>('accounts');
 
   const [users, setUsers] = useState<SafeUserRecord[]>([]);
   const [stats, setStats] = useState<UserStats>({ total: 0, active: 0, suspended: 0, admins: 0 });
@@ -261,39 +259,9 @@ export const UserManagementPage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader
-        title="User Administration & Roles"
-        description="Inspect registered students, enforce role-based access control, manage account statuses, and provision roster identities"
+        title="Personal Account & Sessions"
+        description="Manage your administrator session and account security settings"
       />
-
-      <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-1">
-        <button
-          type="button"
-          onClick={() => setActiveTab('accounts')}
-          className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-            activeTab === 'accounts'
-              ? 'bg-neutral-900 text-white'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
-        >
-          User accounts & sessions
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('roster')}
-          className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-            activeTab === 'roster'
-              ? 'bg-neutral-900 text-white'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
-        >
-          Student roster & provisioning
-        </button>
-      </div>
-
-      {activeTab === 'roster' ? (
-        <StudentRosterPanel onUsersChanged={fetchUsers} />
-      ) : (
-        <>
 
       {/* Notifications Banner */}
       {notification && (
@@ -809,8 +777,6 @@ export const UserManagementPage: React.FC = () => {
         variant="danger"
         isLoading={revokeModal.isLoading}
       />
-        </>
-      )}
     </div>
   );
 };

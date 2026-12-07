@@ -22,7 +22,6 @@ import { CurrencyDisplay } from '../../components/ui/CurrencyDisplay';
 import { MonthSelector } from '../../components/ui/MonthSelector';
 import { apiClient } from '../../services/apiClient';
 import { formatINR } from '../../utils/currency';
-import { SettlementPanel } from '../../components/admin/SettlementPanel';
 import { useRealtimeDomainEvents } from '../../lib/socket';
 
 interface ApiReportDetails {
@@ -399,8 +398,6 @@ export const AdminReportsPage: React.FC = () => {
           </div>
         }
       />
-
-      <SettlementPanel billingPeriod={activePeriod} />
 
       {/* Feedback Banner */}
       {feedback && (

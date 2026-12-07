@@ -18,7 +18,6 @@ import {
   RefreshCw,
   CheckCircle,
   AlertCircle,
-  HelpCircle,
   Coffee,
   Moon,
 } from 'lucide-react';
@@ -35,7 +34,6 @@ import { CategoryBreakdownBarChart } from '../../components/charts/CategoryBreak
 import { MonthOverMonthComparisonChart } from '../../components/charts/MonthOverMonthComparisonChart';
 import { formatINR } from '../../utils/currency';
 import { apiClient } from '../../services/apiClient';
-import { UnifiedFinanceCard } from '../../components/admin/UnifiedFinanceCard';
 import {
   cacheStorageKey,
   queryKeys,
@@ -506,7 +504,7 @@ export const AdminDashboardPage: React.FC = () => {
                 Hostel Accommodation
               </h3>
               <p className="text-xs text-neutral-500 mt-1 line-clamp-2">
-                Fixed monthly room rent ledger (₹2,600/mo), payment status tracking, and waiver handling
+                Ahilya Sadan, Dayal Residency, Lucknow &middot; Monthly payable room (₹2,600/mo)
               </p>
             </div>
             <div className="pt-4 mt-4 border-t border-neutral-100 flex items-center justify-between">
@@ -552,8 +550,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Over-budget Alert & Unified Finance Summary */}
-      <UnifiedFinanceCard billingPeriod={activePeriod} />
+      {/* Over-budget Alert */}
       {isOverBudget && (
         <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-3 text-xs text-rose-800 shadow-sm">
           <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
@@ -679,53 +676,6 @@ export const AdminDashboardPage: React.FC = () => {
           />
         </div>
       </section>
-
-      {/* Payment Tracking & Status Ledger */}
-      {analytics && (
-        <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
-          <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
-            <div>
-              <h2 className="text-sm font-semibold text-neutral-900">
-                Payment Tracking &amp; Settlement Ledger
-              </h2>
-              <p className="text-[11px] text-neutral-500">
-                Payments settle liabilities without duplicating recognized expenditure
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5 text-xs text-neutral-700 bg-neutral-100 px-2.5 py-1 rounded-lg border border-neutral-200">
-              <HelpCircle className="w-3.5 h-3.5 text-neutral-600" strokeWidth={1.5} />
-              <span className="font-medium">No double-counting</span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
-            <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200">
-              <span className="text-neutral-500 block text-[11px] font-medium mb-1">Total charged</span>
-              <span className="text-base font-semibold text-neutral-900 font-mono tabular-nums">
-                {formatINR(analytics.paymentLedger.totalChargedPaise / 100)}
-              </span>
-            </div>
-            <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
-              <span className="text-emerald-800 block text-[11px] font-medium mb-1">Total settled</span>
-              <span className="text-base font-semibold text-emerald-800 font-mono tabular-nums">
-                {formatINR(analytics.paymentLedger.totalPaidPaise / 100)}
-              </span>
-            </div>
-            <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
-              <span className="text-amber-800 block text-[11px] font-medium mb-1">Outstanding balance</span>
-              <span className={`text-base font-semibold font-mono tabular-nums ${analytics.paymentLedger.totalOutstandingPaise > 0 ? 'text-amber-800' : 'text-neutral-600'}`}>
-                {formatINR(analytics.paymentLedger.totalOutstandingPaise / 100)}
-              </span>
-            </div>
-            <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200">
-              <span className="text-neutral-600 block text-[11px] font-medium mb-1">Recognized net spend</span>
-              <span className="text-base font-semibold text-neutral-900 font-mono tabular-nums">
-                {formatINR(analytics.kpis.totalRecognizedExpenditurePaise / 100)}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Deterministic Spending Observations */}
       {analytics && analytics.insights.length > 0 && (
@@ -899,7 +849,7 @@ export const AdminDashboardPage: React.FC = () => {
                     Hostel Accommodation Fees
                   </span>
                   <span className="text-[11px] text-neutral-500">
-                    Verify ₹2,600 baseline and payment records
+                    Ahilya Sadan · ₹2,600/mo payable room
                   </span>
                 </div>
               </div>

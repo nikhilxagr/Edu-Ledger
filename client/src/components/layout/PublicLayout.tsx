@@ -8,10 +8,9 @@ import {
   FileText,
   Home,
   CalendarDays,
-  CreditCard,
-  BedDouble,
   Receipt,
-  KeyRound,
+  Building2,
+  Settings,
   LogOut,
   UtensilsCrossed,
   Wallet,
@@ -47,7 +46,6 @@ export const PublicLayout: React.FC = () => {
     { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
     ...(isAdmin
       ? [
-          { label: 'Payments', href: '/payments', icon: <CreditCard className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
           { label: 'Reports', href: '/reports', icon: <FileText className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
         ]
       : []),
@@ -59,9 +57,8 @@ export const PublicLayout: React.FC = () => {
         { label: 'Hostel Fees', href: '/admin/hostel-fees', icon: <Wallet className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
         { label: 'Mess & Dining', href: '/admin/mess', icon: <UtensilsCrossed className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
         { label: 'Outside Expenses', href: '/admin/expenses', icon: <Receipt className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
-        { label: 'Room Fees', href: '/room-fees', icon: <BedDouble className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
-        { label: 'Shared Expenses', href: '/expenses', icon: <Receipt className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
-        { label: 'My Stay', href: '/my-stay', icon: <KeyRound className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+        { label: 'Hostel Stay', href: '/admin/stays', icon: <Building2 className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+        { label: 'Settings', href: '/admin/settings', icon: <Settings className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
       ]
     : [];
 
@@ -418,14 +415,6 @@ export const PublicLayout: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-2 gap-2 max-h-72 overflow-y-auto">
-              <Link
-                to="/payments"
-                onClick={() => setMoreOpen(false)}
-                className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-neutral-50 border border-neutral-200 text-xs font-medium text-neutral-800 hover:bg-neutral-100"
-              >
-                <CreditCard className="w-4 h-4 text-neutral-700" strokeWidth={1.5} />
-                Payments
-              </Link>
               {adminQuickLinks.map((item) => (
                 <Link
                   key={item.href}

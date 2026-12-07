@@ -20,8 +20,8 @@ export const INITIAL_APP_SETTINGS: AppSettings = {
     snacks: 25,
     dinner: 70,
   },
-  institutionName: 'Student Living & Hostel Management',
-  hostelName: 'Hostel Block',
+  institutionName: 'Ahilya Sadan, Dayal Residency, Lucknow',
+  hostelName: 'Ahilya Sadan, Dayal Residency, Lucknow',
   academicTerm: 'Term 2026',
 };
 
@@ -46,7 +46,7 @@ export const INITIAL_PERIOD_CONFIGS: Record<string, PeriodConfig> = {
     hostelFeeSnapshot: {
       rate: 2600,
       paymentStatus: 'pending',
-      remarks: 'Hostel accommodation fee (₹2,600)',
+      remarks: 'Payable Room · Ahilya Sadan, Dayal Residency, Lucknow (Nikhil Agrahari)',
     },
     messBillingMode: 'per_meal',
     fixedMessFee: {

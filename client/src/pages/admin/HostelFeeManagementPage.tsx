@@ -18,7 +18,6 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { HostelPaymentStatus } from '../../types';
 import { formatINR } from '../../utils/currency';
 import { apiClient } from '../../services/apiClient';
-import { RoomRegistryPanel } from '../../components/admin/RoomRegistryPanel';
 import { invalidateAllLedgerQueries } from '../../lib/queryClient';
 import { useRealtimeDomainEvents } from '../../lib/socket';
 
@@ -52,7 +51,6 @@ export const HostelFeeManagementPage: React.FC = () => {
   };
 
   // Backend state
-  const [activeView, setActiveView] = useState<'registry' | 'legacy'>('registry');
   const [dbRecords, setDbRecords] = useState<ApiHostelFeeRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -99,7 +97,6 @@ export const HostelFeeManagementPage: React.FC = () => {
   const displayedRate = activeDbRecord ? activeDbRecord.amountPaise / 100 : currentSnapshot.rate;
   const displayedStatus = activeDbRecord ? activeDbRecord.status : currentSnapshot.paymentStatus;
   const displayedRemarks = activeDbRecord ? activeDbRecord.remarks : currentSnapshot.remarks;
-  const displayedReceipt = activeDbRecord ? activeDbRecord.receiptReference : currentSnapshot.receiptNumber;
 
   const handleOpenEdit = () => {
     setEditRate(String(displayedRate));
@@ -184,7 +181,7 @@ export const HostelFeeManagementPage: React.FC = () => {
     <div className="space-y-8">
       <PageHeader
         title="Hostel Accommodation & Room Fees"
-        description="Room registry, individual fee plans, monthly charge issuance, and rent ledger"
+        description={`${appSettings.hostelName || 'Ahilya Sadan, Dayal Residency, Lucknow'} · Monthly payable room schedule (₹2,600/mo)`}
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -215,36 +212,6 @@ export const HostelFeeManagementPage: React.FC = () => {
         }
       />
 
-      <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-1">
-        <button
-          type="button"
-          onClick={() => setActiveView('registry')}
-          className={`rounded-md px-3 py-1.5 text-xs font-medium ${
-            activeView === 'registry'
-              ? 'bg-neutral-900 text-white'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
-        >
-          Room registry & monthly charges
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveView('legacy')}
-          className={`rounded-md px-3 py-1.5 text-xs font-medium ${
-            activeView === 'legacy'
-              ? 'bg-neutral-900 text-white'
-              : 'text-neutral-600 hover:text-neutral-900'
-          }`}
-        >
-          Cycle fee schedule
-        </button>
-      </div>
-
-      {activeView === 'registry' ? (
-        <RoomRegistryPanel />
-      ) : (
-        <>
-
       {feedback && (
         <div
           className={`p-4 rounded-xl flex items-center gap-3 text-xs border ${
@@ -274,71 +241,71 @@ export const HostelFeeManagementPage: React.FC = () => {
       </div>
 
       {/* Active Period Snapshot Card */}
-      <div className="p-6 sm:p-8 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-100 gap-4">
+      <div className="p-6 sm:p-8 rounded-2xl bg-white border border-neutral-200 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-neutral-200 gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                Active Cycle Allotment
+              <span className="text-xs font-medium text-neutral-500">
+                Active monthly room ledger
               </span>
               <StatusBadge status={displayedStatus} variant={displayedStatus} />
             </div>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-              Hostel Fee Allotment &bull; {activePeriod}
+            <h2 className="text-xl sm:text-2xl font-semibold text-neutral-900 tracking-tight">
+              Payable Room &bull; {activePeriod}
             </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              Room allocation charge for {appSettings.hostelName}
+            <p className="text-xs text-neutral-500 mt-1">
+              Nikhil Agrahari &middot; {appSettings.hostelName || 'Ahilya Sadan, Dayal Residency, Lucknow'}
             </p>
           </div>
 
           <div className="text-right">
-            <span className="text-xs text-slate-500 block">Applied Monthly Fee</span>
-            <CurrencyDisplay amount={displayedRate} size="2xl" className="text-slate-950 font-black" />
-            <span className="text-[11px] text-slate-500 block mt-0.5">
-              Default baseline: {formatINR(appSettings.defaultHostelFee)}
+            <span className="text-xs text-neutral-500 block">Applied monthly fee</span>
+            <CurrencyDisplay amount={displayedRate} size="2xl" className="text-neutral-900 font-semibold" />
+            <span className="text-[11px] text-neutral-500 block mt-0.5 tabular-nums">
+              Standard room fee: {formatINR(appSettings.defaultHostelFee)}
             </span>
           </div>
         </div>
 
         {/* Snapshot Metadata Details */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 shadow-2xs">
-            <span className="text-slate-500 block text-[11px] font-semibold uppercase tracking-wider mb-1">Payment Status</span>
+          <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200">
+            <span className="text-neutral-500 block text-[11px] font-medium mb-1">Room fee status</span>
             <div className="flex items-center gap-2">
-              <span className="font-bold text-slate-900 capitalize">{displayedStatus}</span>
+              <span className="font-semibold text-neutral-900 capitalize">{displayedStatus}</span>
               <StatusBadge status={displayedStatus} variant={displayedStatus} />
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 shadow-2xs">
-            <span className="text-slate-500 block text-[11px] font-semibold uppercase tracking-wider mb-1">Receipt Reference</span>
-            <span className="font-mono text-slate-900 font-bold">
-              {displayedReceipt || 'Pending SBI Allotment No.'}
+          <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200">
+            <span className="text-neutral-500 block text-[11px] font-medium mb-1">Residence</span>
+            <span className="text-neutral-900 font-medium">
+              {appSettings.hostelName || 'Ahilya Sadan, Dayal Residency, Lucknow'}
             </span>
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 shadow-2xs">
-            <span className="text-slate-500 block text-[11px] font-semibold uppercase tracking-wider mb-1">Audit Remarks</span>
-            <span className="text-slate-700">
-              {displayedRemarks || 'Standard hostel accommodation rate applied.'}
+          <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200">
+            <span className="text-neutral-500 block text-[11px] font-medium mb-1">Notes</span>
+            <span className="text-neutral-700">
+              {displayedRemarks || 'Payable Room · Monthly accommodation'}
             </span>
           </div>
         </div>
       </div>
 
       {/* Historical Fee Schedule & Immutability Ledger */}
-      <div className="p-6 rounded-2xl bg-white/95 border border-slate-200 shadow-sm space-y-4">
+      <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
-              Hostel Fee Schedule Archive
+            <h2 className="text-base font-semibold text-neutral-900">
+              Monthly Room Fee History
             </h2>
-            <p className="text-xs text-slate-400">
-              Historical baseline fee configurations across academic billing terms
+            <p className="text-xs text-neutral-500">
+              Monthly ₹2,600 payable room records across billing periods
             </p>
           </div>
-          <span className="text-xs font-mono text-slate-400">
-            {dbRecords.length > 0 ? dbRecords.length : hostelSchedules.length} schedules recorded
+          <span className="text-xs font-mono tabular-nums text-neutral-500">
+            {dbRecords.length > 0 ? dbRecords.length : hostelSchedules.length} records
           </span>
         </div>
 
@@ -438,11 +405,11 @@ export const HostelFeeManagementPage: React.FC = () => {
           />
 
           <Input
-            label="Remarks / Transaction Ref"
+            label="Notes"
             type="text"
             value={editRemarks}
             onChange={(e) => setEditRemarks(e.target.value)}
-            placeholder="e.g. Paid via SBI Collect Ref #982312"
+            placeholder="e.g. Payable Room · Ahilya Sadan, Dayal Residency, Lucknow"
           />
 
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-200">
@@ -506,8 +473,6 @@ export const HostelFeeManagementPage: React.FC = () => {
           </div>
         </form>
       </Modal>
-        </>
-      )}
     </div>
   );
 };
