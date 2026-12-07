@@ -16,6 +16,7 @@ import { CurrencyDisplay } from '../../components/ui/CurrencyDisplay';
 import { CategoryBudgets } from '../../types';
 import { formatINR } from '../../utils/currency';
 import { apiClient } from '../../services/apiClient';
+import { useRealtimeDomainEvents } from '../../lib/socket';
 
 interface ApiBudgetData {
   _id: string;
@@ -125,6 +126,13 @@ export const BudgetManagementPage: React.FC = () => {
   useEffect(() => {
     fetchBudgetData();
   }, [fetchBudgetData]);
+
+  useRealtimeDomainEvents(
+    ['budgets:updated', 'meal:updated', 'mess:updated', 'outside-expenses:updated', 'hostel-fees:updated'],
+    () => {
+      void fetchBudgetData();
+    }
+  );
 
   const activeTotalBudget = dbBudget ? dbBudget.totalBudgetPaise / 100 : currentBudget.totalBudget;
   const activeTotalExpense = actualExpenses ? actualExpenses.totalPaise / 100 : currentSummary.totalExpense;

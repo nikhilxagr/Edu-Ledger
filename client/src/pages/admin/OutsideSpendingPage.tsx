@@ -26,6 +26,7 @@ import { apiClient } from '../../services/apiClient';
 import { DailyExpenseQuickLogger } from '../../components/features/DailyExpenseQuickLogger';
 import { getTodayIST } from '../../utils/plates';
 import { Link } from 'react-router-dom';
+import { useRealtimeDomainEvents } from '../../lib/socket';
 
 interface ApiOutsideExpense {
   _id: string;
@@ -130,6 +131,10 @@ export const OutsideSpendingPage: React.FC = () => {
   useEffect(() => {
     fetchExpenses();
   }, [fetchExpenses]);
+
+  useRealtimeDomainEvents(['outside-expenses:updated'], () => {
+    void fetchExpenses();
+  });
 
   const handleOpenAdd = () => {
     setEditingId(null);

@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import * as messService from '../services/mess.service.js';
 import { MealType } from '../types/index.js';
+import { broadcastDomainEvent } from '../socket.js';
 
 export const listMessPeriods = async (
   _req: Request,
@@ -46,6 +47,7 @@ export const createOrUpdateMessPeriod = async (
       req.body,
       req.user!
     );
+    broadcastDomainEvent('mess:updated', { billingPeriod, type: 'period' });
     res.status(200).json({
       success: true,
       data: { period },
@@ -101,6 +103,12 @@ export const createMealRecord = async (
 ): Promise<void> => {
   try {
     const record = await messService.createMealRecord(req.body, req.user!);
+    broadcastDomainEvent('meal:updated', {
+      billingPeriod: record.billingPeriod,
+      date: record.date,
+      mealType: record.mealType,
+      type: 'create',
+    });
     res.status(201).json({
       success: true,
       data: { record },
@@ -122,6 +130,12 @@ export const updateMealRecord = async (
       req.body,
       req.user!
     );
+    broadcastDomainEvent('meal:updated', {
+      billingPeriod: record.billingPeriod,
+      date: record.date,
+      mealType: record.mealType,
+      type: 'update',
+    });
     res.status(200).json({
       success: true,
       data: { record },
@@ -139,6 +153,7 @@ export const deleteMealRecord = async (
 ): Promise<void> => {
   try {
     await messService.deleteMealRecord(String(req.params.id), req.user!);
+    broadcastDomainEvent('meal:updated', { type: 'delete' });
     res.status(200).json({
       success: true,
       data: null,

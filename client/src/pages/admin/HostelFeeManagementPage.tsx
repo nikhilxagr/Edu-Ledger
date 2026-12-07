@@ -20,6 +20,7 @@ import { formatINR } from '../../utils/currency';
 import { apiClient } from '../../services/apiClient';
 import { RoomRegistryPanel } from '../../components/admin/RoomRegistryPanel';
 import { invalidateAllLedgerQueries } from '../../lib/queryClient';
+import { useRealtimeDomainEvents } from '../../lib/socket';
 
 interface ApiHostelFeeRecord {
   _id: string;
@@ -88,6 +89,10 @@ export const HostelFeeManagementPage: React.FC = () => {
   useEffect(() => {
     fetchHostelFees();
   }, [fetchHostelFees]);
+
+  useRealtimeDomainEvents(['hostel-fees:updated', 'room-fees:updated'], () => {
+    void fetchHostelFees();
+  });
 
   // Find if backend has a record for activePeriod
   const activeDbRecord = dbRecords.find((r) => r.billingPeriod === activePeriod);

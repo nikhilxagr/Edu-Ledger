@@ -24,6 +24,7 @@ import { formatINR } from '../../utils/currency';
 import { apiClient } from '../../services/apiClient';
 import { DailyExpenseQuickLogger } from '../../components/features/DailyExpenseQuickLogger';
 import { invalidateAllLedgerQueries } from '../../lib/queryClient';
+import { useRealtimeDomainEvents } from '../../lib/socket';
 
 interface ApiMessPeriod {
   _id: string;
@@ -142,6 +143,10 @@ export const MessManagementPage: React.FC = () => {
   useEffect(() => {
     fetchMessData();
   }, [fetchMessData]);
+
+  useRealtimeDomainEvents(['meal:updated', 'mess:updated', 'settlement:updated'], () => {
+    void fetchMessData();
+  });
 
   const handleModeSwitch = async (newMode: MessBillingMode) => {
     setFeedback(null);

@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import * as analyticsService from '../services/analytics.service.js';
 import { AuditLog } from '../models/AuditLog.js';
+import { broadcastDomainEvent } from '../socket.js';
 
 export const getDashboardAnalytics = async (
   req: Request,
@@ -50,6 +51,11 @@ export const togglePublishReport = async (
       entityType: 'billing_period',
       entityId: String(period),
       changesSummary: `${publish ? 'Published' : 'Unpublished'} financial report for ${period}`,
+    });
+
+    broadcastDomainEvent('report:published', {
+      billingPeriod: String(period),
+      isPublished: Boolean(publish),
     });
 
     res.status(200).json({

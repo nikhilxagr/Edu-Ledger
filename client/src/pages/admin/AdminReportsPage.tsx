@@ -23,6 +23,7 @@ import { MonthSelector } from '../../components/ui/MonthSelector';
 import { apiClient } from '../../services/apiClient';
 import { formatINR } from '../../utils/currency';
 import { SettlementPanel } from '../../components/admin/SettlementPanel';
+import { useRealtimeDomainEvents } from '../../lib/socket';
 
 interface ApiReportDetails {
   report: {
@@ -132,6 +133,21 @@ export const AdminReportsPage: React.FC = () => {
   useEffect(() => {
     loadReport();
   }, [loadReport]);
+
+  useRealtimeDomainEvents(
+    [
+      'report:published',
+      'meal:updated',
+      'mess:updated',
+      'outside-expenses:updated',
+      'hostel-fees:updated',
+      'budgets:updated',
+      'settlement:updated',
+    ],
+    () => {
+      void loadReport();
+    }
+  );
 
   const isPublished = reportData ? reportData.isPublished : currentSummary.isPublished;
   const isStale = reportData?.isStale ?? false;

@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import * as budgetService from '../services/budget.service.js';
+import { broadcastDomainEvent } from '../socket.js';
 
 export const listBudgets = async (
   _req: Request,
@@ -40,6 +41,10 @@ export const createBudget = async (
 ): Promise<void> => {
   try {
     const budget = await budgetService.createBudget(req.body, req.user!);
+    broadcastDomainEvent('budgets:updated', {
+      billingPeriod: budget.billingPeriod,
+      type: 'create',
+    });
     res.status(201).json({
       success: true,
       data: { budget },
@@ -61,6 +66,10 @@ export const updateBudget = async (
       req.body,
       req.user!
     );
+    broadcastDomainEvent('budgets:updated', {
+      billingPeriod: budget.billingPeriod,
+      type: 'update',
+    });
     res.status(200).json({
       success: true,
       data: { budget },
@@ -78,6 +87,10 @@ export const deleteBudget = async (
 ): Promise<void> => {
   try {
     await budgetService.deleteBudget(String(req.params.period), req.user!);
+    broadcastDomainEvent('budgets:updated', {
+      billingPeriod: String(req.params.period),
+      type: 'delete',
+    });
     res.status(200).json({
       success: true,
       data: null,

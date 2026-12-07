@@ -77,8 +77,16 @@ export function createSocketServer(httpServer: HttpServer): SocketIOServer {
       return next(new Error('Unauthorized origin'));
     }
 
+    const ticket = socket.handshake.auth?.ticket;
+    if (!ticket) {
+      socket.data.isGuest = true;
+      socket.data.identity = null;
+      return next();
+    }
+
     try {
-      const identity = await verifySocketTicket(socket.handshake.auth?.ticket);
+      const identity = await verifySocketTicket(ticket);
+      socket.data.isGuest = false;
       socket.data.identity = identity;
       return next();
     } catch {
@@ -89,13 +97,28 @@ export function createSocketServer(httpServer: HttpServer): SocketIOServer {
   activeIo = io;
 
   io.on('connection', (socket) => {
-    logger.info('socket.connected', { socketId: socket.id });
+    if (socket.data.isGuest) {
+      socket.join('public');
+      logger.info('socket.connected_public', { socketId: socket.id });
+      return;
+    }
+
+    socket.join('authenticated');
+    const claims = socket.data.identity as SocketTicketClaims;
+    if (claims?.role === 'admin' || claims?.role === 'super_admin') {
+      socket.join('admin');
+    }
+    logger.info('socket.connected', { socketId: socket.id, role: claims?.role });
 
     const interval = setInterval(async () => {
       try {
-        const claims = socket.data.identity as SocketTicketClaims;
-        const user = await User.findById(claims.userId).lean();
-        if (!user || user.status !== 'active' || (user.tokenVersion ?? 0) !== claims.tokenVersion) {
+        const currentClaims = socket.data.identity as SocketTicketClaims;
+        const user = await User.findById(currentClaims.userId).lean();
+        if (
+          !user ||
+          user.status !== 'active' ||
+          (user.tokenVersion ?? 0) !== currentClaims.tokenVersion
+        ) {
           socket.disconnect(true);
         }
       } catch {
@@ -110,18 +133,40 @@ export function createSocketServer(httpServer: HttpServer): SocketIOServer {
   return io;
 }
 
+export type DomainSocketEvent =
+  | 'meal:updated'
+  | 'mess:updated'
+  | 'outside-expenses:updated'
+  | 'hostel-fees:updated'
+  | 'budgets:updated'
+  | 'report:published'
+  | 'room-fees:updated'
+  | 'expenses:updated'
+  | 'stay:updated'
+  | 'deposit:updated'
+  | 'payment:updated'
+  | 'settlement:updated';
+
+const PRIVATE_DOMAIN_EVENTS = new Set<DomainSocketEvent>([
+  'hostel-fees:updated',
+  'budgets:updated',
+  'room-fees:updated',
+  'expenses:updated',
+  'stay:updated',
+  'deposit:updated',
+  'payment:updated',
+]);
+
 export function broadcastDomainEvent(
-  eventName:
-    | 'meal:updated'
-    | 'room-fees:updated'
-    | 'expenses:updated'
-    | 'stay:updated'
-    | 'deposit:updated'
-    | 'payment:updated'
-    | 'settlement:updated',
+  eventName: DomainSocketEvent,
   payload: Record<string, unknown> = {}
 ): boolean {
   if (!activeIo) return false;
-  activeIo.emit(eventName, { ...payload, timestamp: Date.now() });
+  const eventPayload = { ...payload, timestamp: Date.now() };
+  if (PRIVATE_DOMAIN_EVENTS.has(eventName)) {
+    activeIo.to('authenticated').emit(eventName, eventPayload);
+  } else {
+    activeIo.emit(eventName, eventPayload);
+  }
   return true;
 }

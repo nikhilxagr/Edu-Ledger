@@ -5,7 +5,13 @@ import { queryClient } from './lib/queryClient';
 import { AuthProvider } from './context/AuthContext';
 import { DemoDataProvider } from './context/DemoDataContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { useLedgerRealtimeSync } from './lib/socket';
 import { router } from './router';
+
+const RealtimeLedgerBridge: React.FC = () => {
+  useLedgerRealtimeSync();
+  return null;
+};
 
 export const App: React.FC = () => {
   return (
@@ -13,6 +19,7 @@ export const App: React.FC = () => {
       <ThemeProvider>
         <AuthProvider>
           <DemoDataProvider>
+            <RealtimeLedgerBridge />
             <RouterProvider router={router} />
           </DemoDataProvider>
         </AuthProvider>

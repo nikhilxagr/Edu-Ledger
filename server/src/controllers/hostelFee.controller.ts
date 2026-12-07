@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import * as hostelFeeService from '../services/hostelFee.service.js';
+import { broadcastDomainEvent } from '../socket.js';
 
 export const listHostelFees = async (
   req: Request,
@@ -48,6 +49,10 @@ export const createHostelFee = async (
 ): Promise<void> => {
   try {
     const record = await hostelFeeService.createHostelFee(req.body, req.user!);
+    broadcastDomainEvent('hostel-fees:updated', {
+      billingPeriod: record.billingPeriod,
+      type: 'create',
+    });
     res.status(201).json({
       success: true,
       data: { record },
@@ -69,6 +74,10 @@ export const updateHostelFee = async (
       req.body,
       req.user!
     );
+    broadcastDomainEvent('hostel-fees:updated', {
+      billingPeriod: record.billingPeriod,
+      type: 'update',
+    });
     res.status(200).json({
       success: true,
       data: { record },
@@ -86,6 +95,7 @@ export const deleteHostelFee = async (
 ): Promise<void> => {
   try {
     await hostelFeeService.deleteHostelFee(String(req.params.id), req.user!);
+    broadcastDomainEvent('hostel-fees:updated', { type: 'delete' });
     res.status(200).json({
       success: true,
       data: null,

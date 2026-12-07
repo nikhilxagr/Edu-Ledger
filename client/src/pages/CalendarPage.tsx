@@ -266,7 +266,7 @@ export const CalendarPage: React.FC = () => {
     ]);
   }, [queryClient, month, isAdmin, today]);
 
-  useRealtimeDomainEvents(['meal:updated', 'settlement:updated'], () => {
+  useRealtimeDomainEvents(['meal:updated', 'mess:updated', 'settlement:updated'], () => {
     void fetchCalendar();
   });
 

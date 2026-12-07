@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import * as expenseService from '../services/outsideExpense.service.js';
+import { broadcastDomainEvent } from '../socket.js';
 
 export const listExpenses = async (
   req: Request,
@@ -65,6 +66,11 @@ export const createExpense = async (
 ): Promise<void> => {
   try {
     const expense = await expenseService.createOutsideExpense(req.body, req.user!);
+    broadcastDomainEvent('outside-expenses:updated', {
+      billingPeriod: expense.billingPeriod,
+      date: expense.date,
+      type: 'create',
+    });
     res.status(201).json({
       success: true,
       data: { expense },
@@ -86,6 +92,11 @@ export const updateExpense = async (
       req.body,
       req.user!
     );
+    broadcastDomainEvent('outside-expenses:updated', {
+      billingPeriod: expense.billingPeriod,
+      date: expense.date,
+      type: 'update',
+    });
     res.status(200).json({
       success: true,
       data: { expense },
@@ -103,6 +114,7 @@ export const deleteExpense = async (
 ): Promise<void> => {
   try {
     await expenseService.deleteOutsideExpense(String(req.params.id), req.user!);
+    broadcastDomainEvent('outside-expenses:updated', { type: 'delete' });
     res.status(200).json({
       success: true,
       data: null,

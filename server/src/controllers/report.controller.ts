@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import * as reportService from '../services/report.service.js';
+import { broadcastDomainEvent } from '../socket.js';
+import { invalidateLedgerPeriodCaches } from '../utils/memoryCache.js';
 
 // ==========================================
 // PUBLIC REPORT ENDPOINTS
@@ -155,6 +157,8 @@ export const publishReport = async (
     const billingPeriod = req.params.billingPeriod as string;
     const { notes } = req.body || {};
     const report = await reportService.publishReport(billingPeriod, (req as any).user, notes);
+    invalidateLedgerPeriodCaches(billingPeriod);
+    broadcastDomainEvent('report:published', { billingPeriod, isPublished: true });
 
     res.status(200).json({
       success: true,
@@ -174,6 +178,8 @@ export const unpublishReport = async (
   try {
     const billingPeriod = req.params.billingPeriod as string;
     const report = await reportService.unpublishReport(billingPeriod, (req as any).user);
+    invalidateLedgerPeriodCaches(billingPeriod);
+    broadcastDomainEvent('report:published', { billingPeriod, isPublished: false });
 
     res.status(200).json({
       success: true,
@@ -194,6 +200,8 @@ export const republishReport = async (
     const billingPeriod = req.params.billingPeriod as string;
     const { notes } = req.body || {};
     const report = await reportService.republishReport(billingPeriod, (req as any).user, notes);
+    invalidateLedgerPeriodCaches(billingPeriod);
+    broadcastDomainEvent('report:published', { billingPeriod, isPublished: true });
 
     res.status(200).json({
       success: true,
