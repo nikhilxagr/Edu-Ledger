@@ -6,7 +6,6 @@ import {
   ShieldCheck,
   LayoutDashboard,
   FileText,
-  Home,
   CalendarDays,
   Receipt,
   Building2,
@@ -41,9 +40,8 @@ export const PublicLayout: React.FC = () => {
   }, [moreOpen]);
 
   const navLinks = [
-    { label: 'Home', href: '/', icon: <Home className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
+    { label: 'Overview', href: '/', icon: <LayoutDashboard className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
     { label: 'Meal Calendar', href: '/calendar', icon: <CalendarDays className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
-    { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
     ...(isAdmin
       ? [
           { label: 'Reports', href: '/reports', icon: <FileText className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
@@ -64,17 +62,13 @@ export const PublicLayout: React.FC = () => {
 
   const mobileTabs = isAdmin
     ? [
-        { label: 'Home', href: '/', icon: <Home className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+        { label: 'Overview', href: '/', icon: <LayoutDashboard className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
         { label: 'Calendar', href: '/calendar', icon: <CalendarDays className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
-        { label: 'Overview', href: '/dashboard', icon: <LayoutDashboard className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
         { label: 'Reports', href: '/reports', icon: <FileText className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
       ]
     : [
-        { label: 'Home', href: '/', icon: <Home className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
+        { label: 'Overview', href: '/', icon: <LayoutDashboard className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
         { label: 'Calendar', href: '/calendar', icon: <CalendarDays className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
-        { label: 'Overview', href: '/dashboard', icon: <LayoutDashboard className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
-        { label: 'Day-Wise', href: '/dashboard#day-wise', icon: <UtensilsCrossed className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
-        { label: 'Outside', href: '/dashboard#outside', icon: <Receipt className="w-[18px] h-[18px]" strokeWidth={1.5} /> },
       ];
 
   const activeTitle =
@@ -310,7 +304,7 @@ export const PublicLayout: React.FC = () => {
                   )}
                 </div>
                 <div className="flex items-center gap-4">
-                  <Link to="/dashboard" className="hover:text-neutral-900 transition-colors">
+                  <Link to="/" className="hover:text-neutral-900 transition-colors">
                     Overview
                   </Link>
                   <Link to="/calendar" className="hover:text-neutral-900 transition-colors">
@@ -334,7 +328,7 @@ export const PublicLayout: React.FC = () => {
             aria-label="Mobile Bottom Navigation"
             className="lg:hidden fixed bottom-0 inset-x-0 border-t border-neutral-200/90 bg-white/95 backdrop-blur-md shadow-[0_-4px_16px_rgba(0,0,0,0.05)] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] z-40"
           >
-            <div className="grid grid-cols-5 gap-1">
+            <div className={`grid ${isAdmin ? 'grid-cols-4' : 'grid-cols-2'} gap-1`}>
               {mobileTabs.map((tab) => {
                 const isHashTab = tab.href.includes('#');
                 const [tabPath, tabHash] = tab.href.split('#');

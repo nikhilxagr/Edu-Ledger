@@ -122,7 +122,7 @@ export const AdminLayout: React.FC = () => {
 
             <div className="flex items-center gap-2">
               <Link
-                to="/dashboard"
+                to="/"
                 className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-white hover:bg-neutral-100 text-neutral-700 hover:text-neutral-900 text-xs font-medium border border-neutral-200 transition-colors"
               >
                 <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} />

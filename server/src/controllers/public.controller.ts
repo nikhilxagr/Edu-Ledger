@@ -39,6 +39,43 @@ function sanitizePublicAnalytics(
     totalPaise: d.messPaise + d.outsidePaise,
   }));
 
+  const daysInMonth = publicDailyTrend.length;
+  const weekRanges = [
+    { weekNumber: 1, start: 1, end: 7, label: 'Week 1 (1st - 7th)' },
+    { weekNumber: 2, start: 8, end: 14, label: 'Week 2 (8th - 14th)' },
+    { weekNumber: 3, start: 15, end: 21, label: 'Week 3 (15th - 21st)' },
+    { weekNumber: 4, start: 22, end: 28, label: 'Week 4 (22nd - 28th)' },
+    {
+      weekNumber: 5,
+      start: 29,
+      end: daysInMonth,
+      label: `Week 5 (29th - ${daysInMonth}th)`,
+    },
+  ];
+  const publicWeeklySummary = weekRanges
+    .filter((w) => w.start <= daysInMonth)
+    .map((w) => {
+      const endDay = Math.min(w.end, daysInMonth);
+      let messPaise = 0;
+      let outsidePaise = 0;
+      for (let dayNum = w.start; dayNum <= endDay; dayNum++) {
+        const item = publicDailyTrend[dayNum - 1];
+        if (item) {
+          messPaise += item.messPaise;
+          outsidePaise += item.outsidePaise;
+        }
+      }
+      return {
+        weekNumber: w.weekNumber,
+        label: w.label,
+        startDate: `${analytics.billingPeriod}-${String(w.start).padStart(2, '0')}`,
+        endDate: `${analytics.billingPeriod}-${String(endDay).padStart(2, '0')}`,
+        messPaise,
+        outsidePaise,
+        totalPaise: messPaise + outsidePaise,
+      };
+    });
+
   const publicPeakDay = publicDailyTrend.reduce<{
     date: string;
     amountPaise: number;
@@ -82,6 +119,7 @@ function sanitizePublicAnalytics(
     },
     charts: {
       dailyTrend: publicDailyTrend,
+      weeklySummary: publicWeeklySummary,
       outsideCategoryBreakdown: analytics.charts.outsideCategoryBreakdown,
       momComparison: {
         previousPeriod: analytics.charts.momComparison.previousPeriod,

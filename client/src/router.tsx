@@ -17,7 +17,6 @@ const RouteLoadingFallback: React.FC = () => (
 );
 
 // Lazy Loaded Public Pages
-const LandingPage = React.lazy(() => import('./pages/LandingPage').then((m) => ({ default: m.LandingPage })));
 const PublicDashboardPage = React.lazy(() => import('./pages/PublicDashboardPage').then((m) => ({ default: m.PublicDashboardPage })));
 const PublicReportsPage = React.lazy(() => import('./pages/PublicReportsPage').then((m) => ({ default: m.PublicReportsPage })));
 const AdminLoginPage = React.lazy(() => import('./pages/auth/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })));
@@ -70,8 +69,8 @@ export const router = createBrowserRouter([
     path: '/',
     element: <PublicLayout />,
     children: [
-      { index: true, element: <Suspense fallback={<RouteLoadingFallback />}><LandingPage /></Suspense> },
-      { path: 'dashboard', element: <Suspense fallback={<RouteLoadingFallback />}><PublicDashboardPage /></Suspense> },
+      { index: true, element: <Suspense fallback={<RouteLoadingFallback />}><PublicDashboardPage /></Suspense> },
+      { path: 'dashboard', element: <Navigate to="/" replace /> },
       { path: 'calendar', element: <Suspense fallback={<RouteLoadingFallback />}><CalendarPage /></Suspense> },
       {
         element: <AdminGuard />,

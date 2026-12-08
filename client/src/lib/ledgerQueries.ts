@@ -51,6 +51,15 @@ export interface PublicOverviewPayload {
       outsidePaise: number;
       totalPaise: number;
     }>;
+    weeklySummary?: Array<{
+      weekNumber: number;
+      label: string;
+      startDate: string;
+      endDate: string;
+      messPaise?: number;
+      outsidePaise?: number;
+      totalPaise: number;
+    }>;
     outsideCategoryBreakdown: Array<{
       category: string;
       name: string;

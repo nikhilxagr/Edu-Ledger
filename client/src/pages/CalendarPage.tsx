@@ -671,13 +671,6 @@ export const CalendarPage: React.FC = () => {
   const selectedDaySummary = getDayDividedSummary(selectedDate);
   const selectedDayCombinedPaise = selectedDaySummary.totalPaise;
 
-  const recentDates = useMemo(() => {
-    const today = getTodayIST();
-    const activeDates = days.filter((d) => d.date <= today);
-    if (activeDates.length === 0) return days.slice(0, 6);
-    return activeDates.length <= 7 ? activeDates : activeDates.slice(-6);
-  }, [days]);
-
   return (
     <div className="space-y-6">
       <PwaStatusBanners />
@@ -1007,42 +1000,12 @@ export const CalendarPage: React.FC = () => {
 
         {/* Right: Selected Day Morning & Dinner Entry + Roster Details */}
         <div className="lg:col-span-7 space-y-4">
-          {/* Selected Date Banner & Quick Day Switcher */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-5 py-3.5">
-            <div>
-              <div className="text-sm font-semibold text-neutral-900 tabular-nums">
-                {selectedDate}
-              </div>
-              <div className="text-xs text-neutral-500">
-                {selectedDaySummary.mealCount > 0
-                  ? `${selectedDaySummary.mealCount} meal ${selectedDaySummary.mealCount === 1 ? 'entry' : 'entries'} logged`
-                  : 'No meals logged yet for this date'}
-              </div>
+          {selectedDay?.isMonthClosed && (
+            <div className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-100 px-3 py-1.5 text-xs font-medium text-neutral-700">
+              <Lock className="w-3.5 h-3.5" strokeWidth={1.5} />
+              Month closed
             </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              {recentDates.map((d) => (
-                <button
-                  key={d.date}
-                  type="button"
-                  onClick={() => setSelectedDate(d.date)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors tabular-nums ${
-                    selectedDate === d.date
-                      ? 'bg-neutral-900 text-white border-neutral-900'
-                      : 'bg-neutral-50 text-neutral-700 border-neutral-200 hover:bg-neutral-100'
-                  }`}
-                >
-                  {d.date.slice(8, 10)} {new Date(`${d.date}T00:00:00Z`).toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' })}
-                </button>
-              ))}
-              {selectedDay?.isMonthClosed && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-700">
-                  <Lock className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  Month closed
-                </span>
-              )}
-            </div>
-          </div>
+          )}
 
           {/* Admin Morning (Breakfast) & Dinner Manual Entry Panel */}
           {isAdmin && (

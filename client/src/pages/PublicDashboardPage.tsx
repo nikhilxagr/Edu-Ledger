@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import React, { useEffect, useMemo } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Wallet,
   Home,
@@ -10,10 +10,13 @@ import {
   TrendingDown,
   TrendingUp,
   Calendar,
+  CalendarDays,
   FileSpreadsheet,
   FileText,
   ShieldCheck,
   RefreshCw,
+  Coffee,
+  Moon,
 } from 'lucide-react';
 import { useDemoData } from '../context/DemoDataContext';
 import { useAuth } from '../context/AuthContext';
@@ -27,10 +30,12 @@ import { CategoryBreakdownBarChart } from '../components/charts/CategoryBreakdow
 import { MonthOverMonthComparisonChart } from '../components/charts/MonthOverMonthComparisonChart';
 import { formatINR } from '../utils/currency';
 import { apiClient } from '../services/apiClient';
-import { getCurrentMonthIST } from '../utils/plates';
+import { getCurrentMonthIST, getTodayIST } from '../utils/plates';
 import { queryKeys } from '../lib/queryClient';
 import {
+  fetchMealCalendar,
   fetchPublicOverview,
+  getInitialMealCalendar,
   getInitialPublicOverview,
 } from '../lib/ledgerQueries';
 
@@ -47,7 +52,9 @@ export const PublicDashboardPage: React.FC = () => {
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
   const currentMonth = getCurrentMonthIST();
+  const today = getTodayIST();
   const effectivePeriod = isAdmin ? activePeriod : currentMonth;
 
   useEffect(() => {
@@ -67,6 +74,16 @@ export const PublicDashboardPage: React.FC = () => {
     initialData: cachedOverview?.data,
     initialDataUpdatedAt: cachedOverview?.updatedAt,
   });
+
+  // Warm Meal Calendar cache in background so switching tabs is instant
+  useEffect(() => {
+    const cachedCal = getInitialMealCalendar(effectivePeriod, isAdmin);
+    void queryClient.prefetchQuery({
+      queryKey: queryKeys.mealCalendar(effectivePeriod, isAdmin),
+      queryFn: () => fetchMealCalendar(effectivePeriod, isAdmin),
+      ...(cachedCal ? { initialData: cachedCal.data, initialDataUpdatedAt: cachedCal.updatedAt } : {}),
+    });
+  }, [queryClient, effectivePeriod, isAdmin]);
 
   useEffect(() => {
     if (!location.hash) {
@@ -117,26 +134,106 @@ export const PublicDashboardPage: React.FC = () => {
   const messExpense = kpis ? kpis.messExpenditurePaise / 100 : currentSummary.totalMessExpense;
   const outsideExpense = kpis ? kpis.outsideSpendingPaise / 100 : currentSummary.totalOutsideExpense;
   const budget = kpis ? kpis.monthlyBudgetPaise / 100 : currentSummary.totalBudget;
-  const remaining = kpis && kpis.remainingBudgetPaise !== null ? kpis.remainingBudgetPaise / 100 : currentSummary.remainingBudget;
+  const remaining =
+    kpis && kpis.remainingBudgetPaise !== null
+      ? kpis.remainingBudgetPaise / 100
+      : currentSummary.remainingBudget;
   const utilization = kpis ? kpis.budgetUtilizationPct : currentSummary.budgetUtilizationPct;
   const isOverBudget = kpis ? kpis.isOverBudget : currentSummary.remainingBudget < 0;
 
-  const averageDaily = kpis ? kpis.averageDailySpending.amountPaise / 100 : Math.round(totalExpense / 30);
-  const averageDailySubtitle = kpis ? kpis.averageDailySpending.explanation : `Across active days in ${activePeriod}`;
+  const averageDaily = kpis
+    ? kpis.averageDailySpending.amountPaise / 100
+    : Math.round((isAdmin ? totalExpense : messExpense + outsideExpense) / 30);
+  const averageDailySubtitle = kpis
+    ? kpis.averageDailySpending.explanation
+    : `Across active days in ${effectivePeriod}`;
 
   const highestDay = kpis?.highestSpendingDay;
   const highestDayAmount = highestDay ? highestDay.amountPaise / 100 : 0;
   const highestDaySubtitle = highestDay ? `${highestDay.date} peak spend` : 'No expenses recorded';
 
-  const dailyChartData = publicData?.charts
-    ? publicData.charts.dailyTrend.map((d) => ({
-        date: d.date,
-        hostel: d.hostelPaise / 100,
-        mess: d.messPaise / 100,
-        outside: d.outsidePaise / 100,
-        total: (d.hostelPaise + d.messPaise + d.outsidePaise) / 100,
-      }))
-    : dailySpendingTrend;
+  const breakfastTotal = publicData?.mealBreakdown ? publicData.mealBreakdown.breakfastPaise / 100 : 0;
+  const breakfastCount = publicData?.mealBreakdown ? publicData.mealBreakdown.breakfastCount : 0;
+  const dinnerTotal = publicData?.mealBreakdown ? publicData.mealBreakdown.dinnerPaise / 100 : 0;
+  const dinnerCount = publicData?.mealBreakdown ? publicData.mealBreakdown.dinnerCount : 0;
+
+  const dailyChartData = useMemo(
+    () =>
+      publicData?.charts
+        ? publicData.charts.dailyTrend.map((d) => ({
+            date: d.date,
+            hostel: d.hostelPaise / 100,
+            mess: d.messPaise / 100,
+            outside: d.outsidePaise / 100,
+            total: (d.hostelPaise + d.messPaise + d.outsidePaise) / 100,
+          }))
+        : dailySpendingTrend,
+    [publicData?.charts, dailySpendingTrend]
+  );
+
+  // Derive week-wise breakdown cleanly from API weeklySummary or dailyChartData
+  const weeklyRows = useMemo(() => {
+    const apiWeeks = publicData?.charts?.weeklySummary;
+    if (apiWeeks && apiWeeks.length > 0) {
+      return apiWeeks.map((w) => {
+        const startDay = Number(w.startDate.slice(-2));
+        const endDay = Number(w.endDate.slice(-2));
+        let mess = (w.messPaise ?? 0) / 100;
+        let outside = (w.outsidePaise ?? 0) / 100;
+
+        if (w.messPaise === undefined || w.outsidePaise === undefined) {
+          mess = 0;
+          outside = 0;
+          for (const d of dailyChartData) {
+            const dayNum = Number(d.date.slice(-2));
+            if (dayNum >= startDay && dayNum <= endDay) {
+              mess += d.mess;
+              outside += d.outside;
+            }
+          }
+        }
+
+        const total = isAdmin ? w.totalPaise / 100 : mess + outside;
+        return {
+          weekNumber: w.weekNumber,
+          label: w.label,
+          rangeLabel: `${w.startDate.slice(5)} to ${w.endDate.slice(5)}`,
+          mess,
+          outside,
+          total,
+        };
+      });
+    }
+
+    const ranges = [
+      { weekNumber: 1, start: 1, end: 7, label: 'Week 1 (1st - 7th)' },
+      { weekNumber: 2, start: 8, end: 14, label: 'Week 2 (8th - 14th)' },
+      { weekNumber: 3, start: 15, end: 21, label: 'Week 3 (15th - 21st)' },
+      { weekNumber: 4, start: 22, end: 28, label: 'Week 4 (22nd - 28th)' },
+      { weekNumber: 5, start: 29, end: 31, label: 'Week 5 (29th - End)' },
+    ];
+    return ranges.map((w) => {
+      let mess = 0;
+      let outside = 0;
+      let hostel = 0;
+      for (const d of dailyChartData) {
+        const dayNum = Number(d.date.slice(-2));
+        if (dayNum >= w.start && dayNum <= w.end) {
+          mess += d.mess;
+          outside += d.outside;
+          hostel += d.hostel;
+        }
+      }
+      return {
+        weekNumber: w.weekNumber,
+        label: w.label,
+        rangeLabel: `Day ${w.start}–${w.end}`,
+        mess,
+        outside,
+        total: isAdmin ? hostel + mess + outside : mess + outside,
+      };
+    });
+  }, [publicData?.charts?.weeklySummary, dailyChartData, isAdmin]);
 
   const outsideBarChartData = publicData?.charts
     ? publicData.charts.outsideCategoryBreakdown.map((c) => ({
@@ -159,9 +256,15 @@ export const PublicDashboardPage: React.FC = () => {
       ]
     : [];
 
+  const showMomComparison = effectivePeriod < currentMonth && momData.length > 0;
+  const todayMeals = publicData?.mealBreakdown?.byDate?.[today];
+  const todayBreakfast = (todayMeals?.breakfastPaise ?? 0) / 100;
+  const todayDinner = (todayMeals?.dinnerPaise ?? 0) / 100;
+  const todayMealsTotal = (todayMeals?.totalPaise ?? 0) / 100;
+
   return (
     <div className="space-y-8">
-      {/* Page Header with Global Month Selector & Direct User-View Export CTAs */}
+      {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-neutral-200">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
@@ -175,12 +278,12 @@ export const PublicDashboardPage: React.FC = () => {
           </div>
           <p className="text-xs text-neutral-600 mt-1">
             {isAdmin
-              ? 'Full overview of monthly expenses · Baseline Room Fee ₹2,600/mo · Currency: INR (₹)'
-              : 'Read-only current month overview of hostel mess and outside spending · Currency: INR (₹)'}
+              ? 'Full overview of monthly expenses · Ahilya Sadan, Dayal Residency, Lucknow · INR (₹)'
+              : 'Read-only current month overview of hostel mess and outside spending · INR (₹)'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           {isAdmin ? (
             <MonthSelector showPublicationBadge={false} />
           ) : (
@@ -188,6 +291,15 @@ export const PublicDashboardPage: React.FC = () => {
               Current month · {currentMonth}
             </span>
           )}
+          <Link to="/calendar">
+            <Button
+              variant="outline"
+              size="sm"
+              iconLeft={<CalendarDays className="w-4 h-4 text-neutral-700" strokeWidth={1.5} />}
+            >
+              Meal Calendar
+            </Button>
+          </Link>
           <Button
             variant="outline"
             size="sm"
@@ -221,14 +333,81 @@ export const PublicDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Verified Financial KPI Cards (Room Fees & Budgets Hidden for Public View) */}
+      {/* Today's Meals Card (Current Date) */}
+      <section aria-label="Today's Meals" className="rounded-2xl bg-white border border-neutral-200 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-neutral-900">Today&apos;s Meals</h2>
+              <span className="px-2 py-0.5 rounded bg-neutral-100 border border-neutral-200 text-[11px] font-mono text-neutral-700 tabular-nums">
+                {today}
+              </span>
+            </div>
+            <p className="text-xs text-neutral-500 mt-0.5">
+              {todayMeals && todayMeals.mealCount > 0
+                ? `${todayMeals.mealCount} meal ${todayMeals.mealCount === 1 ? 'entry' : 'entries'} logged today`
+                : 'No meals logged for today yet'}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-semibold font-mono tabular-nums text-neutral-900">
+              {formatINR(todayMealsTotal, todayMealsTotal % 1 !== 0)}
+            </span>
+            <Link
+              to="/calendar"
+              className="text-xs font-medium text-neutral-700 hover:text-neutral-900 hover:underline"
+            >
+              Meal Calendar &rarr;
+            </Link>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="flex items-center justify-between rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <span className="w-8 h-8 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-center shrink-0">
+                <Coffee className="w-4 h-4" strokeWidth={1.5} />
+              </span>
+              <div>
+                <div className="text-xs font-medium text-neutral-900">Breakfast (Morning)</div>
+                <div className="text-[11px] text-neutral-500">
+                  {todayMeals?.breakfastCount ? `${todayMeals.breakfastCount} entry` : 'Not logged'}
+                </div>
+              </div>
+            </div>
+            <span className="text-sm font-semibold font-mono tabular-nums text-neutral-900">
+              {formatINR(todayBreakfast, todayBreakfast % 1 !== 0)}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <span className="w-8 h-8 rounded-lg bg-neutral-100 text-neutral-800 border border-neutral-200 flex items-center justify-center shrink-0">
+                <Moon className="w-4 h-4" strokeWidth={1.5} />
+              </span>
+              <div>
+                <div className="text-xs font-medium text-neutral-900">Dinner</div>
+                <div className="text-[11px] text-neutral-500">
+                  {todayMeals?.dinnerCount ? `${todayMeals.dinnerCount} entry` : 'Not logged'}
+                </div>
+              </div>
+            </div>
+            <span className="text-sm font-semibold font-mono tabular-nums text-neutral-900">
+              {formatINR(todayDinner, todayDinner % 1 !== 0)}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Monthly Summary KPI Cards */}
       <section aria-label="Monthly Expense Summary" className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-medium text-neutral-500">
             Monthly Expense Summary · {effectivePeriod}
           </h2>
           <span className="text-xs text-neutral-500 font-mono tabular-nums">
-            {isAdmin ? '9 Metrics' : '5 Public Metrics'}
+            {isAdmin ? '9 Metrics' : '4 Public Metrics'}
           </span>
         </div>
 
@@ -253,7 +432,7 @@ export const PublicDashboardPage: React.FC = () => {
             subtitle={
               publicData?.paymentLedger?.messMode === 'fixed'
                 ? 'Fixed Monthly Plan'
-                : 'Per-Meal Dynamic Totals'
+                : `Breakfast ${formatINR(breakfastTotal)} (${breakfastCount}) · Dinner ${formatINR(dinnerTotal)} (${dinnerCount})`
             }
             icon={<UtensilsCrossed className="w-4 h-4" strokeWidth={1.5} />}
             iconBgColor="bg-emerald-50 text-emerald-700 border border-emerald-200"
@@ -316,26 +495,26 @@ export const PublicDashboardPage: React.FC = () => {
             icon={<Calendar className="w-4 h-4" strokeWidth={1.5} />}
           />
 
-          <StatCard
-            title={isAdmin ? '9. Highest Spending Day' : '5. Highest Spending Day'}
-            amount={highestDayAmount}
-            subtitle={highestDaySubtitle}
-            icon={<Calendar className="w-4 h-4" strokeWidth={1.5} />}
-          />
+          {isAdmin && (
+            <StatCard
+              title="9. Highest Spending Day"
+              amount={highestDayAmount}
+              subtitle={highestDaySubtitle}
+              icon={<Calendar className="w-4 h-4" strokeWidth={1.5} />}
+            />
+          )}
         </div>
       </section>
 
-      {/* Day-Wise Total Expense Breakdown */}
-      <section id="day-wise" aria-label="Day-Wise Expense Totals" className="scroll-mt-20 rounded-2xl bg-white border border-neutral-200 overflow-hidden">
+      {/* Week-Wise Expense Summary (Always visible; public users see ONLY week-wise, never day-wise) */}
+      <section id="week-wise" aria-label="Week-Wise Expense Summary" className="scroll-mt-20 rounded-2xl bg-white border border-neutral-200 overflow-hidden">
         <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between gap-4">
           <div>
             <h2 className="text-base font-semibold text-neutral-900">
-              Day-Wise Total Expenses · {effectivePeriod}
+              Week-Wise Expenses · {effectivePeriod}
             </h2>
             <p className="text-xs text-neutral-500 mt-0.5">
-              {isAdmin
-                ? 'Daily total recognized expenditure across hostel room fee, mess meals, and outside spending'
-                : 'Daily hostel mess and outside spending totals'}
+              Weekly totals across hostel mess dining and outside spending
             </p>
           </div>
           <span className="text-xs font-mono tabular-nums font-semibold text-neutral-900 bg-neutral-100 px-2.5 py-1 rounded border border-neutral-200">
@@ -343,62 +522,119 @@ export const PublicDashboardPage: React.FC = () => {
           </span>
         </div>
 
-        {dailyChartData.filter((d) => (isAdmin ? d.total : d.mess + d.outside) > 0).length === 0 ? (
-          <div className="p-8 text-center text-xs text-neutral-500">
-            No daily expenses recorded for {effectivePeriod} yet.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-500 text-[11px]">
-                  <th className="py-3 px-6 font-medium">Date</th>
-                  {isAdmin && <th className="py-3 px-4 font-medium text-right">Hostel Fee</th>}
-                  <th className="py-3 px-4 font-medium text-right">Mess Dining</th>
-                  <th className="py-3 px-4 font-medium text-right">Outside</th>
-                  <th className="py-3 px-6 font-medium text-right">Day Total</th>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-500 text-[11px]">
+                <th className="py-3 px-6 font-medium">Week</th>
+                <th className="py-3 px-4 font-medium text-right">Mess Dining</th>
+                <th className="py-3 px-4 font-medium text-right">Outside</th>
+                <th className="py-3 px-6 font-medium text-right">Week Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-200">
+              {weeklyRows.map((week) => (
+                <tr key={week.weekNumber} className="hover:bg-neutral-50 transition-colors">
+                  <td className="py-3 px-6 font-medium text-neutral-900">
+                    <div>{week.label}</div>
+                    <div className="text-[11px] text-neutral-500 font-mono tabular-nums">{week.rangeLabel}</div>
+                  </td>
+                  <td className="py-3 px-4 font-mono tabular-nums text-right text-emerald-700">
+                    {week.mess > 0 ? formatINR(week.mess) : '—'}
+                  </td>
+                  <td className="py-3 px-4 font-mono tabular-nums text-right text-amber-700">
+                    {week.outside > 0 ? formatINR(week.outside) : '—'}
+                  </td>
+                  <td className="py-3 px-6 font-mono tabular-nums text-right font-semibold text-neutral-900">
+                    {formatINR(week.total)}
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-200">
-                {dailyChartData
-                  .filter((d) => (isAdmin ? d.total : d.mess + d.outside) > 0)
-                  .map((day) => (
-                    <tr key={day.date} className="hover:bg-neutral-50 transition-colors">
-                      <td className="py-3 px-6 font-mono tabular-nums font-medium text-neutral-900">
-                        {day.date}
-                      </td>
-                      {isAdmin && (
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t border-neutral-200 bg-neutral-50 font-semibold text-neutral-900">
+                <td className="py-3 px-6">Month Total</td>
+                <td className="py-3 px-4 font-mono tabular-nums text-right text-emerald-700">{formatINR(messExpense)}</td>
+                <td className="py-3 px-4 font-mono tabular-nums text-right text-amber-700">{formatINR(outsideExpense)}</td>
+                <td className="py-3 px-6 font-mono tabular-nums text-right">
+                  {formatINR(isAdmin ? totalExpense : messExpense + outsideExpense)}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+
+      {/* Day-Wise Breakdown (Admin Only — hidden from normal public users) */}
+      {isAdmin && (
+        <section id="day-wise" aria-label="Day-Wise Expense Totals" className="scroll-mt-20 rounded-2xl bg-white border border-neutral-200 overflow-hidden">
+          <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between gap-4">
+            <div>
+              <h2 className="text-base font-semibold text-neutral-900">
+                Day-Wise Total Expenses · {effectivePeriod}
+              </h2>
+              <p className="text-xs text-neutral-500 mt-0.5">
+                Daily total recognized expenditure across hostel room fee, mess meals, and outside spending
+              </p>
+            </div>
+            <span className="text-xs font-mono tabular-nums font-semibold text-neutral-900 bg-neutral-100 px-2.5 py-1 rounded border border-neutral-200">
+              Total: {formatINR(totalExpense)}
+            </span>
+          </div>
+
+          {dailyChartData.filter((d) => d.total > 0).length === 0 ? (
+            <div className="p-8 text-center text-xs text-neutral-500">
+              No daily expenses recorded for {effectivePeriod} yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-500 text-[11px]">
+                    <th className="py-3 px-6 font-medium">Date</th>
+                    <th className="py-3 px-4 font-medium text-right">Hostel Fee</th>
+                    <th className="py-3 px-4 font-medium text-right">Mess Dining</th>
+                    <th className="py-3 px-4 font-medium text-right">Outside</th>
+                    <th className="py-3 px-6 font-medium text-right">Day Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-200">
+                  {dailyChartData
+                    .filter((d) => d.total > 0)
+                    .map((day) => (
+                      <tr key={day.date} className="hover:bg-neutral-50 transition-colors">
+                        <td className="py-3 px-6 font-mono tabular-nums font-medium text-neutral-900">
+                          {day.date}
+                        </td>
                         <td className="py-3 px-4 font-mono tabular-nums text-right text-neutral-600">
                           {day.hostel > 0 ? formatINR(day.hostel) : '—'}
                         </td>
-                      )}
-                      <td className="py-3 px-4 font-mono tabular-nums text-right text-emerald-700">
-                        {day.mess > 0 ? formatINR(day.mess) : '—'}
-                      </td>
-                      <td className="py-3 px-4 font-mono tabular-nums text-right text-amber-700">
-                        {day.outside > 0 ? formatINR(day.outside) : '—'}
-                      </td>
-                      <td className="py-3 px-6 font-mono tabular-nums text-right font-semibold text-neutral-900">
-                        {formatINR(isAdmin ? day.total : day.mess + day.outside)}
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t border-neutral-200 bg-neutral-50 font-semibold text-neutral-900">
-                  <td className="py-3 px-6">Month Total</td>
-                  {isAdmin && <td className="py-3 px-4 font-mono tabular-nums text-right">{formatINR(hostelFee)}</td>}
-                  <td className="py-3 px-4 font-mono tabular-nums text-right text-emerald-700">{formatINR(messExpense)}</td>
-                  <td className="py-3 px-4 font-mono tabular-nums text-right text-amber-700">{formatINR(outsideExpense)}</td>
-                  <td className="py-3 px-6 font-mono tabular-nums text-right">
-                    {formatINR(isAdmin ? totalExpense : messExpense + outsideExpense)}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        )}
-      </section>
+                        <td className="py-3 px-4 font-mono tabular-nums text-right text-emerald-700">
+                          {day.mess > 0 ? formatINR(day.mess) : '—'}
+                        </td>
+                        <td className="py-3 px-4 font-mono tabular-nums text-right text-amber-700">
+                          {day.outside > 0 ? formatINR(day.outside) : '—'}
+                        </td>
+                        <td className="py-3 px-6 font-mono tabular-nums text-right font-semibold text-neutral-900">
+                          {formatINR(day.total)}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t border-neutral-200 bg-neutral-50 font-semibold text-neutral-900">
+                    <td className="py-3 px-6">Month Total</td>
+                    <td className="py-3 px-4 font-mono tabular-nums text-right">{formatINR(hostelFee)}</td>
+                    <td className="py-3 px-4 font-mono tabular-nums text-right text-emerald-700">{formatINR(messExpense)}</td>
+                    <td className="py-3 px-4 font-mono tabular-nums text-right text-amber-700">{formatINR(outsideExpense)}</td>
+                    <td className="py-3 px-6 font-mono tabular-nums text-right">{formatINR(totalExpense)}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       {publicData && publicData.insights && publicData.insights.length > 0 && (
         <div className="p-5 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-3">
@@ -420,24 +656,26 @@ export const PublicDashboardPage: React.FC = () => {
       )}
 
       {/* Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold text-neutral-900">
-                Daily Expenditure Run-Rate
-              </h2>
-              <p className="text-xs text-neutral-500">
-                Day-by-day totals across room fees, dining meals, and outside living costs
-              </p>
+      <div className={`grid grid-cols-1 ${isAdmin ? 'lg:grid-cols-3' : 'lg:grid-cols-1'} gap-6`}>
+        {isAdmin && (
+          <div className="lg:col-span-2 p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-neutral-900">
+                  Daily Expenditure Run-Rate
+                </h2>
+                <p className="text-xs text-neutral-500">
+                  Day-by-day totals across room fees, dining meals, and outside living costs
+                </p>
+              </div>
+              <span className="text-xs font-mono text-neutral-700 bg-neutral-100 px-2.5 py-1 rounded border border-neutral-200 tabular-nums">
+                {activePeriod}
+              </span>
             </div>
-            <span className="text-xs font-mono text-neutral-700 bg-neutral-100 px-2.5 py-1 rounded border border-neutral-200 tabular-nums">
-              {activePeriod}
-            </span>
-          </div>
 
-          <DailyExpenseTrendChart data={dailyChartData} />
-        </div>
+            <DailyExpenseTrendChart data={dailyChartData} />
+          </div>
+        )}
 
         <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
           <div>
@@ -445,7 +683,7 @@ export const PublicDashboardPage: React.FC = () => {
               Cost Center Distribution
             </h2>
             <p className="text-xs text-neutral-500">
-              Accommodation vs Mess vs Outside Spending
+              {isAdmin ? 'Accommodation vs Mess vs Outside Spending' : 'Mess Dining vs Outside Spending'}
             </p>
           </div>
 
@@ -457,8 +695,8 @@ export const PublicDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Outside Spending Category Breakdown & MoM Comparison */}
-      <div id="outside" className="scroll-mt-20 grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Outside Spending Category Breakdown & Conditional MoM Comparison (only after month completes) */}
+      <div id="outside" className={`scroll-mt-20 grid grid-cols-1 ${showMomComparison ? 'lg:grid-cols-2' : 'lg:grid-cols-1'} gap-6`}>
         <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
           <div className="flex items-center justify-between">
             <div>
@@ -477,38 +715,41 @@ export const PublicDashboardPage: React.FC = () => {
           <CategoryBreakdownBarChart data={outsideBarChartData} />
         </div>
 
-        <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold text-neutral-900">
-                Month-over-Month Trend
-              </h2>
-              <p className="text-xs text-neutral-500">
-                Comparison against the preceding cycle
-              </p>
+        {showMomComparison && (
+          <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-neutral-900">
+                  Month-over-Month Trend
+                </h2>
+                <p className="text-xs text-neutral-500">
+                  Comparison against the preceding cycle
+                </p>
+              </div>
+              {publicData?.charts?.momComparison?.hasPreviousData && (
+                <span
+                  className={`text-xs font-mono font-semibold px-2 py-0.5 rounded ${
+                    publicData.charts.momComparison.percentageChange &&
+                    publicData.charts.momComparison.percentageChange > 0
+                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  }`}
+                >
+                  {publicData.charts.momComparison.percentageChange &&
+                  publicData.charts.momComparison.percentageChange > 0
+                    ? `+${publicData.charts.momComparison.percentageChange}%`
+                    : `${publicData.charts.momComparison.percentageChange}%`}
+                </span>
+              )}
             </div>
-            {publicData?.charts?.momComparison?.hasPreviousData && (
-              <span className={`text-xs font-mono font-semibold px-2 py-0.5 rounded ${publicData.charts.momComparison.percentageChange && publicData.charts.momComparison.percentageChange > 0 ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}`}>
-                {publicData.charts.momComparison.percentageChange && publicData.charts.momComparison.percentageChange > 0 ? `+${publicData.charts.momComparison.percentageChange}%` : `${publicData.charts.momComparison.percentageChange}%`}
-              </span>
-            )}
-          </div>
 
-          {momData.length > 0 ? (
             <MonthOverMonthComparisonChart
               data={momData}
               currentPeriodName={activePeriod}
               previousPeriodName={publicData?.charts?.momComparison?.previousPeriod || 'Previous Cycle'}
             />
-          ) : (
-            <div className="h-48 flex flex-col items-center justify-center text-center p-4 rounded-xl bg-neutral-50 border border-neutral-200 text-neutral-500 space-y-1">
-              <span className="text-xs font-medium text-neutral-800">Previous Cycle Data Unavailable</span>
-              <p className="text-[11px] text-neutral-500 max-w-xs">
-                Comparison appears automatically once multiple months have recorded entries.
-              </p>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Domain Separation Footer */}
@@ -518,8 +759,8 @@ export const PublicDashboardPage: React.FC = () => {
           <strong className="text-neutral-900 block text-xs">Edu Ledger Read-Only User View</strong>
           <p className="text-neutral-600 text-[11px] leading-relaxed">
             {isAdmin
-              ? 'Hostel accommodation charges (defaulting to ₹2,600/month) remain cleanly separated from mess dining totals and outside expenses. Only verified Admin sessions can add or edit entries.'
-              : 'Confidential hostel room fees, student payment ledgers, budgets, and reports are restricted to Admin accounts. Only verified Admin sessions can add or edit entries.'}
+              ? 'Hostel accommodation charges (₹2,600/month) remain cleanly separated from mess dining totals and outside expenses. Only verified Admin sessions can add or edit entries.'
+              : 'Public view shows monthly and week-wise totals for mess dining and outside expenses. Confidential hostel room fees, day-wise breakdowns, budgets, and reports are restricted to Admin accounts.'}
           </p>
         </div>
       </div>
