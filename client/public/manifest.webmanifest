@@ -1,7 +1,7 @@
 {
-  "name": "Edu Ledger",
-  "short_name": "EduLedger",
-  "description": "Hostel accommodation, shared meals, expenses, and triple-ledger settlement portal.",
+  "name": "ExpenseHub",
+  "short_name": "ExpenseHub",
+  "description": "Hostel accommodation, mess meals, outside living expenses, and financial overview in INR.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

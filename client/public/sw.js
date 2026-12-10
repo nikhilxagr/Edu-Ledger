@@ -1,4 +1,4 @@
-const CACHE_NAME = 'student-spend-shell-v1';
+const CACHE_NAME = 'expensehub-shell-v1';
 const SHELL_URLS = ['/', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -46,7 +46,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let payload = { title: 'Edu Ledger', body: 'You have a new update.', url: '/' };
+  let payload = { title: 'ExpenseHub', body: 'You have a new update.', url: '/' };
   try {
     if (event.data) payload = { ...payload, ...event.data.json() };
   } catch {
