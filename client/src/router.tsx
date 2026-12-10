@@ -33,7 +33,6 @@ const AdminDashboardPage = React.lazy(() => import('./pages/admin/AdminDashboard
 const HostelFeeManagementPage = React.lazy(() => import('./pages/admin/HostelFeeManagementPage').then((m) => ({ default: m.HostelFeeManagementPage })));
 const MessManagementPage = React.lazy(() => import('./pages/admin/MessManagementPage').then((m) => ({ default: m.MessManagementPage })));
 const OutsideSpendingPage = React.lazy(() => import('./pages/admin/OutsideSpendingPage').then((m) => ({ default: m.OutsideSpendingPage })));
-const BudgetManagementPage = React.lazy(() => import('./pages/admin/BudgetManagementPage').then((m) => ({ default: m.BudgetManagementPage })));
 const AdminReportsPage = React.lazy(() => import('./pages/admin/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage })));
 const UserManagementPage = React.lazy(() => import('./pages/admin/UserManagementPage').then((m) => ({ default: m.UserManagementPage })));
 const AuditLogsPage = React.lazy(() => import('./pages/admin/AuditLogsPage').then((m) => ({ default: m.AuditLogsPage })));
@@ -102,7 +101,7 @@ export const router = createBrowserRouter([
           { path: 'hostel-fees', element: <Suspense fallback={<RouteLoadingFallback />}><HostelFeeManagementPage /></Suspense> },
           { path: 'mess', element: <Suspense fallback={<RouteLoadingFallback />}><MessManagementPage /></Suspense> },
           { path: 'expenses', element: <Suspense fallback={<RouteLoadingFallback />}><OutsideSpendingPage /></Suspense> },
-          { path: 'budgets', element: <Suspense fallback={<RouteLoadingFallback />}><BudgetManagementPage /></Suspense> },
+          { path: 'budgets', element: <Navigate to="/admin" replace /> },
           { path: 'reports', element: <Suspense fallback={<RouteLoadingFallback />}><AdminReportsPage /></Suspense> },
           { path: 'stays', element: <Suspense fallback={<RouteLoadingFallback />}><AdminStaysPage /></Suspense> },
           { path: 'users', element: <Suspense fallback={<RouteLoadingFallback />}><UserManagementPage /></Suspense> },

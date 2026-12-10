@@ -5,7 +5,6 @@ import {
   Home,
   UtensilsCrossed,
   Receipt,
-  PieChart,
   FileCheck2,
   KeyRound,
   History,
@@ -46,7 +45,6 @@ export const AdminLayout: React.FC = () => {
     { label: 'Mess & Dining', href: '/admin/mess', icon: <UtensilsCrossed className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
     { label: 'Outside Expenses', href: '/admin/expenses', icon: <Receipt className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
     { label: 'Hostel Stay', href: '/admin/stays', icon: <KeyRound className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
-    { label: 'Monthly Budgets', href: '/admin/budgets', icon: <PieChart className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
     { label: 'Reports & Publish', href: '/admin/reports', icon: <FileCheck2 className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
     { label: 'Audit Logs', href: '/admin/audit-logs', icon: <History className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
     { label: 'Settings', href: '/admin/settings', icon: <Settings className="w-4 h-4 shrink-0" strokeWidth={1.5} /> },
@@ -72,7 +70,7 @@ export const AdminLayout: React.FC = () => {
               <BrandMark size="sm" />
               <div>
                 <span className="font-semibold text-sm text-neutral-900 tracking-tight block">
-                  Edu Ledger
+                  ExpenseHub
                 </span>
                 <span className="text-[10px] font-medium text-neutral-500">
                   Admin Console
@@ -153,7 +151,7 @@ export const AdminLayout: React.FC = () => {
                 <BrandMark size="sm" />
                 <div className="min-w-0">
                   <span className="text-sm font-semibold text-neutral-900 block leading-tight truncate">
-                    Edu Ledger
+                    ExpenseHub
                   </span>
                   <span className="text-[10px] text-neutral-500 block leading-tight truncate">
                     Admin Console

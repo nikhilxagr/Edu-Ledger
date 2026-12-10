@@ -6,7 +6,6 @@ import {
   Home,
   UtensilsCrossed,
   Receipt,
-  PieChart,
   PlusCircle,
   FileCheck2,
   History,
@@ -14,7 +13,6 @@ import {
   TrendingUp,
   Calendar,
   FileText,
-  AlertTriangle,
   RefreshCw,
   CheckCircle,
   AlertCircle,
@@ -233,10 +231,6 @@ export const AdminDashboardPage: React.FC = () => {
   const messExpense = analytics ? analytics.kpis.messExpenditurePaise / 100 : currentSummary.totalMessExpense;
   const outsideExpense = analytics ? analytics.kpis.outsideSpendingPaise / 100 : currentSummary.totalOutsideExpense;
   const totalExpense = analytics ? analytics.kpis.totalRecognizedExpenditurePaise / 100 : currentSummary.totalExpense;
-  const budget = analytics ? analytics.kpis.monthlyBudgetPaise / 100 : currentSummary.totalBudget;
-  const remaining = analytics && analytics.kpis.remainingBudgetPaise !== null ? analytics.kpis.remainingBudgetPaise / 100 : currentSummary.remainingBudget;
-  const utilization = analytics ? analytics.kpis.budgetUtilizationPct : currentSummary.budgetUtilizationPct;
-  const isOverBudget = analytics ? analytics.kpis.isOverBudget : currentSummary.remainingBudget < 0;
 
   const averageDaily = analytics ? analytics.kpis.averageDailySpending.amountPaise / 100 : Math.round(totalExpense / 30);
   const averageDailySubtitle = analytics ? analytics.kpis.averageDailySpending.explanation : `Across active days in ${activePeriod}`;
@@ -423,7 +417,7 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Domain 1: Hostel Food & Daily Mess */}
           <Link
             to="/admin/mess"
@@ -516,60 +510,16 @@ export const AdminDashboardPage: React.FC = () => {
               </span>
             </div>
           </Link>
-
-          {/* Domain 4: Budgets & Spending Ceilings */}
-          <Link
-            to="/admin/budgets"
-            className="bg-white rounded-2xl border border-neutral-200 p-4 sm:p-5 hover:border-neutral-400 active:scale-[0.99] transition-[border-color,transform] flex flex-col justify-between group"
-          >
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="w-10 h-10 rounded-xl bg-neutral-100 border border-neutral-200 text-neutral-700 flex items-center justify-center">
-                  <PieChart className="w-5 h-5" strokeWidth={1.5} />
-                </div>
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-700 border border-neutral-200">
-                  Budget caps
-                </span>
-              </div>
-              <h3 className="text-sm font-semibold text-neutral-900">
-                Budgets &amp; Limits
-              </h3>
-              <p className="text-xs text-neutral-500 mt-1 line-clamp-2">
-                Set monthly spending targets, track category limits, and monitor budget utilization
-              </p>
-            </div>
-            <div className="pt-4 mt-4 border-t border-neutral-100 flex items-center justify-between">
-              <span className="text-xs font-semibold text-neutral-700 font-mono tabular-nums">
-                {formatINR(budget)}
-              </span>
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-900 group-hover:text-neutral-600 transition-colors">
-                Configure <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
-              </span>
-            </div>
-          </Link>
         </div>
       </section>
 
-      {/* Over-budget Alert */}
-      {isOverBudget && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-3 text-xs text-rose-800 shadow-sm">
-          <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-          <div>
-            <strong className="text-rose-900 block text-sm font-bold">Monthly Budget Ceilings Exceeded!</strong>
-            <p className="text-rose-700 text-xs mt-0.5">
-              Net expenditure ({formatINR(totalExpense)}) has exceeded the established budget ceiling of {formatINR(budget)} by {formatINR(Math.abs(remaining))}.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* 9 Core KPI Cards Grid */}
+      {/* 6 Core KPI Cards Grid */}
       <section aria-label="Financial KPI Cards" className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-medium text-neutral-600">
             Key financial indicators · {activePeriod}
           </h2>
-          <span className="text-[11px] text-neutral-500 font-mono tabular-nums">9 metrics</span>
+          <span className="text-[11px] text-neutral-500 font-mono tabular-nums">6 metrics</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-4">
@@ -620,56 +570,17 @@ export const AdminDashboardPage: React.FC = () => {
             highlight
           />
 
-          {/* KPI 5: Monthly Budget */}
+          {/* KPI 5: Average Daily Spending */}
           <StatCard
-            title="5. Configured Monthly Budget"
-            amount={budget}
-            subtitle={`Target limit ceiling for ${activePeriod}`}
-            icon={<PieChart className="w-4 h-4" />}
-          />
-
-          {/* KPI 6: Remaining Budget */}
-          <StatCard
-            title="6. Remaining Budget Buffer"
-            amount={remaining}
-            subtitle={remaining < 0 ? 'Budget exceeded' : 'Remaining spending capacity'}
-            icon={<PieChart className="w-4 h-4" />}
-            alert={isOverBudget}
-          />
-
-          {/* KPI 7: Budget Utilization */}
-          <div className="p-5 rounded-2xl bg-white border border-neutral-200 hover:border-neutral-300 transition-colors space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-neutral-500">7. Budget utilization</span>
-              <span className={`text-xs font-semibold font-mono tabular-nums px-2 py-0.5 rounded ${isOverBudget ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-neutral-100 text-neutral-800 border border-neutral-200'}`}>
-                {utilization}%
-              </span>
-            </div>
-            <div className="text-2xl font-semibold text-neutral-900 font-mono tabular-nums">
-              {utilization}%
-            </div>
-            <div className="w-full bg-neutral-100 rounded-full h-2 overflow-hidden border border-neutral-200">
-              <div
-                className={`h-full rounded-full transition-colors ${isOverBudget ? 'bg-rose-600' : utilization >= 80 ? 'bg-amber-600' : 'bg-neutral-900'}`}
-                style={{ width: `${Math.min(utilization, 100)}%` }}
-              />
-            </div>
-            <span className="text-xs text-neutral-500 block font-medium truncate">
-              {budget > 0 ? `${formatINR(totalExpense)} of ${formatINR(budget)} limit` : 'No budget set'}
-            </span>
-          </div>
-
-          {/* KPI 8: Average Daily Spending */}
-          <StatCard
-            title="8. Average Daily Spend"
+            title="5. Average Daily Spend"
             amount={averageDaily}
             subtitle={averageDailySubtitle}
             icon={<TrendingUp className="w-4 h-4" />}
           />
 
-          {/* KPI 9: Highest Spending Day */}
+          {/* KPI 6: Highest Spending Day */}
           <StatCard
-            title="9. Highest Spending Day"
+            title="6. Highest Spending Day"
             amount={highestDayAmount}
             subtitle={highestDaySubtitle}
             icon={<Calendar className="w-4 h-4" />}
@@ -678,7 +589,7 @@ export const AdminDashboardPage: React.FC = () => {
       </section>
 
       {/* Deterministic Spending Observations */}
-      {analytics && analytics.insights.length > 0 && (
+      {analytics && analytics.insights.filter((i) => !i.toLowerCase().includes('budget')).length > 0 && (
         <div className="p-5 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-3">
           <div className="flex items-center gap-2 text-neutral-900">
             <FileText className="w-4 h-4 text-neutral-600" strokeWidth={1.5} />
@@ -687,7 +598,9 @@ export const AdminDashboardPage: React.FC = () => {
             </h2>
           </div>
           <ul className="space-y-1.5 text-xs text-neutral-700">
-            {analytics.insights.map((insight, idx) => (
+            {analytics.insights
+              .filter((i) => !i.toLowerCase().includes('budget'))
+              .map((insight, idx) => (
               <li key={idx} className="flex items-start gap-2">
                 <span className="text-neutral-500 font-bold">&bull;</span>
                 <span className="leading-relaxed">{insight}</span>
@@ -789,48 +702,6 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Category-Level Budget Progress (if configured) */}
-      {analytics && analytics.charts.categoryBudgetProgress.length > 0 && (
-        <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold text-neutral-900">
-                Category Spending vs Limits
-              </h2>
-              <p className="text-xs text-neutral-500">
-                Threshold variances configured under Budget Management
-              </p>
-            </div>
-            <Link to="/admin/budgets" className="text-xs text-neutral-900 hover:text-neutral-600 font-medium hover:underline">
-              Adjust limits &rarr;
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {analytics.charts.categoryBudgetProgress.map((cp, idx) => (
-              <div key={idx} className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-neutral-900">{cp.category}</span>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${cp.status === 'exceeded' ? 'bg-rose-50 text-rose-700 border border-rose-200' : cp.status === 'warning' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}`}>
-                    {cp.status === 'exceeded' ? 'Exceeded' : cp.status === 'warning' ? 'High' : 'On track'}
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between text-neutral-500 font-mono tabular-nums">
-                  <span>Actual: <strong className="text-neutral-900">{formatINR(cp.actualPaise / 100)}</strong></span>
-                  <span>Limit: {formatINR(cp.limitPaise / 100)}</span>
-                </div>
-                <div className="w-full bg-neutral-200 rounded-full h-1.5 overflow-hidden">
-                  <div
-                    className={`h-full ${cp.status === 'exceeded' ? 'bg-rose-600' : cp.status === 'warning' ? 'bg-amber-600' : 'bg-neutral-900'}`}
-                    style={{ width: `${Math.min(cp.utilizationPct, 100)}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Quick Action Hub & Recent Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
@@ -886,24 +757,6 @@ export const AdminDashboardPage: React.FC = () => {
                   </span>
                   <span className="text-[11px] text-neutral-500">
                     Add street food, delivery, grocery transactions
-                  </span>
-                </div>
-              </div>
-              <ArrowRight className="w-4 h-4 text-neutral-400 group-hover:text-neutral-900 transition-colors" strokeWidth={1.5} />
-            </Link>
-
-            <Link
-              to="/admin/budgets"
-              className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 hover:border-neutral-300 hover:bg-neutral-100 flex items-center justify-between transition-colors group"
-            >
-              <div className="flex items-center gap-3">
-                <PieChart className="w-4 h-4 text-neutral-700" strokeWidth={1.5} />
-                <div>
-                  <span className="text-xs font-semibold text-neutral-900 block">
-                    Monthly Budget Limits
-                  </span>
-                  <span className="text-[11px] text-neutral-500">
-                    Set thresholds &amp; category allocations
                   </span>
                 </div>
               </div>
