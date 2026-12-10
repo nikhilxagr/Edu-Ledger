@@ -1272,9 +1272,9 @@ export const CalendarPage: React.FC = () => {
                           )}
                         </div>
                         <div className="mt-0.5 text-xs text-neutral-500 tabular-nums">
-                          Rate: {formatPaise(slot.pricePaise)} / plate · Total:{' '}
+                          Rate: {formatPaise(slot.pricePaise ?? (slot as any).effectivePricePaise ?? 0)} / plate · Total:{' '}
                           <span className="font-medium text-neutral-900">
-                            {formatPaise(slot.cost.baseTotalPaise)}
+                            {formatPaise(slot.cost?.baseTotalPaise ?? (slot.cost as any)?.totalCostPaise ?? 0)}
                           </span>
                         </div>
                       </div>
@@ -1287,7 +1287,7 @@ export const CalendarPage: React.FC = () => {
                               setPriceModal({
                                 day: selectedDay,
                                 mealType,
-                                rupees: paiseToRupeeInput(slot.pricePaise),
+                                rupees: paiseToRupeeInput(slot.pricePaise ?? (slot as any).effectivePricePaise ?? 0),
                                 reason: slot.priceOverride?.reason || '',
                               })
                             }
@@ -1312,9 +1312,12 @@ export const CalendarPage: React.FC = () => {
 
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {selectedDay.participantOrder.map((memberId) => {
-                        const status = slot.statuses[memberId] ?? 'not_set';
-                        const units = slot.cost.memberUnits[memberId] ?? 0;
-                        const amountPaise = slot.cost.memberAmountsPaise[memberId] ?? 0;
+                        const status = slot.statuses?.[memberId] ?? 'not_set';
+                        const units =
+                          slot.cost?.memberUnits?.[memberId] ??
+                          (slot.cost as any)?.members?.[memberId]?.shareUnits ??
+                          0;
+                        const amountPaise = slot.cost?.memberAmountsPaise?.[memberId] ?? 0;
                         const canToggle =
                           isAdmin && selectedDay.permissions.editableMemberIds.includes(memberId);
 

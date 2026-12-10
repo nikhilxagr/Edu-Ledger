@@ -122,14 +122,41 @@ export async function serializeMealDay(
 
     dayTotalCostPaise += cost.totalCostPaise;
 
+    const memberUnitsMap = Object.fromEntries(
+      participantOrder.map((id) => [id, cost.members?.[id]?.shareUnits ?? 0])
+    );
+    const totalUnitsCount = Object.values(memberUnitsMap).reduce((sum, u) => sum + u, 0);
+    const uiAllocation = {
+      mode: effectiveAllocation.mode === 'custom' ? ('shared' as const) : ('individual' as const),
+      totalPlates: cost.physicalPlates,
+      memberUnits: memberUnitsMap,
+    };
+
     meals[mealType] = {
+      mealType,
       statuses,
       allocation: effectiveAllocation,
+      customAllocation: customAllocation
+        ? {
+            mode: 'shared' as const,
+            totalPlates: customAllocation.plates.length,
+            memberUnits: memberUnitsMap,
+          }
+        : null,
+      effectiveAllocation: uiAllocation,
       priceOverride: override
         ? { pricePaise: override.pricePaise, reason: override.reason ?? null }
         : null,
+      pricePaise,
+      defaultPricePaise: defaultRates[mealType],
       effectivePricePaise: pricePaise,
-      cost,
+      cost: {
+        ...cost,
+        baseTotalPaise: cost.totalCostPaise,
+        totalPlates: cost.physicalPlates,
+        totalUnits: totalUnitsCount,
+        memberUnits: memberUnitsMap,
+      },
     };
   }
 

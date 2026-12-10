@@ -32,7 +32,12 @@ export const PlateSharingModal: React.FC<PlateSharingModalProps> = ({
   onClose,
   onSaved,
 }) => {
-  const initialAlloc = slot.customAllocation ?? slot.effectiveAllocation;
+  const initialAlloc = slot.customAllocation ??
+    slot.effectiveAllocation ?? {
+      mode: 'individual' as const,
+      totalPlates: 1,
+      memberUnits: {},
+    };
   const [mode, setMode] = useState<'shared' | 'individual'>(initialAlloc.mode || 'shared');
   const [totalPlates, setTotalPlates] = useState<number>(initialAlloc.totalPlates || 1);
   const [memberUnits, setMemberUnits] = useState<Record<string, number>>(() => {
