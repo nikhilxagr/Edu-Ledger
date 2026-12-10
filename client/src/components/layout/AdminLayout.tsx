@@ -19,6 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { MonthSelector } from '../ui/MonthSelector';
 import { ToastContainer } from '../ui/ToastContainer';
 import { BrandMark } from '../ui/BrandMark';
+import { ThemeToggle } from '../ui/ThemeToggle';
 
 export const AdminLayout: React.FC = () => {
   const [moreOpen, setMoreOpen] = useState(false);
@@ -167,6 +168,7 @@ export const AdminLayout: React.FC = () => {
 
             {/* Global Context Controls */}
             <div className="flex items-center gap-2 shrink-0">
+              <ThemeToggle />
               <MonthSelector />
             </div>
           </header>

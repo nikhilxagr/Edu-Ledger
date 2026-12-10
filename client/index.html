@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="light">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
@@ -12,9 +12,18 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <script>
-      document.documentElement.classList.remove('dark');
-      document.documentElement.classList.add('light');
-      try { localStorage.removeItem('sst_theme'); } catch(e) {}
+      (function () {
+        try {
+          var saved = localStorage.getItem('expensehub_theme');
+          var mode = saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolved = mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
+          var root = document.documentElement;
+          root.classList.remove('light', 'dark');
+          root.classList.add(resolved);
+          root.style.colorScheme = resolved;
+        } catch (e) {}
+      })();
     </script>
   </head>
   <body class="bg-[#fafafa] text-neutral-900 antialiased font-sans selection:bg-neutral-900 selection:text-white min-h-screen">

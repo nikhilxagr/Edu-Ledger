@@ -14,7 +14,7 @@ const SIZE_CLASSES: Record<NonNullable<BrandMarkProps['size']>, string> = {
 export const BrandMark: React.FC<BrandMarkProps> = ({ size = 'sm', className = '' }) => {
   return (
     <span
-      className={`inline-flex items-center justify-center shrink-0 overflow-hidden bg-neutral-900 ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex items-center justify-center shrink-0 overflow-hidden bg-[#171717] dark:ring-1 dark:ring-white/15 ${SIZE_CLASSES[size]} ${className}`}
       aria-hidden="true"
     >
       <svg

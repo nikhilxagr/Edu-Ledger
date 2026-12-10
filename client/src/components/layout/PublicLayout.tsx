@@ -19,6 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ToastContainer } from '../ui/ToastContainer';
 import { Button } from '../ui/Button';
 import { BrandMark } from '../ui/BrandMark';
+import { ThemeToggle } from '../ui/ThemeToggle';
 
 export const PublicLayout: React.FC = () => {
   const [moreOpen, setMoreOpen] = useState(false);
@@ -261,7 +262,8 @@ export const PublicLayout: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
+              <ThemeToggle />
               {isAdmin ? (
                 <Button
                   variant="primary"
@@ -278,7 +280,7 @@ export const PublicLayout: React.FC = () => {
                     size="sm"
                     iconLeft={<Shield className="w-3.5 h-3.5" strokeWidth={1.5} />}
                   >
-                    Admin Login
+                    Admin
                   </Button>
                 </Link>
               )}

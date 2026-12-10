@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -10,7 +10,6 @@ import {
   CalendarDays,
   FileSpreadsheet,
   FileText,
-  ShieldCheck,
   RefreshCw,
   Coffee,
   Moon,
@@ -53,6 +52,9 @@ export const PublicDashboardPage: React.FC = () => {
   const currentMonth = getCurrentMonthIST();
   const today = getTodayIST();
   const effectivePeriod = isAdmin ? activePeriod : currentMonth;
+  const [selectedWeek, setSelectedWeek] = useState<number | 'all'>(() =>
+    Math.min(5, Math.max(1, Math.ceil(Number(today.slice(8, 10)) / 7)))
+  );
 
   useEffect(() => {
     if (!isAdmin && activePeriod !== currentMonth) {
@@ -261,10 +263,13 @@ export const PublicDashboardPage: React.FC = () => {
             <h1 className="text-2xl sm:text-3xl font-semibold text-neutral-900 tracking-tight">
               Expense Overview
             </h1>
-            <StatusBadge
-              status={isPeriodPublished ? 'Published Statement' : 'Live User View'}
-              variant={isPeriodPublished ? 'published' : 'info'}
-            />
+            {isPeriodPublished ? (
+              <StatusBadge status="Published Statement" variant="published" />
+            ) : (
+              <span className="inline-flex items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700">
+                Public View
+              </span>
+            )}
           </div>
           <p className="text-xs text-neutral-600 mt-1">
             {isAdmin
@@ -466,46 +471,66 @@ export const PublicDashboardPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Week-Wise Expense Summary (Always visible; public users see ONLY week-wise, never day-wise) */}
+      {/* Week-Wise Expense Summary (Select week or view all; public users see ONLY week-wise, never day-wise) */}
       <section id="week-wise" aria-label="Week-Wise Expense Summary" className="scroll-mt-20 rounded-2xl bg-white border border-neutral-200 overflow-hidden">
-        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between gap-4">
+        <div className="px-4 sm:px-6 py-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-neutral-900">
               Week-Wise Expenses · {effectivePeriod}
             </h2>
             <p className="text-xs text-neutral-500 mt-0.5">
-              Weekly totals across hostel mess dining and outside spending
+              Select a week to view mess dining and outside spending
             </p>
           </div>
-          <span className="text-xs font-mono tabular-nums font-semibold text-neutral-900 bg-neutral-100 px-2.5 py-1 rounded border border-neutral-200">
-            Total: {formatINR(isAdmin ? totalExpense : messExpense + outsideExpense)}
-          </span>
+          <div className="flex items-center gap-2.5">
+            <select
+              aria-label="Select week"
+              value={selectedWeek}
+              onChange={(e) =>
+                setSelectedWeek(e.target.value === 'all' ? 'all' : Number(e.target.value))
+              }
+              className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-900 focus:outline-none focus:border-neutral-400"
+            >
+              {weeklyRows.map((w) => (
+                <option key={w.weekNumber} value={w.weekNumber}>
+                  {w.label}
+                </option>
+              ))}
+              <option value="all">All Weeks</option>
+            </select>
+            <span className="text-xs font-mono tabular-nums font-semibold text-neutral-900 bg-neutral-100 px-2.5 py-1.5 rounded-lg border border-neutral-200">
+              Total: {formatINR(isAdmin ? totalExpense : messExpense + outsideExpense)}
+            </span>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-500 text-[11px]">
-                <th className="py-3 px-6 font-medium">Week</th>
-                <th className="py-3 px-4 font-medium text-right">Mess Dining</th>
-                <th className="py-3 px-4 font-medium text-right">Outside</th>
-                <th className="py-3 px-6 font-medium text-right">Week Total</th>
+                <th className="py-3 px-4 sm:px-6 font-medium">Week</th>
+                <th className="py-3 px-3 sm:px-4 font-medium text-right">Mess Dining</th>
+                <th className="py-3 px-3 sm:px-4 font-medium text-right">Outside</th>
+                <th className="py-3 px-4 sm:px-6 font-medium text-right">Week Total</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200">
-              {weeklyRows.map((week) => (
+              {(selectedWeek === 'all'
+                ? weeklyRows
+                : weeklyRows.filter((w) => w.weekNumber === selectedWeek)
+              ).map((week) => (
                 <tr key={week.weekNumber} className="hover:bg-neutral-50 transition-colors">
-                  <td className="py-3 px-6 font-medium text-neutral-900">
+                  <td className="py-3 px-4 sm:px-6 font-medium text-neutral-900">
                     <div>{week.label}</div>
                     <div className="text-[11px] text-neutral-500 font-mono tabular-nums">{week.rangeLabel}</div>
                   </td>
-                  <td className="py-3 px-4 font-mono tabular-nums text-right text-emerald-700">
+                  <td className="py-3 px-3 sm:px-4 font-mono tabular-nums text-right text-emerald-700">
                     {week.mess > 0 ? formatINR(week.mess) : '—'}
                   </td>
-                  <td className="py-3 px-4 font-mono tabular-nums text-right text-amber-700">
+                  <td className="py-3 px-3 sm:px-4 font-mono tabular-nums text-right text-amber-700">
                     {week.outside > 0 ? formatINR(week.outside) : '—'}
                   </td>
-                  <td className="py-3 px-6 font-mono tabular-nums text-right font-semibold text-neutral-900">
+                  <td className="py-3 px-4 sm:px-6 font-mono tabular-nums text-right font-semibold text-neutral-900">
                     {formatINR(week.total)}
                   </td>
                 </tr>
@@ -513,10 +538,10 @@ export const PublicDashboardPage: React.FC = () => {
             </tbody>
             <tfoot>
               <tr className="border-t border-neutral-200 bg-neutral-50 font-semibold text-neutral-900">
-                <td className="py-3 px-6">Month Total</td>
-                <td className="py-3 px-4 font-mono tabular-nums text-right text-emerald-700">{formatINR(messExpense)}</td>
-                <td className="py-3 px-4 font-mono tabular-nums text-right text-amber-700">{formatINR(outsideExpense)}</td>
-                <td className="py-3 px-6 font-mono tabular-nums text-right">
+                <td className="py-3 px-4 sm:px-6">Month Total</td>
+                <td className="py-3 px-3 sm:px-4 font-mono tabular-nums text-right text-emerald-700">{formatINR(messExpense)}</td>
+                <td className="py-3 px-3 sm:px-4 font-mono tabular-nums text-right text-amber-700">{formatINR(outsideExpense)}</td>
+                <td className="py-3 px-4 sm:px-6 font-mono tabular-nums text-right">
                   {formatINR(isAdmin ? totalExpense : messExpense + outsideExpense)}
                 </td>
               </tr>
@@ -714,19 +739,6 @@ export const PublicDashboardPage: React.FC = () => {
             />
           </div>
         )}
-      </div>
-
-      {/* Domain Separation Footer */}
-      <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 flex items-start gap-3 text-xs text-neutral-600">
-        <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" strokeWidth={1.5} />
-        <div className="space-y-0.5">
-          <strong className="text-neutral-900 block text-xs">ExpenseHub Read-Only User View</strong>
-          <p className="text-neutral-600 text-[11px] leading-relaxed">
-            {isAdmin
-              ? 'Hostel accommodation charges (₹2,600/month) remain cleanly separated from mess dining totals and outside expenses. Only verified Admin sessions can add or edit entries.'
-              : 'Public view shows monthly and week-wise totals for mess dining and outside expenses. Confidential hostel room fees, day-wise breakdowns, and reports are restricted to Admin accounts.'}
-          </p>
-        </div>
       </div>
     </div>
   );
