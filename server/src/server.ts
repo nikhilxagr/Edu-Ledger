@@ -22,7 +22,7 @@ export const startServer = async (): Promise<Server> => {
     }
   }
 
-  logger.info('Starting Edu Ledger Backend...', {
+  logger.info('Starting ExpenseHub Backend...', {
     nodeEnv: env.NODE_ENV,
     port: env.PORT,
     clientOrigin: env.CLIENT_ORIGIN,
@@ -59,7 +59,7 @@ export const startServer = async (): Promise<Server> => {
 
   // Start HTTP Listener
   server = app.listen(env.PORT, () => {
-    logger.info(`Edu Ledger API listening on http://localhost:${env.PORT}`);
+    logger.info(`ExpenseHub API listening on http://localhost:${env.PORT}`);
     logger.info(`Health: http://localhost:${env.PORT}/api/health`);
     logger.info(`Readiness: http://localhost:${env.PORT}/api/health/ready`);
   });

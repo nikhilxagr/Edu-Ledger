@@ -57,10 +57,10 @@ export const generateReportPdf = (data: ReportPdfData): Promise<Buffer> => {
         margin: 36,
         size: 'A4',
         info: {
-          Title: `Student Spend Report - ${data.billingPeriod}`,
-          Author: 'Student Spend Tracker Financial Engine',
+          Title: `ExpenseHub Report - ${data.billingPeriod}`,
+          Author: 'ExpenseHub Financial Engine',
           Subject: `Verified Monthly Financial Statement for ${data.billingPeriod}`,
-          Keywords: 'Finance, Hostel, Mess, Budget, Statement, Student Spend Tracker',
+          Keywords: 'Finance, Hostel, Mess, Statement, ExpenseHub',
         },
       });
 
@@ -79,7 +79,7 @@ export const generateReportPdf = (data: ReportPdfData): Promise<Buffer> => {
       doc.rect(margin, margin, contentWidth, 54).fill(headerColor);
 
       doc.font('Helvetica-Bold').fontSize(16).fillColor('#ffffff')
-        .text('STUDENT SPEND TRACKER', margin + 14, margin + 12);
+        .text('EXPENSEHUB', margin + 14, margin + 12);
 
       doc.font('Helvetica').fontSize(10).fillColor('#c7d2fe')
         .text(`Monthly Financial Statement  |  Cycle: ${data.billingPeriod}`, margin + 14, margin + 32);

@@ -1,9 +1,10 @@
-# Edu Ledger
+# ExpenseHub
 
+> **Live App:** https://yourexphub.vercel.app/  
 > **Personal Hostel & Living Expense Tracker** for **Nikhil Agrahari**  
 > **Residence:** Ahilya Sadan, Dayal Residency, Lucknow · **Room Plan:** Payable Room (`₹2,600 / month`) · **Currency:** INR (`₹`)
 
-Edu Ledger tracks daily **mess meals**, **outside spending**, **monthly room fees**, and **budgets** in one place — with a **read-only public view** for anyone to check dining/outside totals, and a **private admin console** for managing everything securely.
+ExpenseHub tracks daily **mess meals**, **outside spending**, and **monthly room fees** in one place — with a **read-only public view** for anyone to check dining/outside totals, and a **private admin console** for managing everything securely.
 
 ---
 
@@ -31,7 +32,7 @@ flowchart LR
   Public(("Public Visitor"))
   Admin(("Admin - Nikhil Agrahari"))
 
-  subgraph System["Edu Ledger System"]
+  subgraph System["ExpenseHub System"]
     UC1(["View Mess and Outside Totals"])
     UC2(["View Read-Only Meal Calendar"])
     UC3(["Receive Public Real-Time Updates"])
@@ -148,7 +149,7 @@ stateDiagram-v2
 
 ### 1. Fast Page Load Workflow (Why Pages Open Instantly)
 
-When you open the home page or switch between **Home**, **Meal Calendar**, and **Overview**, Edu Ledger avoids waiting 4–5 seconds every time using **3 layers of caching**:
+When you open the home page or switch between **Overview** and **Meal Calendar**, ExpenseHub avoids waiting 4–5 seconds every time using **3 layers of caching**:
 
 ```mermaid
 sequenceDiagram
@@ -261,7 +262,7 @@ flowchart TD
 ## Project Structure
 
 ```text
-EduLedger/
+ExpenseHub/
 ├── client/                         # React + Vite frontend
 │   └── src/
 │       ├── App.tsx                 # QueryClient + Auth + RealtimeLedgerBridge

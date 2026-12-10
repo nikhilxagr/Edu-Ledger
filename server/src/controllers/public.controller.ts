@@ -239,7 +239,7 @@ export const downloadPublicOverviewCsv = async (
     const billingPeriod = req.params.billingPeriod as string;
     const csvString = await reportService.exportReportToCsv(billingPeriod, true);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="EduLedger-${billingPeriod}.csv"`);
+    res.setHeader('Content-Disposition', `attachment; filename="ExpenseHub-${billingPeriod}.csv"`);
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, private');
     res.status(200).send(csvString);
   } catch (error) {
@@ -256,7 +256,7 @@ export const downloadPublicOverviewPdf = async (
     const billingPeriod = req.params.billingPeriod as string;
     const pdfBuffer = await reportService.exportReportToPdf(billingPeriod, true);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="EduLedger-${billingPeriod}.pdf"`);
+    res.setHeader('Content-Disposition', `attachment; filename="ExpenseHub-${billingPeriod}.pdf"`);
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, private');
     res.status(200).send(pdfBuffer);
   } catch (error) {

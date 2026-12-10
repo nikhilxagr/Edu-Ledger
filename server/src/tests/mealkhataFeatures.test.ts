@@ -236,14 +236,14 @@ describe('MealKhata Feature Parity Modules', () => {
         .set('Cookie', [`${env.COOKIE_NAME}=${adminToken}`]);
       expect(csvRes.status).toBe(200);
       expect(csvRes.headers['content-type']).toContain('text/csv');
-      expect(csvRes.headers['content-disposition']).toContain('EduLedger-2026-12.csv');
+      expect(csvRes.headers['content-disposition']).toContain('ExpenseHub-2026-12.csv');
 
       const pdfRes = await request(app)
         .get('/api/public/overview/2026-12/pdf')
         .set('Cookie', [`${env.COOKIE_NAME}=${adminToken}`]);
       expect(pdfRes.status).toBe(200);
       expect(pdfRes.headers['content-type']).toContain('application/pdf');
-      expect(pdfRes.headers['content-disposition']).toContain('EduLedger-2026-12.pdf');
+      expect(pdfRes.headers['content-disposition']).toContain('ExpenseHub-2026-12.pdf');
     });
   });
 });

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: student-spend-tracker-backend
+    name: expensehub-backend
     runtime: node
     plan: free
     region: singapore
