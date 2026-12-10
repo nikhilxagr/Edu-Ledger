@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 
-const CACHE_PREFIX = 'eduledger:cache:';
+const CACHE_PREFIX = 'expensehub:cache:';
 const DEFAULT_MAX_PERSISTED_AGE_MS = 30 * 60 * 1000; // 30 minutes
 
 export const queryClient = new QueryClient({

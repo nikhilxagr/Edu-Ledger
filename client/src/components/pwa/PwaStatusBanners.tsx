@@ -56,7 +56,7 @@ export const PwaStatusBanners: React.FC = () => {
         <div className="flex items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-2.5 text-sm text-neutral-900">
           <div className="flex items-center gap-2">
             <RefreshCw className="w-4 h-4 shrink-0 text-neutral-700" strokeWidth={1.5} />
-            <span>A newer version of Edu Ledger is ready.</span>
+            <span>A newer version of ExpenseHub is ready.</span>
           </div>
           <button
             type="button"

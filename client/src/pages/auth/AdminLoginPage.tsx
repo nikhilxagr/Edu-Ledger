@@ -46,7 +46,7 @@ export const AdminLoginPage: React.FC = () => {
         <div className="text-center space-y-2">
           <BrandMark size="lg" className="mx-auto mb-2" />
           <div className="inline-block px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200 text-xs font-medium">
-            Edu Ledger · Admin Only
+            ExpenseHub · Admin Only
           </div>
           <h1 className="text-2xl font-semibold text-neutral-900 tracking-tight">
             Admin Sign In
@@ -79,7 +79,7 @@ export const AdminLoginPage: React.FC = () => {
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="admin@eduledger.local"
+            placeholder="admin@expensehub.local"
             leftAddon={<Mail className="w-4 h-4 text-neutral-400" strokeWidth={1.5} />}
             required
           />

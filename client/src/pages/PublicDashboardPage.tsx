@@ -6,9 +6,6 @@ import {
   Home,
   UtensilsCrossed,
   Receipt,
-  PiggyBank,
-  TrendingDown,
-  TrendingUp,
   Calendar,
   CalendarDays,
   FileSpreadsheet,
@@ -105,7 +102,7 @@ export const PublicDashboardPage: React.FC = () => {
     try {
       await apiClient.download(
         `/public/overview/${activePeriod}/csv`,
-        `EduLedger-${activePeriod}.csv`
+        `ExpenseHub-${activePeriod}.csv`
       );
     } catch {
       downloadCSV(activePeriod);
@@ -120,7 +117,7 @@ export const PublicDashboardPage: React.FC = () => {
     try {
       await apiClient.download(
         `/public/overview/${activePeriod}/pdf`,
-        `EduLedger-${activePeriod}.pdf`
+        `ExpenseHub-${activePeriod}.pdf`
       );
     } catch {
       downloadPDF(activePeriod);
@@ -133,13 +130,6 @@ export const PublicDashboardPage: React.FC = () => {
   const hostelFee = kpis ? kpis.hostelAccommodationChargesPaise / 100 : currentSummary.hostelAccommodationFee;
   const messExpense = kpis ? kpis.messExpenditurePaise / 100 : currentSummary.totalMessExpense;
   const outsideExpense = kpis ? kpis.outsideSpendingPaise / 100 : currentSummary.totalOutsideExpense;
-  const budget = kpis ? kpis.monthlyBudgetPaise / 100 : currentSummary.totalBudget;
-  const remaining =
-    kpis && kpis.remainingBudgetPaise !== null
-      ? kpis.remainingBudgetPaise / 100
-      : currentSummary.remainingBudget;
-  const utilization = kpis ? kpis.budgetUtilizationPct : currentSummary.budgetUtilizationPct;
-  const isOverBudget = kpis ? kpis.isOverBudget : currentSummary.remainingBudget < 0;
 
   const averageDaily = kpis
     ? kpis.averageDailySpending.amountPaise / 100
@@ -407,7 +397,7 @@ export const PublicDashboardPage: React.FC = () => {
             Monthly Expense Summary · {effectivePeriod}
           </h2>
           <span className="text-xs text-neutral-500 font-mono tabular-nums">
-            {isAdmin ? '9 Metrics' : '4 Public Metrics'}
+            {isAdmin ? '6 Metrics' : '4 Public Metrics'}
           </span>
         </div>
 
@@ -458,38 +448,8 @@ export const PublicDashboardPage: React.FC = () => {
             highlight
           />
 
-          {isAdmin && (
-            <>
-              <StatCard
-                title="5. Monthly Budget Target"
-                amount={budget}
-                subtitle={budget > 0 ? 'Configured ceiling' : 'No budget limit set'}
-                icon={<PiggyBank className="w-4 h-4" strokeWidth={1.5} />}
-              />
-
-              <StatCard
-                title="6. Remaining Budget"
-                amount={remaining}
-                subtitle={isOverBudget ? 'Over budget' : 'Available balance'}
-                icon={<TrendingDown className="w-4 h-4" strokeWidth={1.5} />}
-                alert={isOverBudget}
-              />
-
-              <StatCard
-                title="7. Budget Utilization"
-                amount={0}
-                subtitle={`${utilization.toFixed(1)}% of monthly budget`}
-                icon={<TrendingUp className="w-4 h-4" strokeWidth={1.5} />}
-                statusBadge={{
-                  text: `${utilization.toFixed(1)}%`,
-                  variant: isOverBudget ? 'suspended' : 'active',
-                }}
-              />
-            </>
-          )}
-
           <StatCard
-            title={isAdmin ? '8. Average Daily Spend' : '4. Average Daily Spend'}
+            title={isAdmin ? '5. Average Daily Spend' : '4. Average Daily Spend'}
             amount={averageDaily}
             subtitle={averageDailySubtitle}
             icon={<Calendar className="w-4 h-4" strokeWidth={1.5} />}
@@ -497,7 +457,7 @@ export const PublicDashboardPage: React.FC = () => {
 
           {isAdmin && (
             <StatCard
-              title="9. Highest Spending Day"
+              title="6. Highest Spending Day"
               amount={highestDayAmount}
               subtitle={highestDaySubtitle}
               icon={<Calendar className="w-4 h-4" strokeWidth={1.5} />}
@@ -636,7 +596,9 @@ export const PublicDashboardPage: React.FC = () => {
         </section>
       )}
 
-      {publicData && publicData.insights && publicData.insights.length > 0 && (
+      {publicData &&
+        publicData.insights &&
+        publicData.insights.filter((i) => !i.toLowerCase().includes('budget')).length > 0 && (
         <div className="p-5 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-3">
           <div className="flex items-center gap-2 text-neutral-900">
             <FileText className="w-4 h-4 text-neutral-700" strokeWidth={1.5} />
@@ -645,7 +607,9 @@ export const PublicDashboardPage: React.FC = () => {
             </h2>
           </div>
           <ul className="space-y-1.5 text-xs text-neutral-700">
-            {publicData.insights.map((insight, idx) => (
+            {publicData.insights
+              .filter((i) => !i.toLowerCase().includes('budget'))
+              .map((insight, idx) => (
               <li key={idx} className="flex items-start gap-2">
                 <span className="text-neutral-500 font-bold">·</span>
                 <span className="leading-relaxed">{insight}</span>
@@ -756,11 +720,11 @@ export const PublicDashboardPage: React.FC = () => {
       <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 flex items-start gap-3 text-xs text-neutral-600">
         <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" strokeWidth={1.5} />
         <div className="space-y-0.5">
-          <strong className="text-neutral-900 block text-xs">Edu Ledger Read-Only User View</strong>
+          <strong className="text-neutral-900 block text-xs">ExpenseHub Read-Only User View</strong>
           <p className="text-neutral-600 text-[11px] leading-relaxed">
             {isAdmin
               ? 'Hostel accommodation charges (₹2,600/month) remain cleanly separated from mess dining totals and outside expenses. Only verified Admin sessions can add or edit entries.'
-              : 'Public view shows monthly and week-wise totals for mess dining and outside expenses. Confidential hostel room fees, day-wise breakdowns, budgets, and reports are restricted to Admin accounts.'}
+              : 'Public view shows monthly and week-wise totals for mess dining and outside expenses. Confidential hostel room fees, day-wise breakdowns, and reports are restricted to Admin accounts.'}
           </p>
         </div>
       </div>

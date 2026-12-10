@@ -74,7 +74,7 @@ export const PublicLayout: React.FC = () => {
   const activeTitle =
     [...navLinks, ...adminQuickLinks].find((item) =>
       item.href === '/' ? location.pathname === '/' : location.pathname.startsWith(item.href)
-    )?.label || 'Edu Ledger';
+    )?.label || 'ExpenseHub';
 
   const renderSidebarNav = () => (
     <div className="space-y-5">
@@ -209,7 +209,7 @@ export const PublicLayout: React.FC = () => {
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="font-semibold text-sm text-neutral-900 tracking-tight truncate">
-                    Edu Ledger
+                    ExpenseHub
                   </span>
                   <span className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-neutral-100 text-neutral-600 border border-neutral-200">
                     INR
@@ -238,7 +238,7 @@ export const PublicLayout: React.FC = () => {
                 <BrandMark size="sm" />
                 <div className="min-w-0">
                   <span className="text-sm font-semibold text-neutral-900 block leading-tight truncate">
-                    Edu Ledger
+                    ExpenseHub
                   </span>
                   <span className="text-[10px] text-neutral-500 block leading-tight truncate">
                     Hostel &amp; Dining · INR
@@ -293,7 +293,7 @@ export const PublicLayout: React.FC = () => {
             <footer className="border-t border-neutral-200 bg-white py-5 px-4 sm:px-6 lg:px-8 text-xs text-neutral-500 mt-auto">
               <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold text-neutral-900">Edu Ledger</span>
+                  <span className="font-semibold text-neutral-900">ExpenseHub</span>
                   <span>·</span>
                   <span>INR (₹)</span>
                   {isAdmin && (
